@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avto Lab — Arduino robot-avtomobil</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
+</head>
+<body class="car">
+<div class="app">
+  <header class="topbar">
+    <a class="logo" href="index.html"><i>🚗</i> AVTO LAB</a>
+    <span class="title" id="modeTitle"></span>
+    <div class="spacer"></div>
+    <span class="muted small" id="hint"></span>
+    <span id="muteSlot"></span>
+    <a class="btn ghost sm" href="drone.html">🚁 Dron Lab</a>
+  </header>
+  <main class="stage" id="stage">
+    <canvas class="three" id="canvas"></canvas>
+  </main>
+  <nav class="stepper" id="stepper">
+    <button class="tab" data-mode="parts"><span class="ico">📦</span><span><b>01</b>Qismlar</span></button>
+    <button class="tab" data-mode="motors"><span class="ico">⚙</span><span><b>02</b>Motorlar</span></button>
+    <button class="tab" data-mode="decks"><span class="ico">🧱</span><span><b>03</b>Paluba</span></button>
+    <button class="tab" data-mode="power"><span class="ico">🔋</span><span><b>04</b>Quvvat</span></button>
+    <button class="tab" data-mode="wiring"><span class="ico">🔌</span><span><b>05</b>Ulash</span></button>
+    <button class="tab" data-mode="code"><span class="ico">💻</span><span><b>06</b>Kod</span></button>
+    <button class="tab" data-mode="drive"><span class="ico">🏁</span><span><b>07</b>Haydash</span></button>
+  </nav>
+</div>
+<script type="module" src="js/car/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dron Lab — yig'ish, loyihalash va parvoz</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
+</head>
+<body class="drone">
+<div class="app">
+  <header class="topbar">
+    <a class="logo" href="index.html"><i>🚁</i> DRON LAB</a>
+    <span class="title" id="modeTitle">Yig'ish</span>
+    <div class="spacer"></div>
+    <span class="muted small" id="hint"></span>
+    <span id="muteSlot"></span>
+    <a class="btn ghost sm" href="car.html">🚗 Avto Lab</a>
+  </header>
+  <main class="stage" id="stage">
+    <canvas class="three" id="canvas"></canvas>
+  </main>
+  <nav class="stepper" id="stepper">
+    <button class="tab" data-mode="build"><span class="ico">🔧</span><span><b>01</b>Yig'ish</span></button>
+    <button class="tab" data-mode="design"><span class="ico">📐</span><span><b>02</b>Loyiha lab</span></button>
+    <button class="tab" data-mode="fly"><span class="ico">🛫</span><span><b>03</b>Parvoz</span></button>
+    <div class="sep"></div>
+    <span class="muted small">Sichqoncha: aylantirish · G'ildirak: yaqinlashtirish · O'ng tugma: surish</span>
+  </nav>
+</div>
+<script type="module" src="js/drone/main.js"></script>
+</body>
+</html>

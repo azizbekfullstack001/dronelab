@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sxema Lab — elektron sxemalar va Arduino simulyatori</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/circuit.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
+</head>
+<body class="circ">
+<div class="capp">
+  <header class="topbar">
+    <a class="logo" href="index.html"><i>⚡</i> SXEMA LAB</a>
+    <button class="proj-name" id="projName" title="Nomini o'zgartirish">Sxema</button>
+    <div class="tb-group">
+      <button class="icon-btn" id="btnUndo" title="Bekor qilish (Ctrl+Z)">↶</button>
+      <button class="icon-btn" id="btnRedo" title="Qaytarish (Ctrl+Y)">↷</button>
+      <button class="icon-btn" id="btnRot" title="Burish (R)">⟳</button>
+      <button class="icon-btn" id="btnDel" title="O'chirish (Del)">🗑</button>
+    </div>
+    <div class="spacer"></div>
+    <a class="btn ghost sm" href="vrlab.html" title="Sxemani VR laboratoriyada yig'ish">🥽 VR lab</a>
+    <button class="btn ghost sm" id="btnEx">📚 Misollar</button>
+    <button class="btn ghost sm" id="btnImport" title="Fayldan ochish">📂</button>
+    <button class="btn ghost sm" id="btnExport" title="Faylga saqlash">💾</button>
+    <button class="btn ghost sm" id="btnClear" title="Sxemani tozalash">Tozalash</button>
+    <div class="seg view-seg" id="viewSeg" title="Ko'rinish"><button class="on" data-v="2d">2D sxema</button><button data-v="3d">3D</button></div>
+    <button class="btn ghost sm" id="btnCode">💻 Kod</button>
+    <button class="btn sim-btn" id="btnSim">▶ Simulyatsiya</button>
+    <span id="muteSlot"></span>
+  </header>
+  <aside class="palette" id="palette"></aside>
+  <main class="board" id="board">
+    <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+    <canvas id="c3d" class="c3d"></canvas>
+    <div class="vpill v3pill" id="v3pill">
+      <button class="icon-btn txt" data-view="iso" title="3D ko'rinish">3D</button>
+      <button class="icon-btn txt" data-view="top" title="Yuqoridan">Tepa</button>
+      <button class="icon-btn txt" data-view="front" title="Oldidan">Old</button>
+      <button class="icon-btn txt" data-view="side" title="Yon tomondan">Yon</button>
+      <button class="icon-btn txt" data-view="bottom" title="Pastdan">Past</button>
+      <button class="icon-btn" id="v3rot" title="Avtomatik aylantirish">⟳</button>
+    </div>
+    <div class="status" id="status"></div>
+    <div class="sim-badge"><span class="dotlive"></span> SIMULYATSIYA · <span id="simTime">0.0 s</span></div>
+    <div class="zoom"><button class="icon-btn" id="zIn">＋</button><button class="icon-btn" id="zOut">－</button><button class="icon-btn" id="zFit" title="Hammasini ko'rsatish (F)">⛶</button></div>
+    <section class="codepane" id="codepane">
+      <div class="cp-head"><b>💻 Arduino kodi</b><span class="muted small">C++ · Ctrl+S — tekshirish · F5 — ishga tushirish</span><div class="spacer"></div><button class="btn sm" id="btnCompile">✔ Tekshirish</button><button class="icon-btn" id="btnCodeClose">×</button></div>
+      <div class="editor"><div class="gutter" id="gutter"></div><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div>
+      <div class="cp-errs" id="errs"></div>
+      <div class="cp-head"><b>🖥 Serial monitor</b><span class="muted small">9600 baud</span><div class="spacer"></div><label class="small"><input type="checkbox" id="autoscroll" checked> avto-aylantirish</label><button class="btn ghost sm" id="btnSerClear">Tozalash</button></div>
+      <div class="serial" id="serial"></div>
+    </section>
+  </main>
+  <aside class="inspector" id="inspector"></aside>
+</div>
+<script type="module" src="js/circuit/main.js"></script>
+</body>
+</html>

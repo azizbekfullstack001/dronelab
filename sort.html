@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saralash Lab — rang bo'yicha saralovchi robot</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
+</head>
+<body class="sort">
+<div class="app">
+  <header class="topbar">
+    <a class="logo" href="index.html"><i>🦾</i> SARALASH LAB</a>
+    <span class="title" id="modeTitle"></span>
+    <div class="spacer"></div>
+    <span class="muted small" id="hint"></span>
+    <span id="muteSlot"></span>
+    <a class="btn ghost sm" href="car.html">🚗 Avto Lab</a>
+    <a class="btn ghost sm" href="drone.html">🚁 Dron Lab</a>
+  </header>
+  <main class="stage" id="stage">
+    <canvas class="three" id="canvas"></canvas>
+  </main>
+  <nav class="stepper" id="stepper">
+    <button class="tab" data-mode="konveyer"><span class="ico">🛤</span><span><b>01</b>Konveyer</span></button>
+    <button class="tab" data-mode="qol"><span class="ico">🦾</span><span><b>02</b>Robot qo'l</span></button>
+    <button class="tab" data-mode="elektronika"><span class="ico">📡</span><span><b>03</b>Sensorlar</span></button>
+    <button class="tab" data-mode="ulash"><span class="ico">🔌</span><span><b>04</b>Ulash</span></button>
+    <button class="tab" data-mode="kalibr"><span class="ico">🎯</span><span><b>05</b>Kalibrlash</span></button>
+    <button class="tab" data-mode="kod"><span class="ico">💻</span><span><b>06</b>Kod (0 dan)</span></button>
+    <button class="tab" data-mode="ishga"><span class="ico">📊</span><span><b>07</b>Ishga tushirish</span></button>
+  </nav>
+</div>
+<script type="module" src="js/sort/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#eef2f5">
+<title>Muhandislik Lab — yig'ing, ulang, dasturlang, sinang</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
+<link rel="stylesheet" href="css/home.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
+</head>
+<body>
+<a class="skip" href="#robot">Laboratoriyalarga o'tish</a>
+
+<header class="top" id="top">
+  <a class="mark" href="index.html">Muhandislik<b>Lab</b></a>
+  <nav class="nav" id="nav" aria-label="Bo'limlar">
+    <a href="#hero">Dron</a><a href="#robot">Robototexnika</a><a href="#elec">Elektronika</a><a href="#net">Tarmoqlar</a><a href="#plan">Darslar</a>
+  </nav>
+  <button class="snd" id="snd" aria-pressed="false" title="Qurilmalar ovozi"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9h4l5-4v14l-5-4H4z"/><path class="w1" d="M16 9a4 4 0 0 1 0 6"/><path class="w2" d="M18.5 6.5a8 8 0 0 1 0 11"/></svg><span>Ovozni yoqish</span></button>
+  <button class="nav-btn" id="navBtn" aria-expanded="false" aria-controls="nav">Bo'limlar</button>
+</header>
+
+<main>
+  <!-- 1. Dron -->
+  <section class="sec hero" id="hero" data-scene="drone" aria-labelledby="heroT">
+    <canvas class="stage" aria-hidden="true"></canvas>
+    <div class="sec-txt">
+      <h1 id="heroT" class="big">Yig'ing.<br>Ulang.<br>Dasturlang.<br>Sinang.</h1>
+      <p class="lead">Talabalar uchun virtual ustaxona. Dron, robot, elektron sxema va kompyuter tarmog'ini qismlardan yig'asiz, kodini yozasiz va haqiqiy fizika bilan sinaysiz.</p>
+      <div class="cta">
+        <a class="btn" href="drone.html">Dron Labni ochish</a>
+        <a class="btn btn-line" href="#robot">Boshqa laboratoriyalar</a>
+      </div>
+    </div>
+    <dl class="telem" aria-label="Dron telemetriyasi">
+      <div><dt>X</dt><dd id="tX">0.0 m</dd></div>
+      <div><dt>Y</dt><dd id="tY">0.0 m</dd></div>
+      <div><dt>Tezlik</dt><dd id="tV">0.0 m/s</dd></div>
+      <div><dt>Yo'nalish</dt><dd id="tH">0°</dd></div>
+    </dl>
+    <p class="hint" id="hint">Sichqonchani harakatlantiring: dron ortingizdan uchadi</p>
+  </section>
+
+  <!-- 2. Robototexnika -->
+  <section class="sec two" id="robot" data-scene="arm" aria-labelledby="robotT">
+    <div class="sec-txt">
+      <h2 id="robotT" class="big">Robototexnika</h2>
+      <p class="lead">Saralash Labdagi robot qo'l kursoringizga cho'ziladi. Uchta servo burchagi teskari kinematika bilan hisoblanadi, nishonga yetganda qisqich yopiladi.</p>
+      <p class="read" aria-live="off">Asos <b id="a1">90°</b> &nbsp; Yelka <b id="a2">90°</b> &nbsp; Tirsak <b id="aD">90°</b></p>
+      <ul class="labs">
+        <li><a href="car.html"><b>Avto Lab</b><span>Arduino robot-avtomobil, L298N, HC-SR04 va to'siqli maydon</span></a></li>
+        <li><a href="sort.html"><b>Saralash Lab</b><span>Rang sensori va robot qo'l bilan konveyerdan saralash</span></a></li>
+        <li><a href="fire.html"><b>Yong'in Lab</b><span>Olovni topib suv sepadigan robot, 5 ta ssenariy</span></a></li>
+      </ul>
+    </div>
+    <div class="stage-box"><canvas class="stage" aria-hidden="true"></canvas></div>
+  </section>
+
+  <!-- 3. Elektronika -->
+  <section class="sec two dark" id="elec" data-scene="wire" aria-labelledby="elecT">
+    <div class="sec-txt">
+      <h2 id="elecT" class="big">Elektronika</h2>
+      <p class="lead">Simni oling va uchini LED oldidagi teshikka olib boring. Zanjir yopilsa LED yonadi: 5 V, 220 Ω rezistor, LED va GND.</p>
+      <p class="read" id="wireSt">Zanjir ochiq. LED o'chiq.</p>
+      <ul class="labs">
+        <li><a href="circuit.html"><b>Sxema Lab</b><span>Arduino, breadboard va 37 komponent, 30 ta tayyor loyiha</span></a></li>
+        <li><a href="vrlab.html"><b>VR Laboratoriya</b><span>Stol oldiga borib sxema va robotni qo'lingiz bilan yig'asiz</span></a></li>
+      </ul>
+    </div>
+    <div class="stage-box"><canvas class="stage" aria-hidden="true"></canvas></div>
+  </section>
+
+  <!-- 4. Tarmoqlar -->
+  <section class="sec two" id="net" data-scene="cable" aria-labelledby="netT">
+    <div class="sec-txt">
+      <h2 id="netT" class="big">Tarmoqlar</h2>
+      <p class="lead">RJ45 kabel kursorga ergashadi. Uni noutbukning tarmoq portiga olib boring: ulanganda kabel ichida paketlar yugurishini ko'rasiz.</p>
+      <p class="read" id="netSt">Kabel ulanmagan.</p>
+      <ul class="labs">
+        <li><a href="network.html"><b>Tarmoq Lab</b><span>Router, switch, Cisco IOS, VLAN, DHCP va paketlar simulyatsiyasi</span></a></li>
+        <li><a href="classroom.html"><b>OXU 3D tarmoq xonasi</b><span>Ikki xonada kabel tortish, IP berish va ping</span></a></li>
+      </ul>
+    </div>
+    <div class="stage-box"><canvas class="stage" aria-hidden="true"></canvas></div>
+  </section>
+
+  <!-- 5. Darslar -->
+  <section class="plan" id="plan" aria-labelledby="planT">
+    <h2 id="planT" class="big">Darslar rejasi</h2>
+    <p class="lead">O'qituvchi uchun tavsiya etilgan tartib. Har bir mavzu qaysi laboratoriyada bajarilishi yonida ko'rsatilgan.</p>
+    <ol class="plan-list" id="planList"></ol>
+  </section>
+</main>
+
+<footer class="foot">
+  <span class="foot-brand">Muhandislik Lab</span>
+  <span class="foot-dev">Ishlab chiqaruvchi: <b>Azizbek Rajabov</b> <a href="tel:+998502218773">+998 50 221 87 73</a> <a href="https://devplov.uz" rel="noopener">devplov.uz</a></span>
+</footer>
+
+<script type="module" src="js/home.js"></script>
+</body>
+</html>

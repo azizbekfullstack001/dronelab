@@ -1,0 +1,11 @@
+/* ---- Yong'in Lab ---- */
+body.fire { --accent: #fa8c16; --accent-ink: #fff; --accent-soft: #fff7e6; }
+body.fire .editor .gutter .new { background: #fa8c16; color: #fff; }
+body.fire .btn.ghost.on { border-color: #fa8c16; background: #fff7e6; color: #ad4e00; }
+.sens { display: grid; grid-template-columns: 78px 1fr 42px; gap: 8px; align-items: center; font-size: 12.5px; margin: 6px 0; }
+.sens b { font: 700 14px var(--display); text-align: right; }
+.sens .bar { height: 10px; }
+.fire-done { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 470px; background: var(--card); border: 1px solid var(--line); border-top: 4px solid #fa8c16; border-radius: var(--radius-lg); padding: 22px; text-align: center; z-index: 20; box-shadow: var(--shadow-2); animation: zoomIn var(--t-slow) var(--ease-out-circ); }
+.fire-done .stars { font-size: 40px; color: #fadb14; letter-spacing: 6px; text-shadow: 0 2px 0 #d4b106; animation: starPop .6s var(--ease-out-back) .15s both; }
+@keyframes starPop { from { transform: scale(.4); opacity: 0; } }
+.fire-done h2 { margin: 6px 0 12px; }

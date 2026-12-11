@@ -1,0 +1,130 @@
+// Ketma-ket amaliy mashg'ulotlar: har biri — nazariya, qadamlar (tushuntirish + aniq buyruqlar), avtomatik tekshiruv.
+// Qadamlar faqat tartib bilan tekshiriladi va bajarilgani bajarilganligicha qoladi (kabelni uzib-ulash jarayonni boshidan boshlamaydi).
+import { nic, port, applyConfig } from '../net/engine.js';
+import { IOS, blank } from '../net/ios.js';
+
+const C = s => `<code>${s}</code>`;
+// ---- tarmoq holatini tayyorlash ----
+const KEEP = l => (l.a.dev.name === 'SW2' && l.b.dev.name === 'R2') || (l.a.dev.name === 'R2' && l.b.dev.name === 'SW2');
+function clean(net) {
+  for (const l of net.links.slice()) if (!KEEP(l)) net.unlink(l);
+  for (const d of net.devices) {
+    if (d.type === 'pc' || d.type === 'server') { const i = nic(d); Object.assign(i, { ip: '', mask: '' }); d.gateway = ''; d.dns = ''; d.dhcp = false; d.arp.clear(); }
+    if (d.type === 'switch' || d.type === 'router') { applyConfig(d, blank(d)); d.saved = null; d.cli = null; d.cliLog = ''; d.arp && d.arp.clear(); if (d.macTable) d.macTable.length = 0; }
+  }
+  Object.assign(net.extra, { logs: {}, pings: {}, fails: {}, sent: {}, inbox: {}, trails: {} });
+}
+const wire = (net, a, pa, b, pb, c) => net.connect(port(net.byName(a), pa), port(net.byName(b), pb), c);
+const ip = (net, n, a) => { const d = net.byName(n); Object.assign(nic(d), { ip: a, mask: '255.255.255.0' }); d.gateway = '192.168.10.1'; };
+const ios = (net, n, cmds) => { const d = net.byName(n), c = new IOS(d, () => { }); c.booted = true; c.mode = 'priv'; for (const x of ['configure terminal', ...cmds, 'end']) c.exec(x); d.cli = null; d.cliLog = ''; };
+const lan = net => { clean(net); ['PC1', 'PC2', 'PC3', 'PC4'].forEach((n, k) => { wire(net, n, 'FastEthernet0', 'SW1', `FastEthernet0/${k + 1}`, 'straight'); ip(net, n, `192.168.10.${11 + k}`); }); };
+const rooms = net => { lan(net); wire(net, 'SW1', 'GigabitEthernet0/1', 'SW2', 'GigabitEthernet0/2', 'cross'); wire(net, 'Server0', 'FastEthernet0', 'SW2', 'FastEthernet0/2', 'straight'); wire(net, 'Admin-PC', 'FastEthernet0', 'SW2', 'FastEthernet0/3', 'straight'); ip(net, 'Server0', '192.168.10.10'); };
+const vlans = net => { rooms(net); wire(net, 'Oqituvchi-PC', 'RS 232', 'SW1', 'Console', 'console'); ios(net, 'SW1', ['hostname SW1', 'vlan 10', 'name LAB', 'exit', 'vlan 20', 'name MEHMON', 'exit', 'interface range FastEthernet0/1 - 2', 'switchport mode access', 'switchport access vlan 10', 'exit', 'interface range FastEthernet0/3 - 4', 'switchport mode access', 'switchport access vlan 20', 'exit']); };
+
+// ---- tekshiruv yordamchilari ----
+const D = (net, n) => net.byName(n);
+const linked = (net, a, pa, b, pb) => { const p = port(D(net, a), pa), l = p && p.link; if (!l || !net.cableOk(l)) return false; const q = l.a === p ? l.b : l.a; return q.dev.name === b && q.name === pb; };
+const ipIs = (net, n, a) => nic(D(net, n)).ip === a && nic(D(net, n)).mask === '255.255.255.0';
+const pinged = (net, k) => !!(net.extra.pings || {})[k];
+const failed = (net, k) => !!(net.extra.fails || {})[k];
+const sent = (net, k) => !!(net.extra.sent || {})[k];
+const con = (net, pc, sw) => { const p = D(net, pc).rs232, l = p && p.link; if (!l || !net.cableOk(l)) return false; const q = l.a === p ? l.b : l.a; return q.dev.name === sw; };
+const acc = (net, sw, ports, v) => ports.every(n => { const i = D(net, sw).ifaces.get(n); return i.mode !== 'trunk' && i.accessVlan === v; });
+const trunk = (net, sw, n) => D(net, sw).ifaces.get(n).mode === 'trunk';
+const lap = (net, sw) => !!(net.extra.lap || {})[sw];
+const typed = (net, sw, re) => { const c = D(net, sw).cli; return !!c && (c.hist || []).some(h => re.test(h)); };
+
+export const LESSONS = [
+  {
+    id: 'L1', title: "Ikki kompyuterni to'g'ridan-to'g'ri ulash",
+    intro: `Tarmoqning eng oddiy ko'rinishi — ikki kompyuter bitta kabel bilan. <b>Bir xil turdagi</b> qurilmalar (kompyuter ↔ kompyuter) <b>kesishgan (cross-over)</b> kabel bilan ulanadi: bir tomonning uzatish (TX) simlari ikkinchi tomonning qabul (RX) simlariga to'g'ri keladi. So'ng har ikkalasiga <b>bitta tarmoqdan</b> IP manzil beriladi va ${C('ping')} bilan aloqa tekshiriladi.`,
+    setup: clean,
+    steps: [
+      { t: "Kabel qutisidan <b>kesishgan</b> (to'q sariq) kabelni oling", ex: "Xona kirish eshigi yonidagi qutiga qarang va <kbd>E</kbd> ni bosing → «Kesishgan (cross-over)».", ck: (n, H) => (H && H.type === 'cross') || !!nic(D(n, 'PC1')).link },
+      { t: `Bir uchini <b>PC1</b> tizim blokining orqasidagi ${C('FastEthernet0')} ga ulang`, ex: "PC1 stoliga boring, tizim blokiga qarab <kbd>E</kbd> bosing. Ochilgan orqa panelda kabel uchini sichqoncha bilan portga sudrab, qo'yib yuboring.", ck: (n, H) => !!nic(D(n, 'PC1')).link || (H && H.A === nic(D(n, 'PC1'))) },
+      { t: `Ikkinchi uchini <b>PC2</b> ning ${C('FastEthernet0')} iga ulang`, ex: "Kabel polda siz yurgan iz bo'ylab yotadi. Ulangach port chirog'i yashil yonadi — fizik (1-qatlam) aloqa bor.", ck: n => linked(n, 'PC1', 'FastEthernet0', 'PC2', 'FastEthernet0') },
+      { t: `PC1 ga IP manzil bering: ${C('192.168.10.11')} / ${C('255.255.255.0')}`, ex: "PC1 ga qarab <kbd>E</kbd> — stulni tortib o'tirasiz. Ekranda <b>IP Configuration</b> → «Use the following IP address». IP — kompyuterning tarmoqdagi «manzili», maska qaysi qismi tarmoq raqami ekanini bildiradi (192.168.10.x — bitta tarmoq).", cmd: ['netsh interface ip set address "Ethernet" static 192.168.10.11 255.255.255.0'], ck: n => ipIs(n, 'PC1', '192.168.10.11') },
+      { t: `PC2 ga IP bering: ${C('192.168.10.12')} / ${C('255.255.255.0')}`, ex: "Ikkala kompyuter bir tarmoqda (192.168.10.0/24) bo'lishi shart — aks holda ular bir-birini «ko'rmaydi».", cmd: ['netsh interface ip set address "Ethernet" static 192.168.10.12 255.255.255.0'], ck: n => ipIs(n, 'PC2', '192.168.10.12') },
+      { t: `PC1 dan ${C('ping 192.168.10.12')}`, ex: "Command Prompt da yozing. Kabel ichida signallarni kuzating: avval <span style='color:#ca8a04'>ARP</span> (sariq) PC2 ning MAC manzilini topadi, so'ng <span style='color:#16a34a'>ICMP</span> (yashil) so'rov boradi va javob qaytadi.", cmd: ['ping 192.168.10.12'], ck: n => pinged(n, 'PC1>192.168.10.12') }
+    ]
+  },
+  {
+    id: 'L2', title: 'Switch orqali lokal tarmoq (LAN)',
+    intro: `Ikkidan ortiq kompyuter <b>kommutator (switch)</b> orqali ulanadi — «yulduz» topologiya. Kompyuter ↔ switch — <b>har xil turdagi</b> qurilmalar, shuning uchun <b>to'g'ri (straight-through)</b> kabel. Switch har bir portga kelgan kadrning MAC manzilini eslab qoladi va keyingi kadrlarni faqat kerakli portga yuboradi.`,
+    setup: clean,
+    steps: [
+      { t: `PC1 → SW1 ${C('FastEthernet0/1')} (to'g'ri — ko'k kabel)`, ex: "SW1 — xonaning orqa devori yonidagi stol ustida (yozuvi bor). Kabelni PC1 orqasidan olib boring.", ck: n => linked(n, 'PC1', 'FastEthernet0', 'SW1', 'FastEthernet0/1') },
+      { t: `PC2 → SW1 ${C('FastEthernet0/2')}`, ex: "Har bir kompyuter alohida kabel bilan switchning alohida portiga ulanadi.", ck: n => linked(n, 'PC2', 'FastEthernet0', 'SW1', 'FastEthernet0/2') },
+      { t: `PC3 → ${C('Fa0/3')} va PC4 → ${C('Fa0/4')}`, ex: "Switch porti ulanganda chiroq avval sariq (STP tekshiruvi), keyin yashil bo'ladi.", ck: n => linked(n, 'PC3', 'FastEthernet0', 'SW1', 'FastEthernet0/3') && linked(n, 'PC4', 'FastEthernet0', 'SW1', 'FastEthernet0/4') },
+      { t: `IP manzillar: PC1 ${C('.11')}, PC2 ${C('.12')}, PC3 ${C('.13')}, PC4 ${C('.14')} (192.168.10.x, maska 255.255.255.0)`, ex: "Har bir kompyuterga o'tirib, IP Configuration yoki <code>netsh</code> bilan bering. Manzillar takrorlanmasligi kerak.", ck: n => ['PC1', 'PC2', 'PC3', 'PC4'].every((p, k) => ipIs(n, p, `192.168.10.${11 + k}`)) },
+      { t: `PC1 dan ${C('ping 192.168.10.14')} (PC4)`, ex: "Signal PC1 → SW1 → PC4 yo'lidan o'tadi: switch kadrni faqat PC4 portiga uzatadi.", cmd: ['ping 192.168.10.14'], ck: n => pinged(n, 'PC1>192.168.10.14') },
+      { t: `PC4 dan ${C('ping 192.168.10.12')} (PC2) va ${C('arp -a')}`, ex: "<code>arp -a</code> — kompyuter qaysi IP qaysi MAC manzilga tegishli ekanini eslab qolganini ko'rsatadi.", cmd: ['ping 192.168.10.12', 'arp -a'], ck: n => pinged(n, 'PC4>192.168.10.12') }
+    ]
+  },
+  {
+    id: 'LSW', title: 'Switchni boshqarish asoslari (Cisco IOS)',
+    intro: `Switch — ekrani va klaviaturasi yo'q qurilma. U <b>konsol porti</b> orqali boshqariladi: texnik noutbukini havorang <b>konsol kabeli</b> bilan switchning ${C('Console')} portiga ulaydi va PuTTY dasturida <b>Cisco IOS</b> buyruqlarini yozadi. Rejimlar: ${C('Switch>')} — foydalanuvchi (faqat ko'rish), ${C('Switch#')} — imtiyozli (${C('enable')}), ${C('Switch(config)#')} — sozlash (${C('configure terminal')}), ${C('Switch(config-if)#')} — port sozlamasi. Istalgan joyda ${C('?')} — yordam, <kbd>Tab</kbd> — buyruqni to'ldirish.`,
+    setup: lan,
+    steps: [
+      { t: `PC1 dan ${C('ping 192.168.10.12')} — switch MAC manzillarni o'rgansin`, ex: "Switch har bir portdan kelgan kadrning manba MAC manzilini «MAC jadvali»ga yozib boradi. Avval biroz trafik bo'lishi kerak.", cmd: ['ping 192.168.10.12'], ck: n => pinged(n, 'PC1>192.168.10.12') },
+      { t: 'Switch konsoliga ulaning: SW1 stoliga qarab <kbd>C</kbd>', ex: "Stol ustidagi konsol noutbuki havorang kabel bilan SW1 ning Console portiga ulangan. PuTTY ochiladi. Birinchi savolga (<code>initial configuration dialog</code>) <code>no</code> deb javob bering va <kbd>Enter</kbd>.", ck: n => lap(n, 'SW1') || con(n, 'Oqituvchi-PC', 'SW1') },
+      { t: `${C('enable')} → ${C('show mac address-table')}`, ex: "Jadvalda: VLAN, MAC manzil, qaysi portda. PC1 va PC2 ning MAC manzillari Fa0/1 va Fa0/2 da ko'rinadi.", cmd: ['no', '', 'enable', 'show mac address-table'], ck: n => typed(n, 'SW1', /^sh(ow?)?\s+mac/i) },
+      { t: `Switchga nom bering: ${C('configure terminal')} → ${C('hostname SW-214')}`, ex: "Taklif (prompt) darhol <code>SW-214(config)#</code> ga o'zgaradi.", cmd: ['configure terminal', 'hostname SW-214'], ck: n => D(n, 'SW1').hostname === 'SW-214' },
+      { t: `Portni o'chiring: ${C('interface FastEthernet0/2')} → ${C('shutdown')}`, ex: "PC2 ulangan port ma'muriy o'chiriladi — 3D da port chirog'i qizil bo'ladi va PC2 tarmoqdan uziladi (kabel ulangan bo'lsa ham).", cmd: ['interface FastEthernet0/2', 'shutdown'], ck: n => D(n, 'SW1').ifaces.get('FastEthernet0/2').adminUp === false },
+      { t: `Qayta yoqing: ${C('no shutdown')} (+ ${C('description PC2')})`, ex: "Port qayta ishlaydi: chiroq avval sariq (STP), so'ng yashil. <code>description</code> — portga izoh.", cmd: ['no shutdown', 'description PC2', 'exit'], ck: n => D(n, 'SW1').ifaces.get('FastEthernet0/2').adminUp === true },
+      { t: `Boshqaruv IP: ${C('interface vlan 1')} → ${C('ip address 192.168.10.2 255.255.255.0')} → ${C('no shutdown')}`, ex: "Switchning o'ziga IP berilsa, uni tarmoq orqali tekshirish (ping) va boshqarish mumkin bo'ladi.", cmd: ['interface vlan 1', 'ip address 192.168.10.2 255.255.255.0', 'no shutdown', 'end'], ck: n => { const v = D(n, 'SW1').svis && D(n, 'SW1').svis.get(1); return !!v && v.ip === '192.168.10.2' && v.adminUp; } },
+      { t: `Switchdan ${C('ping 192.168.10.11')} va ${C('show ip interface brief')}`, ex: "Switch o'zi ham ping yubora oladi. <code>show ip interface brief</code> — portlar holati: up/down.", cmd: ['ping 192.168.10.11', 'show ip interface brief'], ck: n => typed(n, 'SW1', /^ping\s+192\.168\.10\.11/) && typed(n, 'SW1', /^sh(ow?)?\s+ip\s+int/i) },
+      { t: `PC1 dan switchga ${C('ping 192.168.10.2')}`, ex: "Endi switch tarmoqda o'z manziliga ega qurilma.", cmd: ['ping 192.168.10.2'], ck: n => pinged(n, 'PC1>192.168.10.2') },
+      { t: `Saqlang: ${C('copy running-config startup-config')}`, ex: "<code>running-config</code> — joriy (xotiradagi) sozlama, o'chirilsa yo'qoladi; <code>startup-config</code> — NVRAM dagi, qayta yoqilganda yuklanadi.", cmd: ['copy running-config startup-config', ''], ck: n => !!D(n, 'SW1').saved }
+    ]
+  },
+  {
+    id: 'L3', title: 'LAN da xabar va fayl almashish',
+    intro: `Tarmoq ulangach, uning ustida xizmatlar ishlaydi. «Xabarlar» va «Fayl almashish» dasturlari ma'lumotni manzil bo'yicha yuboradi; yuborishdan oldin manzil javob berishi tekshiriladi. Noto'g'ri kabel, IP yoki VLAN bo'lsa — yetib bormaydi.`,
+    setup: lan,
+    steps: [
+      { t: `PC1 → <b>Xabarlar</b> → PC2 (${C('192.168.10.12')}) ga xabar yuboring`, ex: "PC1 ga o'tiring → ish stolidagi «Xabarlar». Yuborilgach PC2 ning monitorida «✉ Yangi xabar» chiqadi.", ck: n => sent(n, 'msg:PC1>PC2') },
+      { t: 'PC2 ga o\'tirib xabarni o\'qing va PC1 ga javob yozing', ex: "Kelgan xabarlar ro'yxatda turadi. Javob uchun manzil: 192.168.10.11.", ck: n => sent(n, 'msg:PC2>PC1') },
+      { t: 'PC3 → <b>Fayl almashish</b> → PC1 ga fayl yuboring', ex: "Faylni tanlang va «Yuborish». Fayl o'lchami va tarmoq tezligiga qarab jarayon chizig'i to'ladi.", ck: n => sent(n, 'file:PC3>PC1') }
+    ]
+  },
+  {
+    id: 'L4', title: 'Server xonasiga kabel tortish',
+    intro: `Ikki xonani bog'laymiz: 214-xona kommutatori <b>SW1</b> server xonasidagi <b>SW2</b> ga ulanadi. Switch ↔ switch — bir xil turdagi qurilmalar, shuning uchun <b>kesishgan</b> kabel. Server SW2 ga to'g'ri kabel bilan ulanadi.`,
+    setup: net => { lan(net); wire(net, 'Admin-PC', 'FastEthernet0', 'SW2', 'FastEthernet0/3', 'straight'); },
+    steps: [
+      { t: `Kesishgan kabel: SW1 ${C('GigabitEthernet0/1')} → 215-xonaga tortib → SW2 ${C('GigabitEthernet0/2')}`, ex: "SW1 stoliga qarab <kbd>E</kbd>, Gig0/1 ga ulang. So'ng yo'lak orqali server xonasiga yuring — kabel ortingizdan polda tortiladi. Shkafga qarab <kbd>E</kbd> → SW2 Gig0/2.", ck: n => linked(n, 'SW1', 'GigabitEthernet0/1', 'SW2', 'GigabitEthernet0/2') },
+      { t: `Server xonasidagi qutidan to'g'ri kabel: Server0 ${C('FastEthernet0')} ↔ SW2 ${C('FastEthernet0/2')}`, ex: "Shkafdagi port panelida yuqorida SW2, pastda Server0 ko'rinadi.", ck: n => linked(n, 'Server0', 'FastEthernet0', 'SW2', 'FastEthernet0/2') },
+      { t: `Server0 ga IP: ${C('192.168.10.10')} / 255.255.255.0`, ex: "Shkafga qarab <kbd>C</kbd> — server konsoli (KVM) ochiladi.", cmd: ['netsh interface ip set address "Ethernet" static 192.168.10.10 255.255.255.0'], ck: n => ipIs(n, 'Server0', '192.168.10.10') },
+      { t: `PC1 dan serverga ${C('ping 192.168.10.10')}`, ex: "Endi signal ikki xonadan o'tadi: PC1 → SW1 → (yo'lakdagi kabel) → SW2 → Server0.", cmd: ['ping 192.168.10.10', 'tracert 192.168.10.10'], ck: n => pinged(n, 'PC1>192.168.10.10') },
+      { t: 'PC1 → Fayl almashish → Server0 ga fayl yuboring', ex: 'Server ma\'lumotlarni markazlashgan holda saqlaydi.', ck: n => sent(n, 'file:PC1>Server0') }
+    ]
+  },
+  {
+    id: 'L5', title: 'Switchni konsol orqali sozlash va VLAN',
+    intro: `<b>VLAN</b> — bitta fizik switchni bir nechta mantiqiy tarmoqqa bo'lish. Turli VLAN dagi kompyuterlar bitta switchga ulangan bo'lsa ham bir-birini ko'rmaydi (router bo'lmasa). Switch <b>konsol kabeli</b> orqali Cisco IOS buyruqlari bilan sozlanadi.`,
+    setup: rooms,
+    steps: [
+      { t: `Konsol (havorang) kabel: O'qituvchi kompyuteri ${C('RS 232')} ↔ SW1 ${C('Console')}`, ex: "O'qituvchi kompyuterining orqa panelida RS 232 porti bor; SW1 da — Console porti.", ck: n => con(n, 'Oqituvchi-PC', 'SW1') },
+      { t: `PuTTY: ${C('enable')} → ${C('configure terminal')} → ${C('vlan 10')} → ${C('name LAB')} → ${C('vlan 20')} → ${C('name MEHMON')}`, ex: "O'qituvchi kompyuteriga qarab <kbd>C</kbd> — PuTTY (COM1) ochiladi. Boshlang'ich savolga <code>no</code> deb javob bering.", cmd: ['no', '', 'enable', 'configure terminal', 'vlan 10', 'name LAB', 'exit', 'vlan 20', 'name MEHMON', 'exit'], ck: n => D(n, 'SW1').vlans.has(10) && D(n, 'SW1').vlans.has(20) },
+      { t: `PC1, PC2 portlari VLAN 10 da`, ex: "<code>interface range</code> bir nechta portni birdan sozlaydi.", cmd: ['interface range FastEthernet0/1 - 2', 'switchport mode access', 'switchport access vlan 10', 'exit'], ck: n => acc(n, 'SW1', ['FastEthernet0/1', 'FastEthernet0/2'], 10) },
+      { t: `PC3, PC4 portlari VLAN 20 da`, ex: "Endi switch ikki alohida tarmoqqa bo'lindi.", cmd: ['interface range FastEthernet0/3 - 4', 'switchport mode access', 'switchport access vlan 20', 'end'], ck: n => acc(n, 'SW1', ['FastEthernet0/3', 'FastEthernet0/4'], 20) },
+      { t: `${C('show vlan brief')} bilan tekshiring`, ex: "Har bir VLAN va unga tegishli portlar ro'yxati chiqadi.", cmd: ['show vlan brief'], ck: n => typed(n, 'SW1', /^sh(ow?)?\s+vl/i) },
+      { t: `PC1 → ${C('ping 192.168.10.12')} — bir VLAN, javob keladi`, ex: "PC1 va PC2 ikkalasi VLAN 10 da.", cmd: ['ping 192.168.10.12'], ck: n => pinged(n, 'PC1>192.168.10.12') },
+      { t: `PC1 → ${C('ping 192.168.10.13')} — boshqa VLAN, «Request timed out»`, ex: "IP manzillar bir tarmoqda bo'lsa ham, PC3 boshqa VLAN da — switch kadrlarni u yerga o'tkazmaydi.", cmd: ['ping 192.168.10.13'], ck: n => failed(n, 'PC1>192.168.10.13') }
+    ]
+  },
+  {
+    id: 'L6', title: 'Ikki xona orasida VLAN: trunk',
+    intro: `Bitta VLAN bir nechta switch bo'ylab ishlashi uchun switchlar orasidagi port <b>trunk</b> rejimiga o'tkaziladi: unda kadrlar 802.1Q yorlig'i (VLAN raqami) bilan o'tadi. Maqsad: server xonasidagi Admin-PC 214-xonadagi PC1 bilan (VLAN 10) gaplashsin.`,
+    setup: vlans,
+    steps: [
+      { t: `SW1 (PuTTY): ${C('interface GigabitEthernet0/1')} → ${C('switchport mode trunk')}`, ex: "O'qituvchi kompyuteri → <kbd>C</kbd> → PuTTY.", cmd: ['enable', 'configure terminal', 'interface GigabitEthernet0/1', 'switchport mode trunk', 'end'], ck: n => trunk(n, 'SW1', 'GigabitEthernet0/1') },
+      { t: `Konsol kabeli: Admin-PC ${C('RS 232')} ↔ SW2 ${C('Console')}`, ex: "Server xonasidagi qutidan havorang kabelni oling.", ck: n => con(n, 'Admin-PC', 'SW2') },
+      { t: `SW2: ${C('vlan 10')}; Fa0/2–3 → ${C('switchport access vlan 10')}; Gi0/2 → ${C('switchport mode trunk')}`, ex: "Admin-PC ga qarab <kbd>C</kbd>.", cmd: ['no', '', 'enable', 'configure terminal', 'vlan 10', 'name LAB', 'exit', 'interface range FastEthernet0/2 - 3', 'switchport mode access', 'switchport access vlan 10', 'exit', 'interface GigabitEthernet0/2', 'switchport mode trunk', 'end', 'show vlan brief'], ck: n => D(n, 'SW2').vlans.has(10) && acc(n, 'SW2', ['FastEthernet0/2', 'FastEthernet0/3'], 10) && trunk(n, 'SW2', 'GigabitEthernet0/2') },
+      { t: `Admin-PC ga IP: ${C('192.168.10.50')} / 255.255.255.0`, ex: "Admin-PC ga o'tiring → IP Configuration.", cmd: ['netsh interface ip set address "Ethernet" static 192.168.10.50 255.255.255.0'], ck: n => ipIs(n, 'Admin-PC', '192.168.10.50') },
+      { t: `Admin-PC → ${C('ping 192.168.10.11')} (PC1, 214-xona)`, ex: "Kadr SW2 → trunk (VLAN 10 yorlig'i bilan) → SW1 → PC1 yo'lidan o'tadi.", cmd: ['ping 192.168.10.11'], ck: n => pinged(n, 'Admin-PC>192.168.10.11') },
+      { t: 'Admin-PC → Xabarlar → PC1 ga xabar yuboring', ex: "PC1 monitorida bildirishnoma chiqadi.", ck: n => sent(n, 'msg:Admin-PC>PC1') }
+    ]
+  }
+];
