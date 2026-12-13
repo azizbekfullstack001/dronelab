@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>VR Laboratoriya — sxemani virtual reallikda yig'ish</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/lab.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
+<style>
+  .vapp { display: grid; grid-template-rows: 58px 1fr; height: 100vh; }
+  #btnVR { background: var(--ink); color: #fff; }
+  #btnVR.ready { background: #1677ff; animation: simPulse 1.8s ease-in-out infinite; }
+  @keyframes simPulse { 50% { box-shadow: 0 0 0 6px rgba(22,119,255,.2); } }
+  body.fps .vhint { display: none; }
+  body.touch #lockCard, body.touch #menuHint { display: none !important; }
+  body:not(.fps) #cross, body:not(.fps) #aimHint { display: none; }
+  #cross { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,.45); pointer-events: none; transition: transform .18s var(--ease-out-back, ease), background .18s; }
+  #cross.on { transform: scale(2.2); background: var(--tape); }
+  #aimHint { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); background: rgba(20,24,22,.78); color: #fff; border-radius: 10px; padding: 8px 14px; font-size: 13.5px; pointer-events: none; opacity: 0; transition: opacity .2s; white-space: nowrap; backdrop-filter: blur(6px); }
+  #aimHint kbd, .keys-box kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin: 0 2px; border-radius: 5px; background: #fff; color: var(--ink); border: 1px solid var(--line-2); border-bottom-width: 2px; font: 600 11.5px/1.5 Consolas, monospace; text-align: center; }
+  #lockCard { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(29,36,33,.35); cursor: pointer; z-index: 20; }
+  #lockCard .box { background: var(--panel); border-radius: 16px; padding: 22px 28px; text-align: center; box-shadow: var(--shadow-2, 0 10px 30px rgba(0,0,0,.2)); max-width: 380px; animation: lockIn .5s var(--ease-out-back, ease) both; }
+  #lockCard h3 { margin: 0 0 6px; }
+  #menuHint { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: rgba(20,24,22,.78); color: #fff; border-radius: 10px; padding: 7px 14px; font-size: 13px; pointer-events: none; z-index: 12; white-space: nowrap; max-width: calc(100% - 28px); overflow: hidden; text-overflow: ellipsis; }
+  #menuHint kbd { display: inline-block; padding: 0 6px; border-radius: 5px; background: #fff; color: #1d2421; font: 600 11.5px/1.5 Consolas, monospace; }
+  @keyframes lockIn { from { transform: translateY(14px) scale(.96); opacity: 0; } }
+  #partInfo { position: absolute; right: 14px; top: 14px; width: 330px; max-height: calc(100% - 90px); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow-2); transform: translateX(380px); opacity: 0; transition: transform .35s var(--ease-out-circ), opacity .25s; pointer-events: none; font-size: 13.5px; z-index: 5; }
+  #partInfo.on { transform: none; opacity: 1; }
+  #partInfo h3 { margin: 2px 0 8px; font: 700 22px/1.15 var(--display); }
+  #partInfo h4 { margin: 12px 0 6px; }
+  #partInfo .pi-cat { color: var(--muted); font-size: 12px; }
+  #partInfo .pi-text { line-height: 1.55; color: var(--ink-2); }
+  #partInfo .pi-pins span { display: inline-block; margin: 0 4px 4px 0; padding: 1px 7px; border-radius: 6px; background: var(--paper-2); font: 600 11.5px var(--mono); }
+  #menuCard { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(29,36,33,.45); z-index: 30; }
+  #menuCard .box { width: min(560px, 92%); max-height: 80%; overflow: auto; background: var(--panel); border-radius: 16px; padding: 20px; box-shadow: var(--shadow-2); animation: lockIn .4s var(--ease-out-back, ease) both; }
+  #menuCard .list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 12px 0; }
+  .mitem { text-align: left; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font: 500 13.5px var(--font); }
+  .mitem:hover, .mitem:focus-visible { border-color: var(--mat); background: #f1f8f4; }
+  .mitem.on { border-color: var(--tape); background: var(--tape-soft); }
+  #left { z-index: 25; overscroll-behavior: contain; }
+  #scopeView { position: absolute; inset: 0; pointer-events: none; display: none; z-index: 4; background: radial-gradient(circle at 50% 50%, transparent 0 34%, rgba(0,0,0,.55) 38%, #000 44%); }
+  #scopeView.on { display: block; }
+  #scopeView i { position: absolute; left: 50%; top: 50%; width: 68vmin; height: 68vmin; transform: translate(-50%,-50%); border-radius: 50%; box-shadow: inset 0 0 40px rgba(0,0,0,.6); }
+  .keys-box { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 12.5px; line-height: 1.9; margin: 6px 0; }
+  @media (prefers-reduced-motion: reduce) { #lockCard .box { animation: none; } #cross { transition: none; } }
+  /* ---- Ta'mirlash ish joyi (workshop) ---- */
+  .ws-ui { position: absolute; inset: 0; pointer-events: none; z-index: 12; }
+  .ws-ui > * { pointer-events: auto; }
+  .ws-job { position: absolute; left: 14px; top: 14px; width: 330px; max-height: calc(100% - 120px); overflow: auto; background: rgba(17,24,39,.9); color: #e5e7eb; border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 14px 16px; box-shadow: var(--shadow-2); backdrop-filter: blur(8px); font-size: 13px; }
+  .ws-job h3 { color: #fff; margin: 4px 0 6px; font-size: 17px; }
+  .ws-job p { color: #cbd5e1; margin: 4px 0 8px; line-height: 1.45; }
+  .ws-jhead { display: flex; justify-content: space-between; font: 700 11.5px var(--mono); color: #93c5fd; }
+  .ws-jhead .muted { color: #9ca3af; font-weight: 600; }
+  .ws-job .task-list li { color: #d1d5db; } .ws-job .task-list li.done { color: #6b7280; } .ws-job .task-list li:hover { background: rgba(255,255,255,.05); }
+  .ws-job .task-list li::before { background: transparent; border-color: #4b5563; }
+  .ws-job .task-list li.done::before { background: #22c55e; border-color: #22c55e; box-shadow: inset 0 0 0 2px #111827; }
+  .ws-top { position: absolute; right: 14px; top: 14px; display: flex; gap: 8px; align-items: center; }
+  .ws-clock, .ws-money { background: rgba(17,24,39,.9); color: #fff; border: 1px solid rgba(255,255,255,.15); border-radius: 10px; padding: 6px 12px; font: 700 14px var(--mono); }
+  .ws-money { color: #fde68a; }
+  .ws-tip { position: absolute; transform: translate(-50%, calc(-100% - 14px)); background: rgba(17,24,39,.92); color: #e5e7eb; border: 1px solid rgba(255,255,255,.18); border-radius: 9px; padding: 7px 11px; font-size: 12.5px; line-height: 1.45; pointer-events: none !important; white-space: nowrap; text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,.35); display: none; }
+  .ws-tip b { color: #fff; } .ws-tip .muted { color: #9ca3af; }
+  .ws-read { margin-top: 3px; font: 700 15px var(--mono); color: #86efac; } .ws-read.ol { color: #fca5a5; }
+  .ws-prog { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); width: 320px; height: 22px; background: rgba(17,24,39,.85); border: 1px solid rgba(255,255,255,.2); border-radius: 6px; overflow: hidden; display: none; }
+  .ws-prog i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#34d399, #16a34a); }
+  .ws-prog span { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font: 600 12px var(--font); text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+  .ws-tools { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); display: flex; gap: 6px; align-items: center; background: rgba(17,24,39,.88); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 6px; }
+  .ws-slot { position: relative; width: 68px; height: 56px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); color: #e5e7eb; cursor: pointer; display: grid; place-items: center; padding: 4px 0 2px; transition: border-color .15s, background .15s; }
+  .ws-slot b { position: absolute; left: 6px; top: 3px; font: 700 10px var(--mono); color: #9ca3af; }
+  .ws-slot .ic { font-size: 20px; line-height: 1; } .ws-slot small { font-size: 10.5px; color: #cbd5e1; }
+  .ws-slot:hover { border-color: rgba(255,255,255,.4); }
+  .ws-slot.on { border-color: #facc15; background: rgba(250,204,21,.14); }
+  .ws-modes { display: flex; gap: 4px; margin-left: 4px; }
+  .ws-modes button { min-width: 42px; height: 40px; border-radius: 9px; border: 1px solid rgba(255,255,255,.2); background: transparent; color: #e5e7eb; font: 700 14px var(--mono); cursor: pointer; }
+  .ws-modes button.on { background: #f59e0b; color: #111; border-color: #f59e0b; }
+  .ws-help { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); color: #e5e7eb; background: rgba(17,24,39,.7); border-radius: 8px; padding: 3px 10px; font-size: 11.5px; white-space: nowrap; }
+  .ws-picker { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, 92%); background: var(--panel); border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow-2); animation: lockIn .3s var(--ease-out-back, ease) both; }
+  .ws-plist { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0; }
+  .vhint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 14px; font-size: 12.5px; color: var(--ink-2); box-shadow: var(--shadow-1); pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="vapp">
+  <header class="topbar">
+    <a class="logo" href="index.html">Muhandislik<b>Laboratoriya</b></a><h1 class="labname">VR laboratoriya</h1>
+    <span class="title">Virtual fizika laboratoriyasi</span>
+    <div class="spacer"></div>
+    <a class="btn ghost sm" href="circuit.html">Sxema laboratoriyasi</a>
+    <button class="btn sm" id="btnVR" title="VR ko'zoynak (Meta Quest va boshqalar) brauzerida ishlaydi">VR ko'zoynak</button>
+    <span id="muteSlot"></span>
+  </header>
+  <main class="stage" id="stage">
+    <canvas class="three" id="canvas"></canvas>
+    <div class="panel left" id="left"></div>
+    <div id="cross"></div>
+    <div id="aimHint"></div>
+    <div id="menuHint" style="display:none">🖱 Sichqoncha bo'sh — chap menyuni bosishingiz mumkin · qarashga qaytish: ekranni bosing yoki <kbd>Tab</kbd></div>
+    <div id="scopeView"><i></i></div>
+    <div id="partInfo" aria-live="polite"></div>
+    <div id="menuCard" style="display:none"><div class="box"><h3 style="margin:0">📋 Laboratoriya ishini tanlang</h3><p class="small muted" style="margin:4px 0 0">Tanlangan ish qismlari tovoqchaga qo'yiladi. Stolga borib ketma-ket yig'asiz.</p><div class="list"></div><button class="btn ghost" id="menuClose">Yopish</button></div></div>
+    <div id="lockCard"><div class="box"><h3>🎮 Laboratoriyaga kirish</h3><p class="small muted">Bosing — sichqoncha qarash uchun ushlanadi.<br><kbd>W A S D</kbd> yurish · <kbd>LMB</kbd>/<kbd>E</kbd> qo'l bilan ishlash<br><kbd>Tab</kbd> — sichqonchani chiqarish (chap menyuni bosish uchun, o'yin to'xtamaydi)</p><button class="btn">Boshlash</button></div></div>
+    <div class="vhint">Sichqoncha bilan aylantiring · g'ildirak — yaqinlashtirish · o'ng tugma — surish</div>
+  </main>
+</div>
+<script type="module" src="js/vrlab/main.js"></script>
+<script type="module" src="js/common/lab-ui.js"></script>
+</body>
+</html>
