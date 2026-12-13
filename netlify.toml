@@ -1,0 +1,4 @@
+# Netlify: GitHub orqali deploy qilinsa, sayt "deploy" papkasidan beriladi.
+# (deploy/ papkani yangilash: powershell -ExecutionPolicy Bypass -File tools\make-deploy.ps1)
+[build]
+  publish = "deploy"

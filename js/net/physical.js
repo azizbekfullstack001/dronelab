@@ -1,4 +1,4 @@
-// Tarmoq Lab — fizik ko'rinish (3D): 42U rack, unga o'rnatilgan router/switch/serverlar, patch-panellar,
+// Tarmoq laboratoriyasi — fizik ko'rinish (3D): 42U rack, unga o'rnatilgan router/switch/serverlar, patch-panellar,
 // stollardagi kompyuterlar va haqiqiy portlarga ulangan kabellar. Port chiroqlari simulyator bilan bir xil yonadi.
 // Yengil sahna: soyasiz, har qurilma bitta teksturali old panel + kichik port nishonlari.
 import * as THREE from 'three';

@@ -253,7 +253,7 @@ Mening topologiyam|My topology|Моя топология
 Qurilmalar ekrandan tashqarida — ko'rsatish|Devices are off screen — show|Устройства за пределами экрана — показать
 ◀ Laboratoriya|◀ Labs|◀ Лабораторные
 Test rejimi: alohida xotira|Test mode: separate storage|Тестовый режим: отдельное хранилище
-Tarmoq Lab|Network Lab|Сетевая лаборатория
+Tarmoq laboratoriyasi|Network Lab|Сетевая лаборатория
 Packet Tracer uslubidagi virtual laboratoriya: qurilmalarni qo'ying, kabel bilan ulang, CLI da Cisco IOS buyruqlarini yozing va paketlar qanday yurishini simulyatsiyada kuzating.|A Packet Tracer-style virtual lab: place devices, connect cables, type Cisco IOS commands in the CLI and watch packets travel in simulation.|Виртуальная лаборатория в стиле Packet Tracer: размещайте устройства, соединяйте кабелями, вводите команды Cisco IOS в CLI и наблюдайте движение пакетов в симуляции.
 Qisqacha|In short|Кратко
 Qurilmani bosing →|Click a device →|Нажмите на устройство →

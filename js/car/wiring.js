@@ -1,4 +1,4 @@
-// Avto Lab: 5-bosqich — simlarni ulash (interaktiv sxema)
+// Avto laboratoriyasi: 5-bosqich — simlarni ulash (interaktiv sxema)
 import { el, toast, safetyAlert, $ } from '../common/ui.js';
 import { sfx } from '../common/audio.js';
 import { PWM_PINS } from './arduino.js';

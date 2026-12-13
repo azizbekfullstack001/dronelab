@@ -1,4 +1,4 @@
-// Sxema Lab: komponentlarning haqiqiy 3D modellari (three.js, protsedural).
+// Sxema laboratoriyasi: komponentlarning haqiqiy 3D modellari (three.js, protsedural).
 // Birlik: sxemadagi 1 px (10 px = 2.54 mm). O'qlar: x — o'ngga, y — yuqoriga (balandlik), z — sxemadagi y (pastga).
 // Ikki xil qism bor:
 //   'top'   — yotgan qismlar (platalar, modullar): sxemada ustidan ko'rinadi;
@@ -60,7 +60,7 @@ function applyExt(g, p, opts) {
 }
 
 // ---------- haqiqiy komponent modellari (KiCad 3D kutubxonasi, CC-BY-SA 4.0 → models/parts/*.glb) ----------
-// Birlik — Sxema Lab pikseli (1 px = 0.254 mm), 1-oyoq koordinata boshida. Yuklanmaguncha protsedural model ko'rinadi.
+// Birlik — Sxema laboratoriyasi pikseli (1 px = 0.254 mm), 1-oyoq koordinata boshida. Yuklanmaguncha protsedural model ko'rinadi.
 const KI = {};
 const kicadMeshes = name => KI[name] || (KI[name] = loadGLB(`models/parts/${name}.glb`).catch(() => null));
 function kicad(g, name, buildProc, { x = 0, y = 0, z = 0, ry = 0, mat } = {}) {

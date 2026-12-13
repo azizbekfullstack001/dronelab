@@ -1,4 +1,4 @@
-// Sxema Lab: sahifa — komponentlar paneli, muharrir, inspektor, kod oynasi, simulyatsiya.
+// Sxema laboratoriyasi: sahifa — komponentlar paneli, muharrir, inspektor, kod oynasi, simulyatsiya.
 import { el, toast, safetyAlert, $, muteButton } from '../common/ui.js';
 import { sfx } from '../common/audio.js';
 import { lint, explainError, Board, Runner } from '../car/arduino.js';

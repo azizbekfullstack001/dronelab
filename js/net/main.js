@@ -1,4 +1,4 @@
-// Tarmoq Lab: Packet Tracer uslubidagi mantiqiy ish maydoni, qurilma oynalari, terminal, simulyatsiya va laboratoriya ishlari.
+// Tarmoq laboratoriyasi: Packet Tracer uslubidagi mantiqiy ish maydoni, qurilma oynalari, terminal, simulyatsiya va laboratoriya ishlari.
 import { el, toast, $, $$, muteButton } from '../common/ui.js';
 import { sfx } from '../common/audio.js';
 import { Network, MODELS, isHost, shortIf, port, CABLE_NAME, applyConfig, nic, isOn, installModule, removeModule, MODULES, phoneAction, phoneRegister, mailRequest, CABLE_KIND, portKind, iotSet, iotTarget, iotRequest, protoOf, validIp, validMask, ping, tracert, dhcpRequest, dnsQuery, httpGet, maskLen, makeSvi } from './engine.js';
@@ -805,7 +805,7 @@ function renderSide() {
         el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, el('button', { class: 'btn ghost sm', onclick: () => startLab(L.id) }, '↺ Qaytadan'), el('button', { class: 'btn ghost sm', onclick: showLabs }, 'Boshqa ish')));
       if (pct === 100 && !L.doneToast) { L.doneToast = true; toast(`«${L.title}» — 100% bajarildi!`, 'ok', 4000); }
     } else {
-      s.append(el('h3', {}, 'Tarmoq Lab'), el('p', { class: 'lab-goal' }, "Packet Tracer uslubidagi virtual laboratoriya: qurilmalarni qo'ying, kabel bilan ulang, CLI da Cisco IOS buyruqlarini yozing va paketlar qanday yurishini simulyatsiyada kuzating."),
+      s.append(el('h3', {}, 'Tarmoq laboratoriyasi'), el('p', { class: 'lab-goal' }, "Packet Tracer uslubidagi virtual laboratoriya: qurilmalarni qo'ying, kabel bilan ulang, CLI da Cisco IOS buyruqlarini yozing va paketlar qanday yurishini simulyatsiyada kuzating."),
         el('div', { class: 'inv' }, `Tayyor kabellar: to'g'ri — ${inv.straight}, kesishgan — ${inv.cross}`), el('h4', {}, 'Laboratoriya ishlari'), labList(),
         el('h4', {}, 'Qisqacha'), el('ul', { class: 'lab-steps' }, el('li', { html: "Qurilmani bosing → <b>CLI</b>, <b>Desktop</b>, <b>Konfiguratsiya</b>." }), el('li', { html: "Kompyuter ↔ kommutator — <b>to'g'ri</b>, kompyuter ↔ router yoki switch ↔ switch — <b>kesishgan</b> kabel." }), el('li', { html: "Router portlari o'chiq turadi: <code>no shutdown</code>." }), el('li', { html: "CLI: <code>?</code> — yordam, <b>Tab</b> — to'ldirish, ↑ — tarix." })));
     }
@@ -903,11 +903,24 @@ function fitView(maxZ = 1.4) {
 }
 // ish maydonini siljitish: bo'sh joyni sudrash (Select), o'rta tugma, g'ildirak, strelkalar
 function startPan(e) {
-  const x0 = e.clientX - pan.x, y0 = e.clientY - pan.y; let moved = false; svg.classList.add('panning');
-  const mv = ev => { pan.x = ev.clientX - x0; pan.y = ev.clientY - y0; moved = true; applyView(false); };
+  let x0 = e.clientX - pan.x, y0 = e.clientY - pan.y; let moved = false; svg.classList.add('panning');
+  const mv = ev => { if (pinch) { x0 = ev.clientX - pan.x; y0 = ev.clientY - pan.y; return; } pan.x = ev.clientX - x0; pan.y = ev.clientY - y0; moved = true; applyView(false); };
   const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); svg.classList.remove('panning'); if (moved) applyView(); };
   window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
 }
+// ikki barmoq bilan kattalashtirish (telefon)
+const tps = new Map(); let pinch = null;
+svg.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'touch') return;
+  tps.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (tps.size === 2) { const [a, b] = [...tps.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: zoom }; }
+}, true);
+window.addEventListener('pointermove', e => {
+  if (!tps.has(e.pointerId)) return; tps.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && tps.size === 2) { const [a, b] = [...tps.values()], r = svg.getBoundingClientRect(); setZoom(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); }
+});
+const tpEnd = e => { tps.delete(e.pointerId); if (tps.size < 2) pinch = null; };
+window.addEventListener('pointerup', tpEnd); window.addEventListener('pointercancel', tpEnd);
 svg.addEventListener('wheel', e => {
   e.preventDefault(); const r = svg.getBoundingClientRect();
   if (e.ctrlKey || e.metaKey) setZoom(zoom * Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
@@ -1103,7 +1116,7 @@ const fileIn = el('input', { type: 'file', accept: '.json', style: 'display:none
 async function exportFile() {
   const name = (($('#labTitle').textContent || 'topologiya').replace(/[^\w\-]+/g, '_')) + '.netlab.json', text = '{"app":"netlab",' + snapshot().slice(1);
   if (window.showSaveFilePicker) {
-    try { const h = await showSaveFilePicker({ suggestedName: name, types: [{ description: 'Tarmoq Lab loyihasi', accept: { 'application/json': ['.json'] } }] }); const w = await h.createWritable(); await w.write(text); await w.close(); toast('Kompyuterga saqlandi: ' + h.name, 'ok', 2000); return true; }
+    try { const h = await showSaveFilePicker({ suggestedName: name, types: [{ description: 'Tarmoq laboratoriyasi loyihasi', accept: { 'application/json': ['.json'] } }] }); const w = await h.createWritable(); await w.write(text); await w.close(); toast('Kompyuterga saqlandi: ' + h.name, 'ok', 2000); return true; }
     catch (e) { if (e.name === 'AbortError') return false; }
   }
   const a = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast('Kompyuterga saqlandi (Yuklab olishlar papkasi): ' + name, 'ok', 2200); return true;
@@ -1232,6 +1245,7 @@ function frame(now) {
 }
 // har bir qadam alohida: bittasi xato bersa ham qolganlari ishlaydi
 const safe = (name, f) => { try { return f(); } catch (e) { console.error(name, e); window.__netErr && window.__netErr(name + ': ' + e.message); } };
+if (matchMedia('(max-width: 820px), (pointer: coarse) and (max-width: 1100px)').matches) document.body.classList.add('side-hide');   // telefonda yon panel yopiq turadi
 safe('til', () => { const ls = $('#langSel'); ls.value = LANG; ls.onchange = () => setLang(ls.value); initI18n(); }); safe('menyu', buildMenu); safe('asboblar', buildToolbars); safe('palitra', () => setTool('select')); safe('topologiya', renderTopo); safe('PDU', renderPdus);
 if (!safe('saqlangan ishni ochish', () => load(true))) safe('panel', renderSide);
 $('#ws').append(el('button', { id: 'offscreen', class: 'offscreen', onclick: () => fitView(1) }, "Qurilmalar ekrandan tashqarida — ko'rsatish"));

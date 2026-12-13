@@ -1,4 +1,4 @@
-// Saralash Lab: 7-bosqich — dastur robotda ishlaydi, ekranda statistika
+// Saralash laboratoriyasi: 7-bosqich — dastur robotda ishlaydi, ekranda statistika
 import * as THREE from 'three';
 import { orbit } from '../common/scene3d.js';
 import { el, toast, safetyAlert, $ } from '../common/ui.js';

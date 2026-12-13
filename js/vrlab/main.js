@@ -5,6 +5,8 @@
 //    stoldagi asboblarni (quvvat bloki, kavsharlagich, lampa, ventilyator, multimetr...) ishlatasiz.
 //  • «Talaba» — talaba modeli (avto-skelet) hammasini o'zi bajaradi.
 // VR ko'zoynakda — kontrollerlar bilan ushlanadi.
+import { mountPad, isTouch } from '../common/vpad.js';
+const TOUCH = isTouch();
 import * as THREE from 'three';
 import { OrbitControls } from '../../vendor/three/addons/OrbitControls.js';
 import { el, toast, $, muteButton } from '../common/ui.js';
@@ -13,14 +15,14 @@ import { CircuitModel } from '../circuit/models3d.js';
 import { CircuitSim } from '../circuit/sim.js';
 import { EXAMPLES } from '../circuit/examples.js';
 import { PARTS } from '../circuit/parts.js';
-import { buildRoom, drawScreen, drawLaptop, drawOsc, ROOM, TABLE } from './room.js';
+import { buildRoom, drawScreen, drawLaptop, drawOsc, ROOM } from './room.js';
 import { buildBench, BENCH_DIM } from './bench.js';
 import { AvatarStudent } from './avatar.js';
 import { Workshop } from './workshop.js';
 import { Hand } from './hands.js';
-import { buildShowcase, buildPC, usbCable, whiteboardPainter, addExhibit } from './extras.js';
+import { buildPC, usbCable, whiteboardPainter } from './extras.js';
 
-const PX = 0.000254 * 2;           // sxemaning 1 pikseli = 0.254 mm; maket ko'rinarli bo'lishi uchun 2× kattalashtirilgan
+const PX0 = 0.000254 * 2; let PX = PX0;           // sxemaning 1 pikseli = 0.254 mm; maket ko'rinarli bo'lishi uchun 2× kattalashtirilgan
 const canvas = $('#canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -32,10 +34,8 @@ const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
 const controls = new OrbitControls(camera, canvas); controls.enableDamping = true; controls.dampingFactor = 0.08;
 const room = buildRoom(scene);
 const BZ = 0.2, bench = buildBench(scene, 0, BZ);
-// komponentlar vitrinasi (old stollarda), kompyuter va USB kabel, doska
-const showcase = buildShowcase(scene, [[-2.6, 2.6, TABLE.h], [2.6, 2.6, TABLE.h]], 0.000254 * 2);
+// kompyuter va USB kabel, doska
 const pc = buildPC(scene, 1.45, 0.05);
-addExhibit(scene, showcase, 'driver_ponte_h_l298n', new THREE.Vector3(2.95, TABLE.h, 0.85), 0.09, { name: 'L298N motor drayveri', cat: 'Modullar', info: "Ikki kanalli <b>H-ko'prik</b>: ikkita DC motorni oldinga/orqaga aylantiradi. <b>IN1–IN4</b> — yo'nalish (Arduino raqamli pinlari), <b>ENA/ENB</b> — tezlik (PWM, <code>analogWrite</code>). Quvvat: 5–35 V, har kanalga 2 A gacha. Radiator — tranzistorlardagi issiqlikni tarqatadi. Avto Lab va Yong'in robotida motorlar shu drayver orqali boshqariladi.", pins: [{ n: 'IN1' }, { n: 'IN2' }, { n: 'IN3' }, { n: 'IN4' }, { n: 'ENA' }, { n: 'ENB' }, { n: '12V' }, { n: 'GND' }, { n: '5V' }, { n: 'OUT1' }, { n: 'OUT2' }, { n: 'OUT3' }, { n: 'OUT4' }] }, 0.3);
 const painter = whiteboardPainter(room.wbMesh);
 let usb = null;
 // ta'mirlash ish joyi (xonaning o'ng-orqa burchagida): buyurtmalar, multimetr, otvertka, kavsharlagich
@@ -53,7 +53,7 @@ const START = V(-3.4, 0, 3.3), STAND = bench.standAt.clone();
 const hands = { R: new Hand('R'), L: new Hand('L') };
 scene.add(hands.R.root, hands.L.root);
 
-// ---------- loyiha (Sxema Lab dan) ----------
+// ---------- loyiha (Sxema laboratoriyasi dan) ----------
 function projectList() {
   const L = [];
   try { const p = JSON.parse(localStorage.getItem('circuitlab.project')); if (p && p.circuit && p.circuit.parts.length) L.push({ id: 'mine', title: '⭐ Mening sxemam: ' + (p.name || 'Sxema'), circuit: p.circuit, code: p.code }); } catch {}
@@ -79,17 +79,22 @@ async function loadProject(p) {
   proj = p; stopSim(); serial = []; runId++; tweens.length = 0; held = null; using = null; busy = false; typing = null; codeN = 0;
   await cm.build(p.circuit);
   const b = cm.bounds;
+  // maket stolga sig'adigan eng katta o'lchamda — mayda komponentlar yaxshi ko'rinsin (2× … 3×)
+  PX = Math.max(PX0, Math.min(PX0 * 1.5, 0.46 / b.r)); board.scale.setScalar(PX);
   board.position.set(bench.circuitAt.x - b.x * PX, bench.circuitAt.y, bench.circuitAt.z - b.z * PX);
   board.updateMatrixWorld(true);
   items = cm.items.map(it => ({ ...it, final: { pos: it.holder.position.clone(), quat: it.holder.quaternion.clone() }, placed: ['uno', 'breadboard'].includes(it.p.type) }));
   items.forEach(it => { it.holder.userData.item = it; });
   wires = cm.group.children.filter(o => o.userData.wire).map(m => ({ mesh: m, ends: cm.group.children.filter(o => o.userData.wireEnd === m.userData.wire), done: false }));
-  const trayL = toLocal(bench.trayAt);
-  small().forEach((it, k) => {
-    const col = k % 3, row = Math.floor(k / 3);
-    it.tray = V(trayL.x + (col - 1) * 0.055 / PX, trayL.y, trayL.z + (row - 0.5) * 0.06 / PX);
-    it.holder.position.copy(it.tray); it.holder.quaternion.identity();
-  });
+  // qismlar tovoqchada: har birining haqiqiy o'lchamiga qarab qatorma-qator joylanadi (bir-birining ustiga tushmaydi)
+  const sm = small(), TW = 0.27, GAP = 0.012;
+  const info = sm.map(it => { it.holder.quaternion.identity(); it.holder.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(it.holder), c = bx.getCenter(V(0, 0, 0)), sz = bx.getSize(V(0, 0, 0)), o = it.holder.getWorldPosition(V(0, 0, 0)); const ok = sz.x > 0 && sz.x < 0.2 && sz.z < 0.2 && Math.abs(c.x - o.x) < 0.2 && Math.abs(c.z - o.z) < 0.2;   // 3D model hali yuklanmagan bo'lsa — taxminiy o'lcham
+    return ok ? { it, w: sz.x, d: sz.z, ox: c.x - o.x, oz: c.z - o.z } : { it, w: 0.06, d: 0.06, ox: 0, oz: 0 }; });
+  const rowsL = []; let cur = { f: [], w: 0, d: 0 };
+  for (const f of info) { if (cur.f.length && cur.w + GAP + f.w > TW) { rowsL.push(cur); cur = { f: [], w: 0, d: 0 }; } cur.w += (cur.f.length ? GAP : 0) + f.w; cur.d = Math.max(cur.d, f.d); cur.f.push(f); }
+  if (cur.f.length) rowsL.push(cur);
+  let tz = bench.trayAt.z - (rowsL.reduce((a, r) => a + r.d, 0) + GAP * (rowsL.length - 1)) / 2;
+  for (const r of rowsL) { let tx = bench.trayAt.x - r.w / 2; for (const f of r.f) { f.it.tray = toLocal(V(tx + f.w / 2 - f.ox, bench.trayAt.y, tz + r.d / 2 - f.oz)); f.it.holder.position.copy(f.it.tray); tx += f.w + GAP; } tz += r.d + GAP; }
   wires.forEach(w => { w.mesh.visible = false; w.ends.forEach(e => e.visible = false); });
   buildUsb();
   steps = [{ text: 'Laboratoriyaga kirib, ish stoliga borish', walk: true }, ...small().map(it => ({ text: `${PARTS[it.p.type].name} o'rnatiladi`, it })), ...(wires.length ? [{ text: `${wires.length} ta sim ulanadi`, wires: true }] : []), { text: 'USB kabel bilan Arduinoni kompyuterga ulash', usb: true }, { text: 'Klaviaturada kodni yozib, Arduinoga yuklash', upload: true }, { text: 'Komponentlarni ishlatib sinash', use: true }];
@@ -227,7 +232,7 @@ function stopSim() { if (simOn) sim.stop(); simOn = false; }
 //  «O'ZIM» REJIMI: birinchi shaxs — yurish, qarash, qo'llar bilan ishlash
 // =====================================================================
 const EYE = 1.55, REACH = 1.25;
-const P = { pos: START.clone(), vel: V(0, 0, 0), yaw: -0.83, pitch: -0.18, bob: 0, locked: false };
+const P = { pos: START.clone(), vel: V(0, 0, 0), yaw: -0.83, pitch: -0.18, bob: 0, locked: false, menu: TOUCH, started: TOUCH };
 const keys = {};
 let held = null, using = null, busy = false, typing = null, codeN = 0, aim = null;
 const ray = new THREE.Raycaster(), CENTER = new THREE.Vector2(0, 0);
@@ -246,7 +251,7 @@ function startFps() {
 function updateFpsCamera(dt) {
   const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   const want = V(r, 0, -f); if (want.lengthSq()) want.normalize().multiplyScalar(keys.ShiftLeft ? 2.4 : 1.4).applyAxisAngle(V(0, 1, 0), P.yaw);
-  if (typing || using || !P.locked) want.set(0, 0, 0);
+  if (typing || using || !(P.locked || P.menu)) want.set(0, 0, 0);
   P.vel.lerp(want, 1 - Math.exp(-dt * 10));
   P.pos.addScaledVector(P.vel, dt); collide(P.pos);
   const sp = P.vel.length(), ob = P.bob; P.bob += sp * dt * 6.5;
@@ -263,11 +268,10 @@ function collide(p) {
   const hw = ROOM.W / 2 - 0.4, hd = ROOM.D / 2 - 0.4; p.x = clamp(p.x, -hw, hw); p.z = clamp(p.z, -hd, hd);
   const { w, d } = BENCH_DIM; pushBox(p, -w / 2 - 0.25, w / 2 + 0.25, BZ - d / 2 - 0.25, BZ + d / 2 + 0.25);
   pushBox(p, 2.35, 4.55, -4.0, -2.9);
-  for (const [x, z] of [[-2.6, 0.6], [2.6, 0.6], [-2.6, 2.6], [2.6, 2.6]]) pushBox(p, x - 1.05, x + 1.05, z - 0.65, z + 0.65);
 }
 
 // --- nishon: kamera markazidagi narsa ---
-const ownerOf = o => { while (o) { if (o.userData.workshop) return { shop: true }; if (o === bench.iron) return { iron: true }; if (o.userData.show) return { show: o.userData.show }; if (o === pc.group) return { pc: true }; if (usb && o === usb.plug) return { plug: true }; if (o === room.wbMesh) return { wb: true }; if (o === room.scrMesh) return { scr: true }; if (o.userData.item) return { item: o.userData.item }; if (o.userData.dev) return { dev: o.userData.dev }; if (o === bench.keyboard) return { kbd: true }; if (o === bench.mat) return { mat: true }; o = o.parent; } return null; };
+const ownerOf = o => { while (o) { if (o.userData.workshop) return { shop: true }; if (o === bench.iron) return { iron: true }; if (o === pc.group) return { pc: true }; if (usb && o === usb.plug) return { plug: true }; if (o === room.wbMesh) return { wb: true }; if (o === room.scrMesh) return { scr: true }; if (o.userData.item) return { item: o.userData.item }; if (o.userData.dev) return { dev: o.userData.dev }; if (o === bench.keyboard) return { kbd: true }; if (o === bench.mat) return { mat: true }; o = o.parent; } return null; };
 const topOf = it => { const b = new THREE.Box3().setFromObject(it.holder), c = b.getCenter(V(0, 0, 0)); return V(c.x, b.max.y, c.z); };
 const liveProp = d => Object.entries(d.props || {}).find(([, v]) => v.live && v.type === 'range');
 const nm = it => PARTS[it.p.type].name;
@@ -276,10 +280,11 @@ let hudHtml = '';
 function hud(h) { if (h !== hudHtml) { hudHtml = h; $('#aimHint').innerHTML = h; $('#aimHint').style.opacity = h ? 1 : 0; } $('#cross').classList.toggle('on', !!aim); }
 function useKind(it) { const d = PARTS[it.p.type]; return d.interact || (liveProp(d) ? 'level' : null); }
 
-function updateAim() {
+function updateAim() { updateAim0(); if (tool && !scope && !aim && !hudHtml && P.locked && !typing && !using && !busy) hud(`🔥 Kavsharlagich qo'lingizda · stansiyaga qarab ${K('LMB')} yoki ${K('Q')} — joyiga qo'yish · ${K('F')} mikroskop oldida kavsharlash`); }
+function updateAim0() {
   if (scope) return;
   aim = null; shop.setHover(false);
-  if (!P.locked || typing) { hud(typing ? typingHud() : ''); return; }
+  if (!(P.locked || P.menu) || typing) { hud(typing ? typingHud() : ''); return; }
   if (using) { hud(usingHud()); return; }
   if (busy) { hud(''); return; }
   ray.setFromCamera(CENTER, camera); ray.far = REACH;
@@ -294,15 +299,23 @@ function updateAim() {
   }
   ghost.visible = false;
   ray.far = 3.5;
-  const targets = [shop.hit, bench.iron, ...items.map(i => i.holder), ...bench.devices.map(d => d.hit), bench.keyboard, bench.mat, pc.group, room.wbMesh, room.scrMesh, ...showcase.map(x => x.proxy), ...(usb ? [usb.plug] : [])];
+  // payalnik juda ingichka — uni olish va stansiyadagi joyiga qaytarish uchun qulay (kengaytirilgan) zonalar
+  if (!scope) {
+    if (tool === 'iron') {
+      const hc = bench.ironHome.pos.clone().add(V(0, 0.07, 0)), hs = new THREE.Sphere(hc, 0.2);
+      if (camera.position.distanceTo(hc) < REACH + 0.4 && ray.ray.intersectsSphere(hs)) { aim = { kind: 'ironback' }; hud(`${K('LMB')} Kavsharlagichni stansiyadagi joyiga qo'yish`); return; }
+    } else if (!tool) {
+      const ic = bench.iron.localToWorld(V(0, 0, 0.1)), is = new THREE.Sphere(ic, 0.06);
+      if (camera.position.distanceTo(ic) < REACH && ray.ray.intersectsSphere(is)) { aim = { kind: 'iron' }; hud(`${K('LMB')} Kavsharlagichni (payalnikni) olish · harorat ${Math.round(bench.solder.temp)}°C`); return; }
+    }
+  }
+  const targets = [shop.hit, bench.iron, ...items.map(i => i.holder), ...bench.devices.map(d => d.hit), bench.keyboard, bench.mat, pc.group, room.wbMesh, room.scrMesh, ...(usb ? [usb.plug] : [])];
   const hit = ray.intersectObjects(targets, true)[0], o = hit && ownerOf(hit.object), dist = hit ? hit.distance : 9;
   // yaqin turgan vitrina komponenti — nishonga olinmasa ham ma'lumot chiqadi
-  if (!(o && o.show)) { let best = null, bd = 0.85; for (const x of showcase) { const d = Math.hypot(x.pos.x - P.pos.x, x.pos.z - P.pos.z); if (d < bd) { bd = d; best = x; } } showInfo(best); }
   if (!o) { hud(''); return; }
   if (o.shop && dist < 2.4) { aim = { kind: 'shop' }; shop.setHover(true); hud(`${K('LMB')} Kavsharlash ish joyi — ta'mirlash buyurtmalari (multimetr, otvertka, kavsharlagich)`); return; }
   if (o.scr && dist < 3.5) { aim = { kind: 'menu' }; hud(`${K('LMB')} Menyu: laboratoriya ishini tanlash`); return; }
   if (o.wb && dist < 2.0) { aim = { kind: 'draw' }; hud(`${K('LMB')} bosib turing — marker bilan yozish · ${K('1')}${K('2')}${K('3')} rang · ${K('4')} o'chirg'ich · ${K('X')} doskani tozalash`); return; }
-  if (o.show && dist < 1.9) { showInfo(o.show); aim = null; hud(`ℹ ${o.show.def.name} — batafsil ma'lumot o'ng panelda`); return; }
   if (dist > REACH) { hud(''); return; }
   if ((o.pc || o.plug || (o.item && o.item.p.type === 'uno' && !(allPlaced() && wiresLeft()))) && usb && !usb.on) { aim = { kind: 'usb' }; hud(`${K('LMB')} USB kabelni Arduinoga ulash`); return; }
   if (o.pc) { hud('💻 Kompyuter · Arduino ' + (usb && usb.on ? 'COM3 da ulangan' : 'ulanmagan')); return; }
@@ -328,6 +341,7 @@ async function act(down) {
   if (!aim || busy || using) return;
   const a = aim;
   if (a.kind === 'iron') return pickIron();
+  if (a.kind === 'ironback') return returnIron();
   if (tool && ['pick', 'wire', 'usb', 'use', 'draw', 'kbd'].includes(a.kind)) { toast("Qo'lingizda kavsharlagich bor — avval uni joyiga qo'ying (Q).", 'warn', 2200); return; }
   if (a.kind === 'pick') return pick(a.it);
   if (a.kind === 'place') return place(held, a.p, a.near);
@@ -515,7 +529,7 @@ function openMenu() {
   for (const p of projects) list.append(el('button', { class: 'mitem' + (p === proj ? ' on' : ''), onclick: () => { card.style.display = 'none'; loadProject(p).then(() => { P.pos.set(STAND.x, 0, STAND.z + 0.25); P.yaw = 0; P.pitch = -0.6; }); toast(`📋 «${p.title}» tanlandi. Qismlar tovoqchada — stolga borib ketma-ket yig'ing.`, 'ok', 4000); } }, p.title));
   card.style.display = ''; $('#lockCard').style.display = 'none';
 }
-$('#menuClose').onclick = () => { $('#menuCard').style.display = 'none'; $('#lockCard').style.display = state.mode === 'fps' && !P.locked ? '' : 'none'; };
+$('#menuClose').onclick = () => { $('#menuCard').style.display = 'none'; $('#lockCard').style.display = state.mode === 'fps' && !P.locked && !P.menu ? '' : 'none'; };
 // --- o'ng panel: komponent haqida batafsil ---
 let infoCur = null;
 function showInfo(x) {
@@ -526,7 +540,7 @@ function showInfo(x) {
   box.innerHTML = `<div class="pi-cat">${d.cat || ''}</div><h3>${d.name}</h3><div class="pi-text">${d.info || ''}</div>` +
     (pins.length ? `<h4>Oyoqlari (${pins.length})</h4><div class="pi-pins">${pins.slice(0, 40).map(n => `<span>${n}</span>`).join('')}${pins.length > 40 ? ' …' : ''}</div>` : '') +
     (props.length ? `<h4>Sozlanadigan qiymatlar</h4><p>${props.join(', ')}</p>` : '') +
-    `<p class="muted small">Sxema Labda shu komponentni sxemaga qo'shib sinashingiz mumkin.</p>`;
+    `<p class="muted small">Sxema laboratoriyasida shu komponentni sxemaga qo'shib sinashingiz mumkin.</p>`;
   box.classList.add('on');
 }
 
@@ -537,7 +551,7 @@ function pickIron() {
   tool = 'iron'; R().setPose('pinch'); sfx.click();
   toast(bench.solder.temp < 250 ? "🔥 Kavsharlagich qo'lingizda, lekin sovuq. Stansiyani yoqing, 350 °C gacha qizisin." : "🔥 Kavsharlagich qo'lingizda. Mikroskopga borib F — plata ustida kavsharlash.", 'info', 4000);
 }
-function returnIron() { tool = null; bench.iron.position.copy(bench.ironHome.pos); bench.iron.quaternion.copy(bench.ironHome.quat); bench.updateCable(); R().setPose('relax'); sfx.place(); }
+function returnIron() { if (!tool) return; toast('Kavsharlagich stansiyadagi joyiga qo\'yildi.', 'info', 1400); tool = null; bench.iron.position.copy(bench.ironHome.pos); bench.iron.quaternion.copy(bench.ironHome.quat); bench.updateCable(); R().setPose('relax'); sfx.place(); }
 function holdIron() {
   // qalamdek ushlanadi: uchi barmoqlardan oldinga-pastga, dastasi qo'l ustidan orqaga
   const q = hands.R.root.quaternion.clone().multiply(ironTilt), at = hands.R.world('pinch');
@@ -615,7 +629,10 @@ function fpsStep() {
 canvas.addEventListener('click', () => { if (state.mode === 'fps' && !P.locked && !renderer.xr.isPresenting && !shop.active) canvas.requestPointerLock(); });
 document.addEventListener('pointerlockchange', () => {
   P.locked = document.pointerLockElement === canvas;
-  $('#lockCard').style.display = state.mode === 'fps' && !P.locked && !shop.active ? '' : 'none';
+  // bir marta kirgach, sichqoncha bo'shatilsa ham o'yin to'xtamaydi: chap menyudan foydalanish, yurish va E bilan ishlash mumkin
+  if (P.locked) { P.menu = false; P.started = true; } else if (P.started && state.mode === 'fps' && !shop.active) P.menu = true; else P.menu = false;
+  $('#lockCard').style.display = state.mode === 'fps' && !P.locked && !P.menu && !shop.active ? '' : 'none';
+  $('#menuHint').style.display = P.menu ? '' : 'none';
   if (!P.locked) { exitTyping(); exitScope(); if (using) endUse(); for (const k in keys) keys[k] = false; }
 });
 document.addEventListener('mousemove', e => {
@@ -629,7 +646,9 @@ window.addEventListener('mouseup', e => { if (P.locked && e.button === 0) act(fa
 canvas.addEventListener('wheel', e => { if (P.locked && !(aim && aim.kind === 'use')) { $('#left').scrollTop += e.deltaY; return; } if (!P.locked || !aim || aim.kind !== 'use' || !['pot', 'level'].includes(aim.k)) return; using = { it: aim.it, k: aim.k, st: {} }; if (aim.k === 'level') [using.key, using.pd] = liveProp(PARTS[aim.it.p.type]); useMove(-e.deltaY * 0.2, e.deltaY * 0.2); using = null; }, { passive: true });
 window.addEventListener('keydown', e => {
   if (shop.active) { if (e.code !== 'F5' && e.code !== 'F12') e.preventDefault(); shop.key(e); return; }
-  if (state.mode !== 'fps' || !P.locked) return;
+  if (state.mode !== 'fps' || !(P.locked || P.menu)) return;
+  if (!P.locked && e.target.closest && e.target.closest('#left, select, input, textarea')) return;      // menyuda yozayotganda o'yin tugmalari ishlamasin
+  if (e.code === 'Tab' && !typing) { e.preventDefault(); if (P.locked) document.exitPointerLock(); else canvas.requestPointerLock(); return; }   // Tab: sichqonchani chiqarish / qaytarish
   if (typing) { e.preventDefault(); typeKey(e); return; }
   keys[e.code] = true;
   if (e.code === 'KeyE' && !e.repeat) act(true);
@@ -639,7 +658,7 @@ window.addEventListener('keydown', e => {
   if (col) { painter.color = col; toast(col === '#fbfbf9' ? "O'chirg'ich" : 'Marker rangi tanlandi', 'info', 900); marker.material.color.set(col === '#fbfbf9' ? '#e5e7eb' : col); }
   if (e.code === 'KeyX' && aim && aim.kind === 'draw') { painter.clear(); sfx.place(); }
 });
-window.addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyE' && P.locked && !typing) act(false); });
+window.addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyE' && (P.locked || P.menu) && !typing) act(false); });
 
 const ghost = new THREE.Mesh(new THREE.RingGeometry(0.012, 0.016, 32), new THREE.MeshBasicMaterial({ color: 0xf2b705, transparent: true, opacity: 0.9, depthTest: false })); ghost.rotation.x = -Math.PI / 2; ghost.visible = false; ghost.renderOrder = 5; scene.add(ghost);
 function highlight(it, on) { ghost.visible = true; ghost.position.copy(toWorld(it.final.pos)); ghost.position.y += 0.002; ghost.material.color.setHex(on ? 0x52c41a : 0xf2b705); }
@@ -692,7 +711,7 @@ const left = $('#left');
 function setMode(m) {
   state.mode = m;
   if (document.pointerLockElement) document.exitPointerLock();
-  const fps = m === 'fps';
+  const fps = m === 'fps'; P.menu = TOUCH && fps; P.started = TOUCH; $('#menuHint').style.display = 'none';
   $('#lockCard').style.display = fps && !P.locked ? '' : 'none';
   document.body.classList.toggle('fps', fps);
   hands.R.root.visible = hands.L.root.visible = fps && hands.R.ready;
@@ -711,10 +730,10 @@ function renderLeft() {
   const fps = state.mode === 'fps';
   add(
     el('div', { class: 'step-head' }, el('span', { class: 'num' }, 'VR'), el('h3', { style: 'margin:0' }, '🥽 Virtual laboratoriya')),
-    el('p', { class: 'small' }, fps ? "Siz laboratoriyadasiz. Ish stoliga boring, qismlarni o'z qo'llaringiz bilan yig'ing, kodni klaviaturada yozing va har bir komponentni ishlatib ko'ring." : "Talaba VR ko'zoynakda xonaga kiradi va Sxema Labdagi ishni o'zi yig'adi."),
+    el('p', { class: 'small' }, fps ? "Siz laboratoriyadasiz. Ish stoliga boring, qismlarni o'z qo'llaringiz bilan yig'ing, kodni klaviaturada yozing va har bir komponentni ishlatib ko'ring." : "Talaba VR ko'zoynakda xonaga kiradi va Sxema laboratoriyasidagi ishni o'zi yig'adi."),
     el('label', { class: 'field' }, el('span', {}, 'Laboratoriya ishi'), sel),
     el('label', { class: 'field' }, el('span', {}, "Kim ishlaydi?"), seg([['fps', "🎮 O'zim"], ['auto', '🧑‍🎓 Talaba']], state.mode, setMode)),
-    fps ? el('div', { class: 'keys-box', html: `<div>${K('W')}${K('A')}${K('S')}${K('D')} yurish · ${K('Shift')} tez</div><div>🖱 sichqoncha — qarash</div><div>${K('LMB')} yoki ${K('E')} — olish, qo'yish, bosish, ushlab turish</div><div>${K('Q')} — qismni tovoqchaga / kavsharlagichni joyiga qaytarish</div><div>🔥 kavsharlagichni olib, mikroskop oldida ${K('F')} — plata kavsharlash</div><div>🛠 o'ng-orqa burchakdagi <b>ta'mirlash ish joyi</b> — buyurtmalar: qurilmani ochish, multimetr bilan o'lchash, nosoz detalni almashtirish</div><div>🖱 g'ildirak — shu menyuni aylantirish</div><div>⌨ klaviatura oldida — har qanday tugma kod yozadi, ${K('Enter')} yuklaydi</div><div>${K('Esc')} — sichqonchani bo'shatish</div>` }) : null,
+    fps ? el('div', { class: 'keys-box', html: `<div>${K('W')}${K('A')}${K('S')}${K('D')} yurish · ${K('Shift')} tez</div><div>🖱 sichqoncha — qarash</div><div>${K('LMB')} yoki ${K('E')} — olish, qo'yish, bosish, ushlab turish</div><div>${K('Q')} — qismni tovoqchaga / kavsharlagichni joyiga qaytarish</div><div>🔥 kavsharlagichni olib, mikroskop oldida ${K('F')} — plata kavsharlash</div><div>🛠 o'ng-orqa burchakdagi <b>ta'mirlash ish joyi</b> — buyurtmalar: qurilmani ochish, multimetr bilan o'lchash, nosoz detalni almashtirish</div><div>🖱 g'ildirak — shu menyuni aylantirish</div><div>⌨ klaviatura oldida — har qanday tugma kod yozadi, ${K('Enter')} yuklaydi</div><div>${K('Tab')} yoki ${K('Esc')} — sichqonchani bo'shatish: chap menyuni bosish mumkin, <b>o'yin to'xtamaydi</b> (yurish va ${K('E')} ishlaydi). Qaytish: ekranni bosing yoki ${K('Tab')}</div>` }) : null,
     !fps ? el('label', { class: 'field' }, el('span', {}, 'Kamera'), seg([['over', 'Yelka ortidan'], ['bench', 'Stol'], ['eyes', "Ko'zi"], ['room', 'Xona']], camMode, setCam)) : null,
     el('div', { style: 'display:flex;gap:6px;margin:8px 0' },
       el('button', { class: 'btn', style: 'flex:1', onclick: () => loadProject(proj) }, '↺ Qaytadan'),
@@ -729,6 +748,16 @@ $('#lockCard').onclick = () => canvas.requestPointerLock();
 
 // sinov uchun (brauzer konsoli): sichqonchasiz boshqarish
 const lookAtW = p => { const d = p.clone().sub(camera.position).normalize(); P.yaw = Math.atan2(-d.x, -d.z); P.pitch = Math.asin(d.y); camera.quaternion.copy(camQuat()); };
+// ---- telefon: qarash (barmoq bilan surish) va ekrandagi boshqaruv ----
+if (TOUCH) {
+  document.body.classList.add('touch');
+  const pd = mountPad($('#stage'), { left: ['W', 'A', 'S', 'D'], mid: [['Kodni yuklash', 'Enter']], actions: [['Ishlatish', 'E', true], ['Qaytarish', 'Q'], ['Mikroskop', 'F']] });
+  const upd = () => { pd.show(state.mode === 'fps' && !shop.active && $('#menuCard').style.display === 'none'); const dk = $('#stage .sheet-dock'); if (dk && !dk.dataset.init) { dk.dataset.init = '1'; dk.classList.add('min'); } }; setInterval(upd, 400); upd();
+  let lk = null;
+  canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' && state.mode === 'fps' && !shop.active) lk = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+  window.addEventListener('pointermove', e => { if (!lk || e.pointerId !== lk.id) return; P.yaw -= (e.clientX - lk.x) * 0.0055; P.pitch = clamp(P.pitch - (e.clientY - lk.y) * 0.0055, -1.45, 1.3); lk.x = e.clientX; lk.y = e.clientY; });
+  const lkEnd = e => { if (lk && e.pointerId === lk.id) lk = null; }; window.addEventListener('pointerup', lkEnd); window.addEventListener('pointercancel', lkEnd);
+}
 window.__vr = { shop, enterShop, get items() { return items; }, get wires() { return wires; }, board, toWorld, student, hands, bench, cm, sim, scene, camera, controls, setCam, setMode, P, act, lookAtW, keys, typeKey, get state() { return state; }, get aim() { return aim; }, get held() { return held; }, setLocked(v) { P.locked = v; $('#lockCard').style.display = v ? 'none' : ''; }, enterTyping, ff: (sec, draw) => { for (let i = 0; i < sec * 30; i++) frame(1 / 30, !draw); } };
 
 // ---------- ishga tushirish ----------
@@ -766,11 +795,10 @@ function frame(dt, noRender) {
   if (simOn) sim.step(dt);
   cm.update(simOn ? sim.st : null, dt, (scrT += dt) > 0.25);
   for (const d of bench.devices) d.update(dt, d.on, { simOn });
-  const ph = Math.sin(t * 3.2), b = room.balls; b[0].rotation.z = ph > 0 ? 0 : ph * 0.5; b[4].rotation.z = ph > 0 ? ph * 0.5 : 0;
   if (scrT > 0.25) {
     scrT = 0;
     drawScreen(room.screen, { online: 24 + Math.round(Math.sin(t / 7) * 3), title: proj.title.replace(/^\S+\s/, ''), subtitle: state.mode === 'auto' ? "Talaba VR ko'zoynakda sxemani yig'moqda" : "Siz o'z qo'llaringiz bilan yig'moqdasiz", steps: steps.map((s, i) => ({ text: s.text, done: i < state.step || (s.it && s.it.placed), now: i === state.step })), cur: state.step, simOn, serial });
-    drawOsc(room.oscTex, t); drawOsc(bench.oscTex, t * 1.3);
+    drawOsc(bench.oscTex, t * 1.3);
   }
   if (state.mode === 'auto' && camMode === 'eyes' && !xr && student.ready) { const e = student.eyeWorld(); camera.position.copy(e); const f = V(0, 0, 1).applyQuaternion(student.bones.head.getWorldQuaternion(new THREE.Quaternion())); camera.lookAt(e.clone().add(f)); }
   else if (state.mode === 'auto' && !xr) controls.update();

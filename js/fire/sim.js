@@ -1,4 +1,4 @@
-// Yong'in Lab: xona simulyatsiyasi — robot harakati, olov, suv tomchilari, sensorlar, statistika.
+// Yong'in laboratoriyasi: xona simulyatsiyasi — robot harakati, olov, suv tomchilari, sensorlar, statistika.
 // Grafikadan mustaqil (Node da ham sinash mumkin).
 import { Board, Runner, explainError } from '../car/arduino.js';
 import { R, ROOM, FURNITURE, START, WINDOW, SCENARIOS, DEFAULT_PINS, rayObs, pushCircle, walls, flameSignal, flameAO } from './geom.js';

@@ -1,5 +1,5 @@
 // Bosh sahifa uchun 3D qismlar (faqat kerak bo'lganda yuklanadi):
-//  • Saralash Labning asl robot qo'li — kursorga teskari kinematika bilan cho'ziladi
+//  • Saralash laboratoriyasining asl robot qo'li — kursorga teskari kinematika bilan cho'ziladi
 //  • Arduino UNO ning asl GLB modeli — bir marta tepadan render qilinib, rasm sifatida ishlatiladi
 import * as THREE from 'three';
 import { makeStation, placeStation, setArm, HOME } from './sort/model.js';

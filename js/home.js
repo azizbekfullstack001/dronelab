@@ -24,7 +24,7 @@ const ARD_AR = 842 / 595; let ardImg = null, ardLoading = false;
 class Scene {
   constructor(sec) { this.sec = sec; this.cv = sec.querySelector('canvas'); this.g = new.target.gl ? null : this.cv.getContext('2d'); this.on = false; this.w = 1; this.h = 1; this.live = false; this.T = { x: 0, y: 0 }; this.ui = 0; }
   resize() {
-    const r = this.cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+    const r = this.cv.getBoundingClientRect(), d = Math.min(this.constructor.dprMax || 2, devicePixelRatio || 1);
     if (!r.width || !r.height) return;
     this.w = r.width; this.h = r.height; this.cv.width = Math.round(r.width * d); this.cv.height = Math.round(r.height * d);
     this.g.setTransform(d, 0, 0, d, 0, 0); this.mobile = innerWidth < 980; this.layout(); this.ready = true;
@@ -139,7 +139,7 @@ class Drone extends Scene {
   }
 }
 
-// =============== 2. ROBOT QO'L — Saralash Labning asl 3D modeli ===============
+// =============== 2. ROBOT QO'L — Saralash laboratoriyasining asl 3D modeli ===============
 class Arm3D extends Scene {
   static gl = true;
   resize() {
@@ -216,26 +216,76 @@ class Wire extends Scene {
 
 // =============== 4. RJ45 KABEL ===============
 class Cable extends Scene {
+  static dprMax = 1.5;
+  constructor(sec) { super(sec); this.box = sec.querySelector('.stage-box'); }
   layout() {
-    const w = this.w, h = this.h, m = this.mobile;
-    this.sw = { x: w * (m ? .08 : .3), y: h * .08, w: w * (m ? .84 : .62), h: Math.min(84, h * .15) };
+    // qurilmalar o'ng ustundagi (stage-box) maydonga joylanadi; kanvas esa butun bo'limni qoplaydi
+    const bx = this.box.getBoundingClientRect(), cr = this.cv.getBoundingClientRect(), m = this.mobile;
+    const vx = bx.left - cr.left, vy = bx.top - cr.top, w = bx.width, h = bx.height;
+    this.vis = { x: vx, y: vy, w, h };
+    this.sw = { x: vx + w * (m ? .08 : .3), y: vy + h * .08, w: w * (m ? .84 : .62), h: Math.min(84, h * .15) };
     this.ports = []; for (let i = 0; i < 8; i++) this.ports.push({ x: this.sw.x + this.sw.w * (.08 + i * .075), y: this.sw.y + this.sw.h * .62 });
     this.anchor = this.ports[6];
     const lw = Math.min(w * (m ? .62 : .44), 320);
-    this.lap = { x: w * (m ? .06 : .04), y: h * .5, w: lw, h: lw * .62 };
+    this.lap = { x: vx + w * (m ? .06 : .04), y: vy + h * .5, w: lw, h: lw * .62 };
     this.port = { x: this.lap.x + this.lap.w + 4, y: this.lap.y + this.lap.h + 22 };
-    this.rope = new Rope(28); this.rope.init(this.anchor.x, this.anchor.y, w * .5, h * .5, Math.hypot(this.port.x - this.anchor.x, this.port.y - this.anchor.y) * 1.35);
-    this.E = this.E || { x: w * .62, y: h * .5 }; this.pul = this.pul || []; this.replies = this.replies || 0; this.spawn = 0; this.lines = this.lines || []; this.blink = 0;
+    if (!this.rope) { this.rope = new Rope(28); this.rope.init(this.anchor.x, this.anchor.y, this.port.x, this.port.y, 600); }
+    this.E = this.E || { x: vx + w * .62, y: vy + h * .5 }; this.pul = this.pul || []; this.replies = this.replies || 0; this.spawn = 0; this.lines = this.lines || []; this.blink = 0;
+  }
+  // ---- laboratoriya yorlig'i kabelga ilinadi, noutbukka olib boriladi va butun ekranga ochiladi ----
+  grab(a) {
+    const r = a.getBoundingClientRect(), title = a.querySelector('b').textContent;
+    const chip = document.createElement('div'); chip.className = 'chip'; chip.innerHTML = `<b>${title}</b><span>kabelga ilindi</span>`; document.body.append(chip);
+    this.car = { ph: 0, t: 0, title, href: a.href, chip, from: { x: r.left + 8, y: r.top + r.height / 2 - 32 }, lines: ['> ' + title, 'kabel ulandi · 1 Gbit/s', 'ochilmoqda...'] };
+    document.documentElement.style.overflow = 'hidden';
+    audio.click(); audio.tone(520, .08, 'triangle', .1, .03);
+  }
+  reset() { if (this.car) { this.car.chip.remove(); this.car = null; } document.querySelectorAll('.zoomv').forEach(e => e.remove()); document.documentElement.style.overflow = ''; }
+  chipAt(x, y, sc, op) { const c = this.car.chip; c.style.transform = `translate(${x}px,${y}px) scale(${sc})`; c.style.opacity = op; }
+  stepCar(dt) {
+    const c = this.car, cr = this.cv.getBoundingClientRect(), P = this.port, E = this.E, T = { x: P.x + 26, y: P.y };
+    const sm = u => u * u * (3 - 2 * u), io = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    c.t += dt;
+    if (c.ph === 0) {                       // 1) yorliq menyudan uchib kelib, vilkaga ilinadi
+      const u = Math.min(1, c.t / .45), e = sm(u), hx = cr.left + E.x - 115, hy = cr.top + E.y - 78;
+      this.chipAt(c.from.x + (hx - c.from.x) * e, c.from.y + (hy - c.from.y) * e, .8 + .2 * e, Math.min(1, u * 3));
+      if (u >= 1) { c.ph = 1; c.t = 0; c.p0 = { x: E.x, y: E.y }; audio.whoosh(); }
+    } else if (c.ph === 1) {                // 2) vilka yorliqni noutbukning portiga olib boradi
+      const u = Math.min(1, c.t / 1.15), e = io(u), arc = Math.sin(Math.PI * e) * Math.min(110, Math.hypot(T.x - c.p0.x, T.y - c.p0.y) * .22);
+      E.x = c.p0.x + (T.x - c.p0.x) * e; E.y = c.p0.y + (T.y - c.p0.y) * e - arc;
+      this.chipAt(cr.left + E.x - 115, cr.top + E.y - 78, 1, 1);
+      if (u >= 1) { c.ph = 2; c.t = 0; E.x = T.x; E.y = T.y; }
+    } else if (c.ph === 2) {                // 3) ulandi: yorliq ekranga singadi
+      E.x = T.x; E.y = T.y;
+      const u = Math.min(1, c.t / .5), e = sm(u), L = this.lap, sx = cr.left + L.x + L.w / 2 - 115, sy = cr.top + L.y + L.h / 2 - 28, hx = cr.left + E.x - 115, hy = cr.top + E.y - 78;
+      this.chipAt(hx + (sx - hx) * e, hy + (sy - hy) * e, 1 - .85 * e, 1 - e);
+      if (c.t >= .9) { c.ph = 3; c.t = 0; c.chip.remove(); this.launch(c); }
+    }
+  }
+  launch(c) {
+    const cr = this.cv.getBoundingClientRect(), L = this.lap, r = { l: cr.left + L.x + 10, t: cr.top + L.y + 10, w: L.w - 20, h: L.h - 20 };
+    const ov = document.createElement('div'); ov.className = 'zoomv'; ov.innerHTML = `<div class="zv-in"><b>${c.title}</b><span>ochilmoqda...</span><i></i></div>`;
+    Object.assign(ov.style, { left: r.l + 'px', top: r.t + 'px', width: r.w + 'px', height: r.h + 'px' }); document.body.append(ov);
+    audio.whoosh(); audio.tone(300, .5, 'sine', .08, 0, 900);
+    const an = ov.animate([{ left: r.l + 'px', top: r.t + 'px', width: r.w + 'px', height: r.h + 'px' }, { left: '0px', top: '0px', width: innerWidth + 'px', height: innerHeight + 'px' }], { duration: 800, easing: 'cubic-bezier(.7,0,.2,1)', fill: 'forwards' });
+    an.finished.then(() => { audio.success(); setTimeout(() => { location.href = c.href; }, 1000); });
   }
   update(dt, t) {
-    const T = this.live ? this.T : reduce ? { x: this.w * .7, y: this.h * .5 } : { x: this.w * .78 + Math.sin(t * .7) * 30, y: this.h * .55 + Math.cos(t * .9) * 16 };
-    const P = this.port, snap = Math.hypot(T.x - P.x - 26, T.y - P.y) < 42;
-    const tx = snap ? P.x + 26 : T.x, ty = snap ? P.y : T.y;
-    this.E.x += (tx - this.E.x) * ease(dt, 14); this.E.y += (ty - this.E.y) * ease(dt, 14);
-    const was = this.conn; this.conn = Math.hypot(this.E.x - P.x - 26, this.E.y - P.y) < 5;
+    const V = this.vis;
+    if (this.car) this.stepCar(dt);
+    else {
+      const T = this.live ? this.T : reduce ? { x: V.x + V.w * .7, y: V.y + V.h * .5 } : { x: V.x + V.w * .78 + Math.sin(t * .7) * 30, y: V.y + V.h * .55 + Math.cos(t * .9) * 16 };
+      const P = this.port, snap = Math.hypot(T.x - P.x - 26, T.y - P.y) < 42;
+      const tx = snap ? P.x + 26 : T.x, ty = snap ? P.y : T.y;
+      this.E.x += (tx - this.E.x) * ease(dt, 14); this.E.y += (ty - this.E.y) * ease(dt, 14);
+    }
+    const P = this.port, was = this.conn; this.conn = Math.hypot(this.E.x - P.x - 26, this.E.y - P.y) < 5;
     if (this.conn && !was) { this.spawn = 0; this.lines = ['C:\\> ping 192.168.1.1']; audio.snap(); audio.tone(660, .06, 'square', .05, .08); }
     if (!this.conn && was) audio.click();
     if (!this.conn) { this.pul.length = 0; }
+    // kabel uzunligi masofaga moslashadi: ozgina osilib turadi (uzoqqa ham yetadi)
+    const dist = Math.hypot(this.E.x - this.anchor.x, this.E.y - this.anchor.y), n = this.rope.n;
+    this.rope.seg += (clamp((dist * 1.12 + 50) / (n - 1), 8, 90) - this.rope.seg) * ease(dt, 8);
     this.rope.step(dt, this.anchor.x, this.anchor.y + 6, this.E.x, this.E.y);
     if (this.conn && (this.spawn -= dt) <= 0) { this.spawn = .9; this.pul.push({ u: 1, dir: -1, c: '#ffc53d' }); }
     for (const q of this.pul) q.u += q.dir * dt * .85;
@@ -256,7 +306,7 @@ class Cable extends Scene {
     g.fillStyle = '#20262e'; g.beginPath(); g.roundRect(Lp.x, Lp.y, Lp.w, Lp.h, 8); g.fill();
     g.fillStyle = this.conn ? '#0b1d33' : '#111820'; g.fillRect(Lp.x + 10, Lp.y + 10, Lp.w - 20, Lp.h - 20);
     g.font = `500 ${Math.max(10, Lp.w / 26)}px Consolas, monospace`; g.textAlign = 'left';
-    if (this.conn) { g.fillStyle = '#cfe3ff'; this.lines.forEach((l, i) => g.fillText(l, Lp.x + 20, Lp.y + 30 + i * Lp.w / 18)); }
+    if (this.conn) { g.fillStyle = '#cfe3ff'; (this.car && this.car.ph >= 2 ? this.car.lines : this.lines).forEach((l, i) => g.fillText(l, Lp.x + 20, Lp.y + 30 + i * Lp.w / 18)); }
     else { g.fillStyle = '#ff8c8c'; g.fillText('Tarmoq kabeli ulanmagan', Lp.x + 20, Lp.y + 30); }
     g.fillStyle = '#c3ccd5'; g.beginPath(); g.moveTo(Lp.x - 22, Lp.y + Lp.h + 30); g.lineTo(Lp.x, Lp.y + Lp.h); g.lineTo(Lp.x + Lp.w, Lp.y + Lp.h); g.lineTo(Lp.x + Lp.w + 22, Lp.y + Lp.h + 30); g.fill();
     g.fillStyle = '#0d1116'; g.fillRect(this.port.x - 6, this.port.y - 7, 12, 14);
@@ -264,6 +314,7 @@ class Cable extends Scene {
     // kabel
     this.rope.stroke(g, 8, '#2563eb', '#0b2a6b');
     for (const q of this.pul) { const [x, y] = this.rope.at(q.u); g.fillStyle = q.c; g.shadowColor = q.c; g.shadowBlur = 12; g.beginPath(); g.arc(x, y, 5, 0, TAU); g.fill(); g.shadowBlur = 0; }
+    if (this.over && !this.car) { g.strokeStyle = `rgba(11,95,255,${.5 + .4 * Math.sin(t * 7)})`; g.lineWidth = 2.5; g.beginPath(); g.arc(this.E.x, this.E.y, 22 + 3 * Math.sin(t * 7), 0, TAU); g.stroke(); }
     // RJ45 vilka
     const a = this.conn ? Math.PI : this.rope.endAngle(), E = this.E;
     g.save(); g.translate(E.x, E.y); g.rotate(a);
@@ -272,7 +323,7 @@ class Cable extends Scene {
     g.fillStyle = '#c9a227'; for (let i = 0; i < 8; i++) g.fillRect(12, -8 + i * 2.2, 4, 1.2);
     g.restore();
   }
-  text() { if (this.conn !== this.was || this.conn && this.replies !== this.rp) { this.was = this.conn; this.rp = this.replies; $('#netSt').innerHTML = this.conn ? `<b>Kabel ulandi.</b> Ping javoblari: <b>${this.replies}</b>. Sariq — so'rov, yashil — javob.` : 'Kabel ulanmagan.'; } }
+  text() { if (this.car) { $('#netSt').innerHTML = `<b>${this.car.title}</b> kabelga ilindi, noutbukka ulanmoqda...`; this.was = null; return; } if (this.conn !== this.was || this.conn && this.replies !== this.rp) { this.was = this.conn; this.rp = this.replies; $('#netSt').innerHTML = this.conn ? `<b>Kabel ulandi.</b> Ping javoblari: <b>${this.replies}</b>. Sariq — so'rov, yashil — javob.` : 'Kabel ulanmagan.'; } }
 }
 
 // ---- sahnalarni ishga tushirish ----
@@ -282,6 +333,17 @@ const io = new IntersectionObserver(es => es.forEach(e => { const s = scenes.fin
 scenes.forEach(s => io.observe(s.sec));
 const ro = new ResizeObserver(es => es.forEach(e => { const s = scenes.find(x => x.cv === e.target); s && s.resize(); }));
 scenes.forEach(s => ro.observe(s.cv));
+// Tarmoqlar: laboratoriya havolasi bosilganda kabel uni ilib, noutbukka olib boradi va butun ekranda ochadi
+const cableScene = scenes.find(x => x instanceof Cable);
+document.querySelectorAll('#net .labs a').forEach(a => {
+  a.addEventListener('pointerenter', () => { cableScene.over = true; });
+  a.addEventListener('pointerleave', () => { cableScene.over = false; });
+  a.addEventListener('click', e => {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || reduce || !cableScene.ready || !cableScene.on || cableScene.car) return;
+    e.preventDefault(); cableScene.grab(a);
+  });
+});
+addEventListener('pageshow', e => { if (e.persisted) { cableScene.reset(); cableScene.over = false; } });
 let last = performance.now();
 const loop = now => { const dt = Math.min(.033, (now - last) / 1000); last = now; const t = now / 1000; for (const s of scenes) if (s.on && s.ready) s.tick(dt, t, now); requestAnimationFrame(loop); };
 requestAnimationFrame(loop);
@@ -312,7 +374,7 @@ addEventListener('pointerdown', later); addEventListener('keydown', later); sndU
 document.querySelectorAll('main > section').forEach(s => spy.observe(s));
 
 // ---- darslar rejasi ----
-const LAB = { drone: ['Dron Lab', 'drone.html'], car: ['Avto Lab', 'car.html'], sort: ['Saralash Lab', 'sort.html'], circuit: ['Sxema Lab', 'circuit.html'], vr: ['VR Laboratoriya', 'vrlab.html'], net: ['Tarmoq Lab', 'network.html'], oxu: ['OXU 3D xona', 'classroom.html'] };
+const LAB = { drone: ['Dron laboratoriyasi', 'drone.html'], car: ['Avto laboratoriyasi', 'car.html'], sort: ['Saralash laboratoriyasi', 'sort.html'], circuit: ['Sxema laboratoriyasi', 'circuit.html'], vr: ['VR Laboratoriya', 'vrlab.html'], net: ['Tarmoq laboratoriyasi', 'network.html'], oxu: ['OXU 3D xona', 'classroom.html'] };
 const LESSONS = [
   ['Kuchlar va tortish', 'drone', "Tortish/og'irlik nisbatini 1.5 dan 4 gacha o'zgartirib, parvozdagi farqni kuzating."],
   ['Reaktiv moment', 'drone', "Propellerlarni ataylab noto'g'ri qo'ying va dron nima uchun aylanib ketishini tahlil qiling."],

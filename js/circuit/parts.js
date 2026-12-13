@@ -1,4 +1,4 @@
-// Sxema Lab: elektron komponentlar kutubxonasi.
+// Sxema laboratoriyasi: elektron komponentlar kutubxonasi.
 // Har bir qism: pinlar (10 px qadam = 2.54 mm), SVG ko'rinishi, elektr modeli (stamp) va simulyatsiyadan keyingi xatti-harakati (after).
 import * as ART from './art.js';
 import { EXTRA_PARTS } from './parts_extra.js';

@@ -1,4 +1,4 @@
-// VR laboratoriya: fizika xonasi — pol, devorlar, derazalar, shkaflar, stollar, doska, onlayn ekran, Nyuton beshigi, ossillograf.
+// VR laboratoriya: fizika xonasi — pol, devorlar, derazalar, shkaflar. doska, onlayn ekran. Ish joylari (sxema stoli, ta'mirlash burchagi) alohida quriladi.
 import * as THREE from 'three';
 
 const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, ...o });
@@ -50,40 +50,29 @@ export function buildRoom(scene) {
   const screen = canvasTex(1280, 720, () => {});
   box(g, 2.5, 1.45, 0.06, std(0x111214, { roughness: 0.3 }), 0.6, 1.75, -D / 2 + 0.08);
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.35), new THREE.MeshBasicMaterial({ map: screen, toneMapped: false })); scr.position.set(0.6, 1.75, -D / 2 + 0.115); g.add(scr);
-  // stollar
-  const tableTop = std(0xe9e6df, { roughness: 0.45 }), steel = std(0x8d959c, { metalness: 0.7, roughness: 0.35 });
-  const mkTable = (x, z, main = false) => {
-    const t = new THREE.Group(); t.position.set(x, 0, z); g.add(t);
-    box(t, TABLE.w, 0.04, TABLE.d, tableTop, 0, TABLE.h - 0.02, 0);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(t, 0.05, TABLE.h - 0.04, 0.05, steel, sx * (TABLE.w / 2 - 0.06), (TABLE.h - 0.04) / 2, sz * (TABLE.d / 2 - 0.06));
-    box(t, TABLE.w - 0.12, 0.05, 0.03, steel, 0, 0.2, -TABLE.d / 2 + 0.06);
-    // taburetka
-    const st = new THREE.Group(); st.position.set(0, 0, TABLE.d / 2 + 0.22); t.add(st);
-    cyl(st, 0.19, 0.05, std(0x2b2f36, { roughness: 0.6 }), 0, 0.6, 0); cyl(st, 0.025, 0.58, steel, 0, 0.3, 0); cyl(st, 0.24, 0.03, steel, 0, 0.02, 0, 24, 0.24);
-    if (!main) { box(t, 0.5, 0.008, 0.35, std(0x2f7a55), -0.2, TABLE.h + 0.004, 0); box(t, 0.18, 0.12, 0.12, std(0x2f3540), 0.3, TABLE.h + 0.06, -0.15); }
-    return t;
-  };
-  const mainT = null;
-  for (const [x, z] of [[-2.6, 0.6], [2.6, 0.6], [-2.6, 2.6], [2.6, 2.6]]) mkTable(x, z);
-  const lapScr = canvasTex(8, 8, () => {});
-  // ossillograf va quvvat bloki (qo'shni stolda) — fizika muhiti
-  const osc = new THREE.Group(); osc.position.set(-2.8, TABLE.h, 0.45); g.add(osc);
-  box(osc, 0.36, 0.2, 0.22, std(0x2b3036), 0, 0.1, 0);
-  const oscTex = canvasTex(256, 160, () => {}); const oscScr = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.13), new THREE.MeshBasicMaterial({ map: oscTex, toneMapped: false })); oscScr.position.set(-0.06, 0.11, 0.111); osc.add(oscScr);
-  for (let i = 0; i < 6; i++) cyl(osc, 0.012, 0.015, std(0xd1d5db), 0.1 + (i % 2) * 0.04, 0.06 + Math.floor(i / 2) * 0.05, 0.115, 16).rotation.x = Math.PI / 2;
-  // Nyuton beshigi
-  const cradle = new THREE.Group(); cradle.position.set(2.4, TABLE.h, 0.5); g.add(cradle);
-  box(cradle, 0.3, 0.015, 0.16, std(0x1f2937), 0, 0.008, 0);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl(cradle, 0.004, 0.22, steel, sx * 0.13, 0.12, sz * 0.06, 8);
-  for (const sz of [-1, 1]) { const bar = cyl(cradle, 0.004, 0.27, steel, 0, 0.23, sz * 0.06, 8); bar.rotation.z = Math.PI / 2; }
-  const balls = [];
-  for (let i = 0; i < 5; i++) { const piv = new THREE.Group(); piv.position.set(-0.08 + i * 0.04, 0.23, 0); cradle.add(piv); const s = new THREE.Mesh(new THREE.SphereGeometry(0.019, 24, 16), std(0xd7dbe0, { metalness: 1, roughness: 0.15 })); s.position.y = -0.17; s.castShadow = true; piv.add(s); for (const sz of [-1, 1]) { const th = new THREE.Mesh(new THREE.CylinderGeometry(0.0006, 0.0006, 0.18, 4), std(0xeeeeee)); th.position.set(0, -0.085, sz * 0.03); th.rotation.x = -sz * 0.33; piv.add(th); } balls.push(piv); }
+
+  // ---- Osiyo Xalqaro Universiteti: logotip va nom (devorlarda) ----
+  const logoTex = new THREE.TextureLoader().load('img/oxu-logo.webp'); logoTex.colorSpace = THREE.SRGBColorSpace; logoTex.anisotropy = 8;
+  const logoMat = new THREE.MeshStandardMaterial({ map: logoTex, transparent: true, alphaTest: 0.05, roughness: 0.5 });
+  const flat = (w, h, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); o.rotation.y = ry; g.add(o); return o; };
+  const nameTex = canvasTex(2048, 256, (q, w, h) => {
+    q.clearRect(0, 0, w, h); q.fillStyle = '#1f3a5f'; q.textAlign = 'center'; q.textBaseline = 'middle';
+    q.font = '800 124px "Segoe UI", Arial'; q.fillText('OSIYO XALQARO UNIVERSITETI', w / 2, h * 0.42);
+    q.fillStyle = '#6b7f95'; q.font = '600 54px "Segoe UI", Arial'; q.fillText('Virtual fizika va elektronika laboratoriyasi', w / 2, h * 0.82);
+  });
+  const nameMat = new THREE.MeshBasicMaterial({ map: nameTex, transparent: true, toneMapped: false });
+  // orqa devor: eshik tepasidagi uzun yozuv (doska va ekran ustida) va ikki chetda logotip
+  flat(5.6, 0.7, nameMat, 0.4, 2.86, -D / 2 + 0.056); flat(0.62 * 0.77, 0.62, logoMat, -2.75, 2.86, -D / 2 + 0.056); flat(0.62 * 0.77, 0.62, logoMat, 3.55, 2.86, -D / 2 + 0.056);
+  // chap devor: shkaflar ustida
+  flat(5.6, 0.7, nameMat, -W / 2 + 0.056, 2.66, 0, Math.PI / 2); flat(0.62 * 0.77, 0.62, logoMat, -W / 2 + 0.056, 2.66, -3.4, Math.PI / 2); flat(0.62 * 0.77, 0.62, logoMat, -W / 2 + 0.056, 2.66, 3.4, Math.PI / 2);
+  // o'ng devor: derazalar orasidagi bo'sh joylarda katta logotip
+  for (const z of [-1.2, 1.2]) flat(0.78 * 0.77, 0.78, logoMat, W / 2 - 0.056, 1.75, z, -Math.PI / 2);
   // yorug'lik
   scene.add(new THREE.HemisphereLight(0xffffff, 0xc8cfc6, 1.0));
   const sun = new THREE.DirectionalLight(0xfff6e8, 2.0); sun.position.set(4, 7, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 0.5, far: 20 }); sun.shadow.bias = -0.0004; scene.add(sun);
   const desk = new THREE.SpotLight(0xffffff, 22, 3.2, 0.7, 0.5, 1.5); desk.position.set(0.1, 2.5, 0.9); desk.target.position.set(-0.1, 0.88, 0.3); desk.castShadow = true; desk.shadow.mapSize.set(1024, 1024); desk.shadow.bias = -0.0002; scene.add(desk, desk.target);
-  return { group: g, screen, lapScr, oscTex, balls, mainTable: mainT, wbMesh: wb, scrMesh: scr };
+  return { group: g, screen, wbMesh: wb, scrMesh: scr };
 }
 
 // onlayn ekran va noutbuk ekranlarini chizish

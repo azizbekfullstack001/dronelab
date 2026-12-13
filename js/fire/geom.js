@@ -1,4 +1,4 @@
-// Yong'in Lab: xona, robot o'lchamlari, olov va sensorlar modeli (metr, radian)
+// Yong'in laboratoriyasi: xona, robot o'lchamlari, olov va sensorlar modeli (metr, radian)
 // Robot: oldinga yo'nalish (cos a, sin a) — (x, z) tekisligida. Chap tomon = a − 90°.
 
 export const R = {

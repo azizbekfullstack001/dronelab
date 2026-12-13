@@ -2,9 +2,10 @@
 <html lang="uz">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>VR Laboratoriya — sxemani virtual reallikda yig'ish</title>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/lab.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
 <style>
   .vapp { display: grid; grid-template-rows: 58px 1fr; height: 100vh; }
@@ -12,6 +13,7 @@
   #btnVR.ready { background: #1677ff; animation: simPulse 1.8s ease-in-out infinite; }
   @keyframes simPulse { 50% { box-shadow: 0 0 0 6px rgba(22,119,255,.2); } }
   body.fps .vhint { display: none; }
+  body.touch #lockCard, body.touch #menuHint { display: none !important; }
   body:not(.fps) #cross, body:not(.fps) #aimHint { display: none; }
   #cross { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,.45); pointer-events: none; transition: transform .18s var(--ease-out-back, ease), background .18s; }
   #cross.on { transform: scale(2.2); background: var(--tape); }
@@ -20,6 +22,8 @@
   #lockCard { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(29,36,33,.35); cursor: pointer; z-index: 20; }
   #lockCard .box { background: var(--panel); border-radius: 16px; padding: 22px 28px; text-align: center; box-shadow: var(--shadow-2, 0 10px 30px rgba(0,0,0,.2)); max-width: 380px; animation: lockIn .5s var(--ease-out-back, ease) both; }
   #lockCard h3 { margin: 0 0 6px; }
+  #menuHint { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: rgba(20,24,22,.78); color: #fff; border-radius: 10px; padding: 7px 14px; font-size: 13px; pointer-events: none; z-index: 12; white-space: nowrap; max-width: calc(100% - 28px); overflow: hidden; text-overflow: ellipsis; }
+  #menuHint kbd { display: inline-block; padding: 0 6px; border-radius: 5px; background: #fff; color: #1d2421; font: 600 11.5px/1.5 Consolas, monospace; }
   @keyframes lockIn { from { transform: translateY(14px) scale(.96); opacity: 0; } }
   #partInfo { position: absolute; right: 14px; top: 14px; width: 330px; max-height: calc(100% - 90px); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow-2); transform: translateX(380px); opacity: 0; transition: transform .35s var(--ease-out-circ), opacity .25s; pointer-events: none; font-size: 13.5px; z-index: 5; }
   #partInfo.on { transform: none; opacity: 1; }
@@ -78,11 +82,11 @@
 <body>
 <div class="vapp">
   <header class="topbar">
-    <a class="logo" href="index.html"><i>🥽</i> VR LAB</a>
+    <a class="logo" href="index.html">Muhandislik<b>Laboratoriya</b></a><h1 class="labname">VR laboratoriya</h1>
     <span class="title">Virtual fizika laboratoriyasi</span>
     <div class="spacer"></div>
-    <a class="btn ghost sm" href="circuit.html">⚡ Sxema Lab</a>
-    <button class="btn sm" id="btnVR" title="VR ko'zoynak (Meta Quest va boshqalar) brauzerida ishlaydi">🥽 VR ga kirish</button>
+    <a class="btn ghost sm" href="circuit.html">Sxema laboratoriyasi</a>
+    <button class="btn sm" id="btnVR" title="VR ko'zoynak (Meta Quest va boshqalar) brauzerida ishlaydi">VR ko'zoynak</button>
     <span id="muteSlot"></span>
   </header>
   <main class="stage" id="stage">
@@ -90,13 +94,15 @@
     <div class="panel left" id="left"></div>
     <div id="cross"></div>
     <div id="aimHint"></div>
+    <div id="menuHint" style="display:none">🖱 Sichqoncha bo'sh — chap menyuni bosishingiz mumkin · qarashga qaytish: ekranni bosing yoki <kbd>Tab</kbd></div>
     <div id="scopeView"><i></i></div>
     <div id="partInfo" aria-live="polite"></div>
     <div id="menuCard" style="display:none"><div class="box"><h3 style="margin:0">📋 Laboratoriya ishini tanlang</h3><p class="small muted" style="margin:4px 0 0">Tanlangan ish qismlari tovoqchaga qo'yiladi. Stolga borib ketma-ket yig'asiz.</p><div class="list"></div><button class="btn ghost" id="menuClose">Yopish</button></div></div>
-    <div id="lockCard"><div class="box"><h3>🎮 Laboratoriyaga kirish</h3><p class="small muted">Bosing — sichqoncha qarash uchun ushlanadi.<br><kbd>W A S D</kbd> yurish · <kbd>LMB</kbd>/<kbd>E</kbd> qo'l bilan ishlash · <kbd>Esc</kbd> chiqish</p><button class="btn">Boshlash</button></div></div>
+    <div id="lockCard"><div class="box"><h3>🎮 Laboratoriyaga kirish</h3><p class="small muted">Bosing — sichqoncha qarash uchun ushlanadi.<br><kbd>W A S D</kbd> yurish · <kbd>LMB</kbd>/<kbd>E</kbd> qo'l bilan ishlash<br><kbd>Tab</kbd> — sichqonchani chiqarish (chap menyuni bosish uchun, o'yin to'xtamaydi)</p><button class="btn">Boshlash</button></div></div>
     <div class="vhint">Sichqoncha bilan aylantiring · g'ildirak — yaqinlashtirish · o'ng tugma — surish</div>
   </main>
 </div>
 <script type="module" src="js/vrlab/main.js"></script>
+<script type="module" src="js/common/lab-ui.js"></script>
 </body>
 </html>

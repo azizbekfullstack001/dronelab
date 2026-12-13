@@ -2,20 +2,21 @@
 <html lang="uz">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Avto Lab — Arduino robot-avtomobil</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Avto laboratoriyasi — Arduino robot-avtomobil</title>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/lab.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
 </head>
 <body class="car">
 <div class="app">
   <header class="topbar">
-    <a class="logo" href="index.html"><i>🚗</i> AVTO LAB</a>
+    <a class="logo" href="index.html">Muhandislik<b>Laboratoriya</b></a><h1 class="labname">Avto laboratoriyasi</h1>
     <span class="title" id="modeTitle"></span>
     <div class="spacer"></div>
     <span class="muted small" id="hint"></span>
     <span id="muteSlot"></span>
-    <a class="btn ghost sm" href="drone.html">🚁 Dron Lab</a>
+    <a class="btn ghost sm" href="drone.html">Dron laboratoriyasi</a>
   </header>
   <main class="stage" id="stage">
     <canvas class="three" id="canvas"></canvas>
@@ -31,5 +32,6 @@
   </nav>
 </div>
 <script type="module" src="js/car/main.js"></script>
+<script type="module" src="js/common/lab-ui.js"></script>
 </body>
 </html>

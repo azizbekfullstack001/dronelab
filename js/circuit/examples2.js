@@ -1,4 +1,4 @@
-// Sxema Lab: qo'shimcha 17 ta misol (jami 30 ta). Breadboard (330, 80) da, Arduino (0, 0) da.
+// Sxema laboratoriyasi: qo'shimcha 17 ta misol (jami 30 ta). Breadboard (330, 80) da, Arduino (0, 0) da.
 import { PARTS, bbHole } from './parts.js';
 
 const BX = 330, BY = 80;

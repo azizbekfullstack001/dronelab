@@ -43,7 +43,7 @@ function toolFrom(group, tip, dir, scale) {
   return tool;
 }
 
-async function fluke() {
+export async function fluke() {
   const { byName } = await loadGLBScene('models/fluck__probs_multimetr.glb');
   const leads = new Set(['Object_39', 'Object_40', 'Object_42', 'Object_43', 'Object_45', 'Object_47', 'Object_49', 'Object_51']);
   const S = 0.042;                                       // korpus ≈ 10 × 18 sm

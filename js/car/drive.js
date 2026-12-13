@@ -1,4 +1,4 @@
-// Avto Lab: 7-bosqich — sinov maydoni (kod real vaqtda bajariladi)
+// Avto laboratoriyasi: 7-bosqich — sinov maydoni (kod real vaqtda bajariladi)
 import * as THREE from 'three';
 import { orbit } from '../common/scene3d.js';
 import { el, toast, safetyAlert, $, clamp } from '../common/ui.js';

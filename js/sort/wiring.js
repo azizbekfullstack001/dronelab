@@ -1,4 +1,4 @@
-// Saralash Lab: 4-bosqich — pinlarni ulash va quvvat sxemasi
+// Saralash laboratoriyasi: 4-bosqich — pinlarni ulash va quvvat sxemasi
 import { el, toast, safetyAlert, $ } from '../common/ui.js';
 import { sfx } from '../common/audio.js';
 import { PWM_PINS } from '../car/arduino.js';

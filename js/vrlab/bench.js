@@ -2,6 +2,7 @@
 // va undagi asboblar: karnaylar, ossillograf, quvvat bloklari, mikroskop, kavsharlash stansiyasi, monitor, multimetr va h.k.
 import * as THREE from 'three';
 import { loadGLBScene } from './glb.js';
+import { fluke } from './wsmodels.js';
 
 const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, ...o });
 const add = (g, o, x, y, z) => { o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
@@ -93,21 +94,21 @@ export function buildBench(scene, x0, z0) {
   const ms = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.32), new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false })); ms.position.set(0, 0.33, 0.0135); mon.add(ms);
   // klaviatura va sichqoncha
   const kb = tex(512, 160, (q) => { q.fillStyle = '#2b2d30'; q.fillRect(0, 0, 512, 160); q.fillStyle = '#3d4044'; for (let r = 0; r < 5; r++) for (let c = 0; c < 16; c++) q.fillRect(8 + c * 31.5, 8 + r * 30, 27, 25); });
-  const kbd = faceBox(g, 0.42, 0.018, 0.14, std(0x2b2d30), std(0x2b2d30), 0.72, by + 0.009, 0.16); kbd.material[2] = new THREE.MeshStandardMaterial({ map: kb, roughness: 0.6 });
-  const mouse = box(g, 0.06, 0.025, 0.1, std(0x1c1d1f, { roughness: 0.3 }), 1.02, by + 0.012, 0.18);
+  const kbd = faceBox(g, 0.42, 0.018, 0.14, std(0x2b2d30), std(0x2b2d30), 0.82, by + 0.009, 0.16); kbd.material[2] = new THREE.MeshStandardMaterial({ map: kb, roughness: 0.6 });
+  const mouse = box(g, 0.06, 0.025, 0.1, std(0x1c1d1f, { roughness: 0.3 }), 1.1, by + 0.012, 0.18);
   // kitob ustidagi plata
-  box(g, 0.2, 0.025, 0.15, std(0x8a5a2b), 1.1, by + 0.012, 0.25); box(g, 0.12, 0.004, 0.09, std(0x1f7a3a), 1.1, by + 0.027, 0.25);
+  box(g, 0.2, 0.025, 0.15, std(0x8a5a2b), 1.17, by + 0.012, 0.25); box(g, 0.12, 0.004, 0.09, std(0x1f7a3a), 1.17, by + 0.027, 0.25);
   // qo'l asboblari: pinset, qaychi, otvertka, ombir
   const tool = (x, z, ry, len, c) => { const t = new THREE.Group(); t.position.set(x, by + 0.006, z); t.rotation.y = ry; g.add(t); box(t, 0.008, 0.008, len * 0.55, std(0xc8cdd3, { metalness: 0.9, roughness: 0.25 }), 0, 0, -len * 0.25); box(t, 0.016, 0.014, len * 0.45, std(c), 0, 0.002, len * 0.27); };
-  tool(-0.25, 0.02, 0.9, 0.16, 0xd22); tool(-0.16, -0.02, 0.6, 0.15, 0x1f6fd6); tool(-0.08, 0.0, 0.2, 0.14, 0xf2b705); tool(0.18, 0.05, -0.5, 0.17, 0x16a34a); tool(0.27, 0.1, -1.0, 0.18, 0x2b2d30);
+  tool(-0.25, -0.05, 0.9, 0.16, 0xd22); tool(-0.16, -0.09, 0.6, 0.15, 0x1f6fd6); tool(-0.08, -0.07, 0.2, 0.14, 0xf2b705); tool(0.18, -0.02, -0.5, 0.17, 0x16a34a); tool(0.27, 0.03, -1.0, 0.18, 0x2b2d30);
   // kavsharlash simi g'altaklari (jigarrang)
   [[-0.38, -0.12], [-0.3, -0.12], [-0.22, -0.12], [-0.34, -0.04], [-0.26, -0.04]].forEach(([x, z]) => { cyl(g, 0.03, 0.035, std(0x5a3220, { roughness: 0.4 }), x, by + 0.018, z, 22); cyl(g, 0.012, 0.037, std(0xc0c6cc, { metalness: 0.9 }), x, by + 0.018, z, 16); });
   // ish maydoni: kesish gilamchasi va qismlar tovoqchasi
   const matT = tex(1024, 640, (q) => { q.fillStyle = '#2f7a55'; q.fillRect(0, 0, 1024, 640); for (let i = 0; i <= 1024; i += 32) { q.strokeStyle = i % 160 === 0 ? 'rgba(255,255,255,.4)' : 'rgba(255,255,255,.15)'; q.beginPath(); q.moveTo(i, 0); q.lineTo(i, 640); q.stroke(); } for (let i = 0; i <= 640; i += 32) { q.beginPath(); q.moveTo(0, i); q.lineTo(1024, i); q.stroke(); } });
-  const mat = box(g, 0.7, 0.003, 0.42, new THREE.MeshStandardMaterial({ map: matT, roughness: 0.85 }), -0.12, by + 0.0015, 0.17);
-  const tray = new THREE.Group(); tray.position.set(0.36, by + 0.003, 0.24); g.add(tray);
-  const tm = std(0x30353d); box(tray, 0.2, 0.004, 0.17, tm, 0, 0.002, 0);
-  for (const [ww, dd, x, z] of [[0.2, 0.006, 0, -0.085], [0.2, 0.006, 0, 0.085], [0.006, 0.17, -0.1, 0], [0.006, 0.17, 0.1, 0]]) box(tray, ww, 0.018, dd, tm, x, 0.009, z);
+  const mat = box(g, 1.0, 0.003, 0.44, new THREE.MeshStandardMaterial({ map: matT, roughness: 0.85 }), -0.27, by + 0.0015, 0.17);
+  const tray = new THREE.Group(); tray.position.set(0.42, by + 0.003, 0.22); g.add(tray);
+  const tm = std(0x30353d); box(tray, 0.3, 0.004, 0.24, tm, 0, 0.002, 0);
+  for (const [ww, dd, x, z] of [[0.3, 0.006, 0, -0.12], [0.3, 0.006, 0, 0.12], [0.006, 0.24, -0.15, 0], [0.006, 0.24, 0.15, 0]]) box(tray, ww, 0.018, dd, tm, x, 0.009, z);
   // --- ishlaydigan asboblar: tugmasini bossangiz yoqiladi ---
   g.updateMatrixWorld(true);
   const devices = [], W = (o, x, y, z) => o.localToWorld(new THREE.Vector3(x, y, z));
@@ -159,10 +160,20 @@ export function buildBench(scene, x0, z0) {
   // ossillograf: ekran yoqiladi
   dev('Ossillograf', osc, W(osc, 0.07, 0.165, 0.118), on => { os.material.color.setScalar(on ? 1 : 0.03); });
   // multimetr: Arduino 5V chiqishini o'lchaydi
-  const mmTex = tex(128, 72, () => {}); meter.children[1].material = new THREE.MeshStandardMaterial({ map: mmTex, roughness: 0.4 });
-  const drawMM = (on, v) => redraw(mmTex, q => { q.fillStyle = on ? '#c9d8b4' : '#9aa48f'; q.fillRect(0, 0, 128, 72); q.fillStyle = '#1b2414'; q.font = 'bold 40px Consolas'; if (on) q.fillText(v.toFixed(2), 14, 52); q.font = 'bold 14px Consolas'; if (on) q.fillText('V DC', 86, 66); });
+  const mmTex = tex(320, 128, () => {}); meter.children[1].material = new THREE.MeshStandardMaterial({ map: mmTex, roughness: 0.4 });
+  let mmTwin = null;      // asl Fluke modelining LCD si uchun (UV teskari) nusxa
+  const drawMM = (on, v) => { redraw(mmTex, q => { q.fillStyle = on ? '#b9cfae' : '#8fa088'; q.fillRect(0, 0, 320, 128); q.fillStyle = '#1b2414'; if (on) { q.font = 'bold 76px Consolas'; q.textAlign = 'right'; q.fillText(v.toFixed(2), 300, 84); q.font = 'bold 28px Segoe UI'; q.textAlign = 'left'; q.fillText('V DC', 14, 34); } }); if (mmTwin) mmTwin.needsUpdate = true; };
   let mmT = 0;
-  dev('Multimetr', meter, W(meter, 0, 0.06, 0.03), on => drawMM(on, 0), (dt, on, ctx) => { if (on && (mmT += dt) > 0.4) { mmT = 0; drawMM(true, ctx.simOn ? 4.98 + Math.random() * 0.03 : 0); } });
+  const mmDev = dev('Multimetr', meter, W(meter, 0, 0.06, 0.03), on => drawMM(on, 0), (dt, on, ctx) => { if (on && (mmT += dt) > 0.4) { mmT = 0; drawMM(true, ctx.simOn ? 4.98 + Math.random() * 0.03 : 0); } });
+  // asl Fluke multimetr modeli (models/fluck__probs_multimetr.glb): stolda yotadi, bosganda yoqiladi va 5 V ni o'lchaydi
+  fluke().then(F => {
+    if (!F) return;
+    meter.children.forEach(c => { c.visible = false; });
+    meter.rotation.set(0, 0.35, 0); meter.position.y = by; meter.position.x = -1.0; meter.position.z = 0.1;
+    F.meter.scale.multiplyScalar(0.85); F.meter.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; o.userData.dev = mmDev; });
+    meter.add(F.meter); meter.updateMatrixWorld(true);
+    if (F.lcdMesh) { mmTwin = new THREE.CanvasTexture(mmTex.image); mmTwin.flipY = false; mmTwin.colorSpace = THREE.SRGBColorSpace; F.lcdMesh.material = new THREE.MeshBasicMaterial({ map: mmTwin, toneMapped: false }); drawMM(mmDev.on, 0); }
+  }).catch(e => console.warn('Multimetr modeli yuklanmadi', e));
   // mikroskop: LED halqa yoritgichi
   const led = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.005, 8, 24), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xe8f4ff, emissiveIntensity: 0 })); led.rotation.x = Math.PI / 2; led.position.set(0, 0.165, 0.02); mic.add(led);
   const mspot = new THREE.SpotLight(0xe8f4ff, 0, 0.5, 0.6, 0.5, 1.5); mspot.position.set(0, 0.16, 0.02); mspot.target.position.set(0, 0, 0.02); mic.add(mspot, mspot.target);
@@ -206,7 +217,7 @@ export function buildBench(scene, x0, z0) {
   const scope = { pcb, pads, center: pcb.localToWorld(new THREE.Vector3(0, 0.002, 0)), eye: mic.localToWorld(new THREE.Vector3(0, 0.32, 0.03)) };
   return {
     group: g, top: by, oscTex, scrTex, devices, keyboard: kbd, mat, iron, ironHome, updateCable, solder, scope,
-    circuitAt: new THREE.Vector3(x0 - 0.14, by + 0.003, z0 + 0.21), trayAt: new THREE.Vector3(x0 + 0.36, by + 0.006, z0 + 0.24),
-    keyboardAt: new THREE.Vector3(x0 + 0.72, by + 0.02, z0 + 0.16), standAt: new THREE.Vector3(x0 + 0.02, 0, z0 + d / 2 + 0.13)
+    circuitAt: new THREE.Vector3(x0 - 0.29, by + 0.003, z0 + 0.21), trayAt: new THREE.Vector3(x0 + 0.42, by + 0.006, z0 + 0.22),
+    keyboardAt: new THREE.Vector3(x0 + 0.82, by + 0.02, z0 + 0.16), standAt: new THREE.Vector3(x0 + 0.02, 0, z0 + d / 2 + 0.13)
   };
 }

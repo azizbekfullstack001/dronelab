@@ -1,4 +1,4 @@
-// Saralash Lab: 1–3 bosqichlar — stansiyani 0 dan yig'ish
+// Saralash laboratoriyasi: 1–3 bosqichlar — stansiyani 0 dan yig'ish
 import * as THREE from 'three';
 import { workbenchScene, orbit, Tweens, easeInOut } from '../common/scene3d.js';
 import { el, toast, $ } from '../common/ui.js';

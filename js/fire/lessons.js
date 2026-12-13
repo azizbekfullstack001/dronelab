@@ -1,4 +1,4 @@
-// Yong'in Lab: kodni 0 dan yozish — 8 qadam. Har qadam oldingisiga yangi qatorlar qo'shadi.
+// Yong'in laboratoriyasi: kodni 0 dan yozish — 8 qadam. Har qadam oldingisiga yangi qatorlar qo'shadi.
 export function lessons(P) {
   const pn = k => (P[k] >= 14 ? 'A' + (P[k] - 14) : P[k]);
   const DEF_MOTOR = `#define ENA ${pn('ENA')}      // chap motorlar tezligi (PWM)

@@ -1,4 +1,4 @@
-// Avto Lab: 1–4 bosqichlar — qismlar bilan tanishish va 3D yig'ish
+// Avto laboratoriyasi: 1–4 bosqichlar — qismlar bilan tanishish va 3D yig'ish
 import * as THREE from 'three';
 import { workbenchScene, orbit, label, Tweens, easeInOut } from '../common/scene3d.js';
 import { el, toast, $ } from '../common/ui.js';

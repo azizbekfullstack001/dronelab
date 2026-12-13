@@ -1,4 +1,4 @@
-// Sxema Lab: 3D ko'rinish — sxema kesish gilamchasi ustida haqiqiy 3D modellar bilan quriladi (models3d.js)
+// Sxema laboratoriyasi: 3D ko'rinish — sxema kesish gilamchasi ustida haqiqiy 3D modellar bilan quriladi (models3d.js)
 // va simulyatsiya bilan birga «jonlanadi». Yuqoridan, oldidan, yondan va pastdan ko'rish mumkin.
 import * as THREE from 'three';
 import { OrbitControls } from '../../vendor/three/addons/OrbitControls.js';

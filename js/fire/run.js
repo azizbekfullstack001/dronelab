@@ -1,4 +1,4 @@
-// Yong'in Lab: 6-bosqich — xonada sinov: robot olovni topadi va suv sepib o'chiradi. Statistika ekranda.
+// Yong'in laboratoriyasi: 6-bosqich — xonada sinov: robot olovni topadi va suv sepib o'chiradi. Statistika ekranda.
 import * as THREE from 'three';
 import { orbit, label } from '../common/scene3d.js';
 import { el, toast, safetyAlert, $ } from '../common/ui.js';

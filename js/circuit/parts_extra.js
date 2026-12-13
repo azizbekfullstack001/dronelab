@@ -1,4 +1,4 @@
-// Sxema Lab: qo'shimcha komponentlar (kondensator, tranzistor, joystik, sensor modullari, lampa, ventilyator va boshqalar)
+// Sxema laboratoriyasi: qo'shimcha komponentlar (kondensator, tranzistor, joystik, sensor modullari, lampa, ventilyator va boshqalar)
 const R = (x, y, w, h, f, rx = 0, ex = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" ${ex}/>`;
 const C = (cx, cy, r, f, ex = '') => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${f}" ${ex}/>`;
 const T = (x, y, s, txt, f = '#fff', ex = '') => `<text x="${x}" y="${y}" font-size="${s}" fill="${f}" ${ex}>${txt}</text>`;

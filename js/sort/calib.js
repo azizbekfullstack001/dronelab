@@ -1,4 +1,4 @@
-// Saralash Lab: 5-bosqich — robot qo'lni kalibrlash (servo burchaklarini topish)
+// Saralash laboratoriyasi: 5-bosqich — robot qo'lni kalibrlash (servo burchaklarini topish)
 import * as THREE from 'three';
 import { orbit } from '../common/scene3d.js';
 import { el, toast, $ } from '../common/ui.js';

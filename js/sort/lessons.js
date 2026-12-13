@@ -1,4 +1,4 @@
-// Saralash Lab: kodni 0 dan yozish darsi — har bosqich oldingisiga yangi qism qo'shadi
+// Saralash laboratoriyasi: kodni 0 dan yozish darsi — har bosqich oldingisiga yangi qism qo'shadi
 import { DEFAULT_PINS, DEFAULT_CALIB } from './geom.js';
 
 const pad = (s, n) => s + ' '.repeat(Math.max(1, n - s.length));

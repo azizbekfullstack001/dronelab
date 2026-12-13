@@ -1,4 +1,4 @@
-// Sxema Lab: SVG muharriri — qismlarni joylash, sudrash, burish, simlarni tortish, kattalashtirish.
+// Sxema laboratoriyasi: SVG muharriri — qismlarni joylash, sudrash, burish, simlarni tortish, kattalashtirish.
 // Holatlar: bo'sh → (qismni sudrash | sim tortish | ko'rinishni surish | egilish nuqtasini sudrash)
 import { PARTS, ART_DEFS } from './parts.js';
 import { rotPt, buildNetlist } from './engine.js';

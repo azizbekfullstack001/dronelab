@@ -1,4 +1,4 @@
-// Sxema Lab: elektr zanjirini hisoblash yadrosi.
+// Sxema laboratoriyasi: elektr zanjirini hisoblash yadrosi.
 // 1) Netlist: pinlar simlar, breadboard ichki ulanishlari va qism ichidagi ulanishlar orqali «tugun»larga birlashtiriladi.
 // 2) Tugun potensiallari usuli (Modified Nodal Analysis): G·V = I tenglamalar sistemasi Gauss usuli bilan yechiladi.
 //    Diodlar/LEDlar — bo'lakli-chiziqli model (ochiq: Von + Rs, yopiq: uzilgan), kalitlar — holati iteratsiya bilan topiladi.

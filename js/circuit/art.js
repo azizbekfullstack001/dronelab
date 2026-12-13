@@ -1,4 +1,4 @@
-// Sxema Lab: komponentlarning realistik SVG ko'rinishi (gradientlar, soyalar, metall, ipak bosma yozuvlar).
+// Sxema laboratoriyasi: komponentlarning realistik SVG ko'rinishi (gradientlar, soyalar, metall, ipak bosma yozuvlar).
 // Geometriya (pinlar joyi) parts.js dagi bilan bir xil — bu fayl faqat «terisi».
 const R = (x, y, w, h, f, rx = 0, ex = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" ${ex}/>`;
 const C = (cx, cy, r, f, ex = '') => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${f}" ${ex}/>`;

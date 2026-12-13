@@ -1,4 +1,4 @@
-// Yong'in Lab: 4-bosqich — pinlarni ulash va quvvat sxemasi
+// Yong'in laboratoriyasi: 4-bosqich — pinlarni ulash va quvvat sxemasi
 import { el, toast, safetyAlert, $ } from '../common/ui.js';
 import { sfx } from '../common/audio.js';
 import { PWM_PINS } from '../car/arduino.js';
@@ -52,7 +52,7 @@ export class WiringMode {
         el('table', { class: 'pin-table' }, el('tr', { class: 'muted small' }, el('td', {}, 'Signal'), el('td', {}, 'Qism'), el('td', {}, 'Pin'), el('td', {}, '')), ...rows),
         el('div', { style: 'display:flex;gap:8px;margin-top:10px;flex-wrap:wrap' },
           el('button', { class: 'btn ghost sm', onclick: () => { this.save(DEFAULT_WIRING()); toast("Tavsiya etilgan sxema qo'llandi.", 'ok'); } }, '✨ Tavsiya etilgan sxema'),
-          el('a', { class: 'btn ghost sm', href: 'circuit.html', title: "Sxema Lab: olov sensori + rele + nasos misolini oching" }, '⚡ Sxema Lab da sinash'),
+          el('a', { class: 'btn ghost sm', href: 'circuit.html', title: "Sxema laboratoriyasi: olov sensori + rele + nasos misolini oching" }, '⚡ Sxema laboratoriyasi da sinash'),
           el('button', { class: 'btn', onclick: () => {
             const bad = checkWiring(this.w).filter(i => i.kind === 'bad');
             if (bad.length) { toast(`Hali ${bad.length} ta xato bor: ${bad[0].msg}`, 'err', 5000); return; }

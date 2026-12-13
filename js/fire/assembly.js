@@ -1,4 +1,4 @@
-// Yong'in Lab: 1–3 bosqichlar — robotni 0 dan yig'ish
+// Yong'in laboratoriyasi: 1–3 bosqichlar — robotni 0 dan yig'ish
 import * as THREE from 'three';
 import { workbenchScene, orbit, Tweens, easeInOut } from '../common/scene3d.js';
 import { el, toast, $ } from '../common/ui.js';

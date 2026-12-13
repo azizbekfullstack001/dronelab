@@ -2,31 +2,32 @@
 <html lang="uz">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sxema Lab — elektron sxemalar va Arduino simulyatori</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Sxema laboratoriyasi — elektron sxemalar va Arduino simulyatori</title>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/circuit.css">
+<link rel="stylesheet" href="css/lab.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
 </head>
 <body class="circ">
 <div class="capp">
   <header class="topbar">
-    <a class="logo" href="index.html"><i>⚡</i> SXEMA LAB</a>
+    <a class="logo" href="index.html">Muhandislik<b>Laboratoriya</b></a><h1 class="labname">Sxema laboratoriyasi</h1>
     <button class="proj-name" id="projName" title="Nomini o'zgartirish">Sxema</button>
     <div class="tb-group">
       <button class="icon-btn" id="btnUndo" title="Bekor qilish (Ctrl+Z)">↶</button>
       <button class="icon-btn" id="btnRedo" title="Qaytarish (Ctrl+Y)">↷</button>
       <button class="icon-btn" id="btnRot" title="Burish (R)">⟳</button>
-      <button class="icon-btn" id="btnDel" title="O'chirish (Del)">🗑</button>
+      <button class="icon-btn" id="btnDel" title="O'chirish (Del)">⌫</button>
     </div>
     <div class="spacer"></div>
-    <a class="btn ghost sm" href="vrlab.html" title="Sxemani VR laboratoriyada yig'ish">🥽 VR lab</a>
-    <button class="btn ghost sm" id="btnEx">📚 Misollar</button>
-    <button class="btn ghost sm" id="btnImport" title="Fayldan ochish">📂</button>
-    <button class="btn ghost sm" id="btnExport" title="Faylga saqlash">💾</button>
+    <a class="btn ghost sm" href="vrlab.html" title="Sxemani VR laboratoriyada yig'ish">VR</a>
+    <button class="btn ghost sm" id="btnEx">Misollar</button>
+    <button class="btn ghost sm" id="btnImport" title="Fayldan ochish">Ochish</button>
+    <button class="btn ghost sm" id="btnExport" title="Faylga saqlash">Saqlash</button>
     <button class="btn ghost sm" id="btnClear" title="Sxemani tozalash">Tozalash</button>
     <div class="seg view-seg" id="viewSeg" title="Ko'rinish"><button class="on" data-v="2d">2D sxema</button><button data-v="3d">3D</button></div>
-    <button class="btn ghost sm" id="btnCode">💻 Kod</button>
+    <button class="btn ghost sm" id="btnCode">Kod</button>
     <button class="btn sim-btn" id="btnSim">▶ Simulyatsiya</button>
     <span id="muteSlot"></span>
   </header>
@@ -56,5 +57,6 @@
   <aside class="inspector" id="inspector"></aside>
 </div>
 <script type="module" src="js/circuit/main.js"></script>
+<script type="module" src="js/common/lab-ui.js"></script>
 </body>
 </html>

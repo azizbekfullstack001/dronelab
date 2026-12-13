@@ -1,5 +1,5 @@
 // VR laboratoriya qo'shimchalari:
-//  • komponentlar vitrinasi — Sxema Labdagi barcha elektron komponentlar ikki stolda, nomlari bilan;
+//  • komponentlar vitrinasi — Sxema laboratoriyasidagi barcha elektron komponentlar ikki stolda, nomlari bilan;
 //  • kompyuter (sistema bloki) va USB kabel — Arduino ga ulash uchun;
 //  • doska — marker bilan yozish uchun chizma qatlami.
 import * as THREE from 'three';

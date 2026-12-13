@@ -1,4 +1,4 @@
-// Sxema Lab: simulyatsiya — Arduino emulyatori + elektr zanjiri hisoblagichi birgalikda ishlaydi.
+// Sxema laboratoriyasi: simulyatsiya — Arduino emulyatori + elektr zanjiri hisoblagichi birgalikda ishlaydi.
 // Har kadr 6 ta kichik qadamga bo'linadi: PWM signal shu qadamlarda yoqilib-o'chiriladi va natijalar o'rtachalanadi.
 import { buildNetlist, Solver } from './engine.js';
 import { PARTS, unoPinName } from './parts.js';

@@ -1,4 +1,4 @@
-// Saralash Lab: 6-bosqich — kodni 0 dan yozish (animatsiyali dars) + erkin muharrir
+// Saralash laboratoriyasi: 6-bosqich — kodni 0 dan yozish (animatsiyali dars) + erkin muharrir
 import { el, toast, $ } from '../common/ui.js';
 import { sfx } from '../common/audio.js';
 import { lint, explainError, Board, Runner } from '../car/arduino.js';

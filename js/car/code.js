@@ -1,4 +1,4 @@
-// Avto Lab: 6-bosqich — Arduino kodi muharriri
+// Avto laboratoriyasi: 6-bosqich — Arduino kodi muharriri
 import { el, toast, $ } from '../common/ui.js';
 import { sfx } from '../common/audio.js';
 import { lint, transpile, explainError, Board, Runner } from './arduino.js';

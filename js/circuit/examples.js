@@ -1,4 +1,4 @@
-// Sxema Lab: tayyor misollar (sxema + Arduino kodi). Breadboard (BX, BY) nuqtada, Arduino (0, 0) da.
+// Sxema laboratoriyasi: tayyor misollar (sxema + Arduino kodi). Breadboard (BX, BY) nuqtada, Arduino (0, 0) da.
 import { PARTS, bbHole } from './parts.js';
 import { MORE_EXAMPLES } from './examples2.js';
 

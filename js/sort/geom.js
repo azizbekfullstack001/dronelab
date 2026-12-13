@@ -1,4 +1,4 @@
-// Saralash Lab: stansiya geometriyasi, robot qo'l kinematikasi, buyumlar va rang sensori modeli (o'lchamlar metrda)
+// Saralash laboratoriyasi: stansiya geometriyasi, robot qo'l kinematikasi, buyumlar va rang sensori modeli (o'lchamlar metrda)
 
 export const G = {
   BELT_Y: 0.09,          // lenta ustki yuzasi balandligi

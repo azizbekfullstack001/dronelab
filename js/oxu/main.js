@@ -1,6 +1,7 @@
 // OXU 3D laboratoriyasi: talaba (inson modeli) xonalar bo'ylab yuradi, kabel qutisidan kabel olib,
 // kompyuter/rack portlariga ulaydi, ikkinchi xonaga olib borib serverga ulaydi va kompyuterda
 // (to'liq ekran) IP manzil, FastEthernet portlarni buyruqlar bilan sozlaydi. Tarmoq — js/net/engine.js.
+import { mountPad, isTouch } from '../common/vpad.js';
 import * as THREE from 'three';
 import { buildWorld, H as CEIL, DOORS } from './world.js';
 import { loadPCModel } from './pcmodel.js';
@@ -876,6 +877,18 @@ for (const l of net.links) drawLink(l);
 camera.position.set(-0.5, 2.2, 4.2); camT.copy(P.position).add(V(0, 1.45, 0));
 mark(); holdUI();
 $('#load').style.transition = 'opacity .5s'; $('#load').style.opacity = '0'; setTimeout(() => $('#load').remove(), 520);
-if (!localStorage.getItem('netlab.oxu.help')) { $('#help').classList.add('on'); localStorage.setItem('netlab.oxu.help', '1'); }
+if (!localStorage.getItem('netlab.oxu.help') && !isTouch()) { $('#help').classList.add('on'); localStorage.setItem('netlab.oxu.help', '1'); }
+// ---- telefon: ekrandagi boshqaruv (yurish, sakrash, ishlatish) va ixcham dars paneli ----
+if (isTouch()) {
+  const padc = mountPad(document.body, { left: ['W', 'A', 'S', 'D'], actions: [['Ishlatish', 'E', true], ['Sakrash', 'Space'], ['Kabel', 'Q'], ['Konsol', 'C'], ['Ma\'lumot', 'B']] });
+  padc.el.style.position = 'fixed'; padc.el.style.bottom = '14px'; padc.el.style.zIndex = '20'; padc.show(true);
+  document.body.classList.add('touch');
+  $('#misX').click();          // dars paneli yopiq: «Mashg'ulot» tugmasi bilan ochiladi
+  const sync = () => padc.el.style.display = $('#mis').style.display === 'none' && !$('#mod').classList.contains('on') && !$('#os').classList.contains('on') ? '' : 'none';
+  new MutationObserver(sync).observe($('#mis'), { attributes: true, attributeFilter: ['style'] });
+  new MutationObserver(sync).observe($('#mod'), { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(sync).observe($('#os'), { attributes: true, attributeFilter: ['class'] });
+  sync();
+}
 requestAnimationFrame(frame);
 window.__oxu = { startLesson, openPoster, openPorts, interact, hands, step, renderer, scene, net, items, units, P, avatar, OS, useComputer, closeComputer, takeCable, plugPort, plugWithHands, setApp, walkTo, goTo, get busy() { return busy; }, get using() { return using; }, cables, camera, get H() { return H; } };

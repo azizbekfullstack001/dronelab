@@ -1,4 +1,4 @@
-// Sxema Lab: komponent rasmlarini haqiqiy 3D modellardan render qilish (Tinkercad dagi kabi).
+// Sxema laboratoriyasi: komponent rasmlarini haqiqiy 3D modellardan render qilish (Tinkercad dagi kabi).
 // Har bir qism turi (va uning ko'rinishiga ta'sir qiluvchi xususiyatlari) uchun bir marta render qilinadi va keshlanadi.
 // Yotgan qismlar — ustidan, tik turganlar — oldidan ortografik kamera bilan; piksellar sxema koordinatalariga aniq mos.
 import * as THREE from 'three';
