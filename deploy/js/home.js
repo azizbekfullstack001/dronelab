@@ -374,7 +374,7 @@ addEventListener('pointerdown', later); addEventListener('keydown', later); sndU
 document.querySelectorAll('main > section').forEach(s => spy.observe(s));
 
 // ---- darslar rejasi ----
-const LAB = { drone: ['Dron laboratoriyasi', 'drone.html'], car: ['Avto laboratoriyasi', 'car.html'], sort: ['Saralash laboratoriyasi', 'sort.html'], circuit: ['Sxema laboratoriyasi', 'circuit.html'], vr: ['VR Laboratoriya', 'vrlab.html'], net: ['Tarmoq laboratoriyasi', 'network.html'], oxu: ['OXU 3D xona', 'classroom.html'] };
+const LAB = { drone: ['Dron laboratoriyasi', 'drone.html'], car: ['Avto laboratoriyasi', 'car.html'], sort: ['Saralash laboratoriyasi', 'sort.html'], circuit: ['Sxema laboratoriyasi', 'circuit.html'], elec: ['Elektromontaj laboratoriyasi', 'electrical.html'], vr: ['VR Laboratoriya', 'vrlab.html'], net: ['Tarmoq laboratoriyasi', 'network.html'], oxu: ['OXU 3D xona', 'classroom.html'] };
 const LESSONS = [
   ['Kuchlar va tortish', 'drone', "Tortish/og'irlik nisbatini 1.5 dan 4 gacha o'zgartirib, parvozdagi farqni kuzating."],
   ['Reaktiv moment', 'drone', "Propellerlarni ataylab noto'g'ri qo'ying va dron nima uchun aylanib ketishini tahlil qiling."],
@@ -387,6 +387,7 @@ const LESSONS = [
   ['Quvvat manbai', 'sort', "Servolarni Arduino 5V dan quvvatlash nima uchun qayta yuklanishga olib kelishini aniqlang."],
   ['Elektr zanjiri', 'circuit', "LED ni rezistorsiz ulang va nima uchun kuyishini multimetr bilan o'lchang."],
   ['Pull-down va «osilib qolgan» pin', 'circuit', "Tugmani 10 kΩ rezistorsiz ulab Serial monitorni kuzating, INPUT_PULLUP bilan solishtiring."],
+  ['Elektr montaj: shtroba, kabel va shchit', 'elec', "Xonadon, ofis yoki bino texnik xonasida montaj qiling: avtomat va kabel kesimini tanlang, shchitni yig'ing, UZO ni sinang."],
   ['VR laboratoriyada amaliy ish', 'vr', "Sxemani stolda qo'l bilan yig'ing va 5V chiqishni multimetr bilan tekshiring."],
   ['Ikki kompyuterni ulash va ping', 'oxu', "Kesishgan kabel bilan ikki kompyuterni ulang, IP bering va ping yuboring."],
   ['VLAN va trunk', 'net', "ADMIN va TALABA VLAN larini yarating: bir VLAN ichida ping o'tadi, VLAN lar orasida o'tmaydi."]
