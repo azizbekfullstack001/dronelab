@@ -123,3 +123,18 @@ body.is3d #svg, body.is3d .zoom { display: none; }
 body.is3d .v3pill { display: flex; }
 .vpill .icon-btn.txt { width: 44px; font: 700 11.5px var(--display); }
 .vpill .icon-btn.sel { background: var(--ink); color: #fff; }
+
+/* qiymat kiritish */
+.numin { width: 100%; padding: 7px 9px; font: 600 14px/1.2 Consolas, monospace; border: 1.5px solid var(--ink, #0f1e2e); background: #fff; border-radius: 0; }
+.numin.bad { border-color: #c8321f; background: #fff1ee; }
+.rng { display: flex; gap: 6px; align-items: center; } .rng input[type=range] { flex: 1; min-width: 0; }
+.numbox { width: 74px; padding: 4px 5px; font: 600 12.5px Consolas, monospace; border: 1.5px solid var(--ink, #0f1e2e); background: #fff; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin: -2px 0 8px; } .chip { padding: 2px 7px; font: 600 11.5px Consolas, monospace; border: 1px solid #aab4bf; background: #f4f6f8; cursor: pointer; } .chip:hover { background: #e6edf3; }
+
+/* sozlash maydonlari: slayder + aniq qiymat */
+.rng { display: flex; align-items: center; gap: 8px; }
+.rng input[type=range] { flex: 1 1 auto; min-width: 0; width: auto; }
+.rng .numbox { flex: 0 0 76px; width: 76px; padding: 5px 6px; }
+.rng .un { flex: 0 0 auto; font: 600 12px/1 Archivo, sans-serif; font-style: normal; color: #4a5b6b; min-width: 24px; }
+.hint { margin: -2px 0 10px; font-size: 11.5px; line-height: 1.35; color: #5a6b7a; }
+.field.live > span { color: #6d28d9; }

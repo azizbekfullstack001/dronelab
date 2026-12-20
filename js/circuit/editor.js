@@ -10,6 +10,8 @@ export const WIRE_COLORS = ['#16a34a', '#2563eb', '#dc2626', '#111827', '#f59e0b
 const mk = (tag, attrs = {}, html) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (html != null) e.innerHTML = html; return e; };
 const Z = { breadboard: 0, uno: 1 };
 
+export function fillProps(c) { for (const p of c.parts) { const d = PARTS[p.type]; if (!d) continue; p.props = p.props || {}; const df = d.propDefaults(); for (const k in df) if (p.props[k] === undefined) p.props[k] = df[k]; } return c; }
+
 export class Editor {
   constructor(svg, hooks) {
     this.svg = svg; this.hooks = hooks;
@@ -18,6 +20,8 @@ export class Editor {
     this.sel = null;            // { kind: 'part'|'wire', id }
     this.undoStack = []; this.redoStack = [];
     this.locked = false;        // simulyatsiya paytida tahrirlash yopiq
+    this.mode = 'move';         // 'move' — qismlarni surish, 'wire' — sim ulash (telefon uchun)
+    this.touches = new Map(); this.pinch = null;
     this.uid = 1; this.colorIdx = 0;
     this.build();
     this.bind();
@@ -48,7 +52,7 @@ export class Editor {
 
   // ---------- ma'lumot ----------
   load(c, keepHistory) {
-    this.c = JSON.parse(JSON.stringify(c));
+    this.c = JSON.parse(JSON.stringify(c)); fillProps(this.c);
     this.uid = 1 + Math.max(0, ...this.c.parts.map(p => +(String(p.id).match(/\d+$/) || [0])[0]), ...this.c.wires.map(w => +(String(w.id).match(/\d+$/) || [0])[0]));
     if (!keepHistory) { this.undoStack = []; this.redoStack = []; }
     this.sel = null; this.render(); this.hooks.onSelect(null);
@@ -60,7 +64,7 @@ export class Editor {
   }
   undo() { if (this.locked || !this.undoStack.length) return false; this.redoStack.push(this.snapshot()); this.restore(this.undoStack.pop()); return true; }
   redo() { if (this.locked || !this.redoStack.length) return false; this.undoStack.push(this.snapshot()); this.restore(this.redoStack.pop()); return true; }
-  restore(s) { const sel = this.sel; this.c = JSON.parse(s); this.sel = sel && (sel.kind === 'part' ? this.part(sel.id) : this.c.wires.find(w => w.id === sel.id)) ? sel : null; this.render(); this.hooks.onSelect(this.sel); this.hooks.onChange(); }
+  restore(s) { const sel = this.sel; this.c = fillProps(JSON.parse(s)); this.sel = sel && (sel.kind === 'part' ? this.part(sel.id) : this.c.wires.find(w => w.id === sel.id)) ? sel : null; this.render(); this.hooks.onSelect(this.sel); this.hooks.onChange(); }
 
   addPart(type, x, y) {
     if (this.locked) return null;
@@ -204,6 +208,7 @@ export class Editor {
     S.addEventListener('pointerdown', e => this.down(e));
     S.addEventListener('pointermove', e => this.move(e));
     S.addEventListener('pointerup', e => this.up(e));
+    S.addEventListener('pointercancel', e => this.up(e));
     S.addEventListener('pointerleave', () => { this.hooks.onHover(null); this.highlightNet(null); });
     S.addEventListener('dblclick', e => this.dbl(e));
     S.addEventListener('wheel', e => {
@@ -214,10 +219,34 @@ export class Editor {
     }, { passive: false });
     S.addEventListener('contextmenu', e => { e.preventDefault(); if (this.wiring) this.cancelWire(); });
   }
+  // ---- ko'p barmoqli ishoralar (telefon): ikki barmoq — kattalashtirish va surish ----
+  abortSingle() {
+    if (this.drag) { const d = this.drag; this.drag = null; for (const { q, ox, oy } of d.group) { q.x = ox; q.y = oy; this.renderPart(q); } for (const { w, pts } of d.wires) w.pts = pts; this.renderWires(); this.partEls[d.id] && this.partEls[d.id].classList.remove('dragging'); }
+    this.pan = null; this.bendDrag = null; this.pressed = null; if (this.wiring && this.wiring.startClient) this.cancelWire();
+  }
+  startPinch() {
+    const pts = [...this.touches.values()], r = this.svg.getBoundingClientRect();
+    this.pinch = { d0: Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]) || 1, cx: (pts[0][0] + pts[1][0]) / 2 - r.left, cy: (pts[0][1] + pts[1][1]) / 2 - r.top, v0: { ...this.view } };
+  }
+  movePinch() {
+    const pts = [...this.touches.values()]; if (pts.length < 2 || !this.pinch) return; const r = this.svg.getBoundingClientRect(), P = this.pinch;
+    const d = Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]) || 1, cx = (pts[0][0] + pts[1][0]) / 2 - r.left, cy = (pts[0][1] + pts[1][1]) / 2 - r.top;
+    const k = Math.max(0.3, Math.min(5, P.v0.k * d / P.d0)), s = k / P.v0.k;
+    this.view.k = k; this.view.x = cx - (P.cx - P.v0.x) * s; this.view.y = cy - (P.cy - P.v0.y) * s; this.applyView();
+  }
   down(e) {
+    if (e.pointerType === 'touch') {
+      this.touches.set(e.pointerId, [e.clientX, e.clientY]);
+      if (this.touches.size === 2) { this.abortSingle(); this.startPinch(); S_capture(this.svg, e); return; }
+      if (this.touches.size > 2) return;
+    }
     if (e.button === 1 || (e.button === 0 && this.spaceDown)) { this.pan = { x: e.clientX, y: e.clientY, vx: this.view.x, vy: this.view.y, moved: true }; S_capture(this.svg, e); return; }
     if (e.button !== 0) return;
-    const h = this.hit(e), [wx, wy] = this.toWorld(e);
+    const h = this.hit(e), [wx, wy] = this.toWorld(e), touch = e.pointerType === 'touch';
+    if (this.mode === 'wire' && !this.locked) {          // sim ulash rejimi: barmoq qalinligiga mos kattaroq pin qidiruvi
+      if (!h.pin) { const q = this.nearestPin(wx, wy, 24 / this.view.k); if (q) { h.pin = q; } }
+      if (!this.wiring && !h.pin) { h.part = null; h.wire = null; h.bend = null; }
+    }
     this.downAt = [e.clientX, e.clientY];
     if (this.locked) {
       if (h.part && this.hooks.onPartPress) this.hooks.onPartPress(h.part, true, wx, wy);
@@ -225,7 +254,7 @@ export class Editor {
       this.pressed = h.part; S_capture(this.svg, e); return;
     }
     if (this.wiring) {
-      if (!h.pin) h.pin = this.nearestPin(wx, wy);
+      if (!h.pin) h.pin = this.nearestPin(wx, wy, touch ? 24 / this.view.k : 6);
       if (h.pin && !(h.pin.p === this.wiring.a.p && h.pin.n === this.wiring.a.n)) this.finishWire(h.pin);
       else if (!h.pin) { this.wiring.pts.push([snap(wx, 5), snap(wy, 5)]); this.drawRubber(wx, wy); }
       return;
@@ -234,7 +263,11 @@ export class Editor {
     if (h.pin) { this.wiring = { a: h.pin, pts: [], startClient: [e.clientX, e.clientY] }; this.select(null); this.drawRubber(wx, wy); S_capture(this.svg, e); return; }
     if (h.wire) { this.select({ kind: 'wire', id: h.wire }); return; }
     if (h.part) {
-      const p = this.part(h.part); this.select({ kind: 'part', id: p.id });
+      const p = this.part(h.part);
+      if (touch && this.mode !== 'wire' && (p.type === 'uno' || p.type === 'nano' || p.type === 'breadboard') && !(this.sel && this.sel.kind === 'part' && this.sel.id === p.id)) {
+        this.select({ kind: 'part', id: p.id }); this.pan = { x: e.clientX, y: e.clientY, vx: this.view.x, vy: this.view.y, keepSel: true }; S_capture(this.svg, e); return;   // katta plata: avval tanlanadi, barmoq bilan surilsa — ekran suriladi
+      }
+      this.select({ kind: 'part', id: p.id });
       // breadboardga qadalgan qismlar u bilan birga ko'chadi
       const carried = new Set([p.id]);
       if (this.nl) for (const [k, sk] of this.nl.plugged) if (sk.startsWith(p.id + ':')) carried.add(k.split(':')[0]);
@@ -246,6 +279,7 @@ export class Editor {
     this.pan = { x: e.clientX, y: e.clientY, vx: this.view.x, vy: this.view.y }; S_capture(this.svg, e);
   }
   move(e) {
+    if (e.pointerType === 'touch' && this.touches.has(e.pointerId)) { this.touches.set(e.pointerId, [e.clientX, e.clientY]); if (this.pinch) { this.movePinch(); return; } }
     const [wx, wy] = this.toWorld(e);
     if (this.locked && this.pressed && this.hooks.onPartDrag) { this.hooks.onPartDrag(this.pressed, wx, wy, e); return; }
     if (this.pan) { this.view.x = this.pan.vx + e.clientX - this.pan.x; this.view.y = this.pan.vy + e.clientY - this.pan.y; if (Math.hypot(e.clientX - this.pan.x, e.clientY - this.pan.y) > 3) this.pan.moved = true; this.applyView(); return; }
@@ -271,9 +305,10 @@ export class Editor {
     } else { if (this.hoverKey) { this.hoverKey = null; this.highlightNet(null); } this.hooks.onHover(h.part ? { part: h.part, x: e.clientX, y: e.clientY } : h.wire ? { wire: h.wire, x: e.clientX, y: e.clientY } : null); }
   }
   up(e) {
+    if (e.pointerType === 'touch') { this.touches.delete(e.pointerId); if (this.pinch) { if (this.touches.size < 2) this.pinch = null; return; } }
     if (this.pressed && this.hooks.onPartPress) { const [wx, wy] = this.toWorld(e); this.hooks.onPartPress(this.pressed, false, wx, wy); }
     this.pressed = null;
-    if (this.pan) { if (!this.pan.moved && !this.locked) this.select(null); this.pan = null; return; }
+    if (this.pan) { if (!this.pan.moved && !this.locked && !this.pan.keepSel) this.select(null); this.pan = null; return; }
     if (this.drag) {
       const d = this.drag; this.drag = null; this.partEls[d.id] && this.partEls[d.id].classList.remove('dragging');
       if (d.moved) { this.renderPlugs(); this.commit(d.prev); this.hooks.onPlug && this.hooks.onPlug(); }
@@ -283,7 +318,7 @@ export class Editor {
     if (this.wiring && this.wiring.startClient) {
       const moved = Math.hypot(e.clientX - this.wiring.startClient[0], e.clientY - this.wiring.startClient[1]) > 6;
       this.wiring.startClient = null;
-      const h = this.hit(e); if (!h.pin) { const [wx, wy] = this.toWorld(e); h.pin = this.nearestPin(wx, wy); }
+      const h = this.hit(e); if (!h.pin) { const [wx, wy] = this.toWorld(e); h.pin = this.nearestPin(wx, wy, e.pointerType === 'touch' ? 24 / this.view.k : 6); }
       if (moved && h.pin && !(h.pin.p === this.wiring.a.p && h.pin.n === this.wiring.a.n)) this.finishWire(h.pin);
     }
   }

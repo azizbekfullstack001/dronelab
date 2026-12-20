@@ -7,10 +7,12 @@
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/net.css">
 <script>
-// sahifa ishga tushishidagi xatolarni ko'rsatish (diagnostika)
+// xatolarni diagnostika uchun yig'ish (?debug bo'lsagina ekranda ko'rsatiladi)
 (function () {
   var box = null;
   window.__netErr = function (msg) {
+    // talabalarga texnik xato matni ko'rsatilmaydi (faqat konsolga); ko'rish uchun manzilga ?debug qo'shing
+    if (!/[?&]debug\b/.test(location.search)) { try { console.warn('[net]', msg); } catch (e) { } return; }
     if (!box) { box = document.createElement('div'); box.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:9999;max-width:min(720px,96vw);background:#fef2f2;border:2px solid #ef4444;color:#7f1d1d;border-radius:8px;padding:8px 30px 8px 12px;font:12.5px/1.45 Consolas,monospace;white-space:pre-wrap;box-shadow:0 6px 20px rgba(0,0,0,.2)'; var x = document.createElement('button'); x.textContent = '×'; x.style.cssText = 'position:absolute;right:6px;top:4px;border:0;background:none;font-size:18px;cursor:pointer;color:#7f1d1d'; x.onclick = function () { box.remove(); box = null; }; box.appendChild(x); var t = document.createElement('b'); t.textContent = 'Xato (shu oynani rasmga olib yuboring):'; box.appendChild(t); (document.body || document.documentElement).appendChild(box); }
     var p = document.createElement('div'); p.textContent = msg; box.appendChild(p);
   };
@@ -18,6 +20,8 @@
   window.addEventListener('unhandledrejection', function (e) { window.__netErr('Promise: ' + (e.reason && (e.reason.message || e.reason))); });
 })();
 </script>
+<script>try{var __t=localStorage.getItem("lab.theme");if(__t==="dark"||(__t===null&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
+<link rel="stylesheet" href="css/theme.css">
 </head>
 <body class="net ptbody">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -89,6 +93,7 @@
     <span class="pt-root">[Root]</span>
     <span class="pt-pill" id="clock"><svg><use href="#t-clock"/></svg><b>00:00:00</b></span>
     <select id="langSel" class="pt-lang notr" title="Til / Language / Язык"><option value="uz">UZ</option><option value="en">EN</option><option value="ru">RU</option></select>
+    <span id="authSlot" class="pt-auth"></span>
     <span id="muteSlot"></span>
   </div>
   <main class="netmain">
@@ -114,5 +119,6 @@
 <div id="wins"></div>
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
 <script type="module" src="js/net/main.js"></script>
+<script type="module" src="js/common/social.js"></script>
 </body>
 </html>

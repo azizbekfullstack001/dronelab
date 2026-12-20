@@ -1,26 +1,26 @@
 // Sxema laboratoriyasi: qo'shimcha komponentlar (kondensator, tranzistor, joystik, sensor modullari, lampa, ventilyator va boshqalar)
-const R = (x, y, w, h, f, rx = 0, ex = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" ${ex}/>`;
-const C = (cx, cy, r, f, ex = '') => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${f}" ${ex}/>`;
-const T = (x, y, s, txt, f = '#fff', ex = '') => `<text x="${x}" y="${y}" font-size="${s}" fill="${f}" ${ex}>${txt}</text>`;
-const P = (d, f = 'none', s = 'none', w = 1, ex = '') => `<path d="${d}" fill="${f}" stroke="${s}" stroke-width="${w}" ${ex}/>`;
-const Ln = (x1, y1, x2, y2, s = '#b9bec5', w = 1.8, ex = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${s}" stroke-width="${w}" stroke-linecap="round" ${ex}/>`;
-const mid = 'text-anchor="middle"';
-const mA = i => (Math.abs(i) * 1000).toFixed(1) + ' mA';
-const fV = v => (isFinite(v) ? v.toFixed(2) : '—') + ' V';
-const smoke = (x, y) => `<g class="smoke">${C(x, y, 5, '#666', 'opacity=".55"')}${C(x + 5, y - 8, 7, '#777', 'opacity=".4"')}${C(x - 3, y - 17, 9, '#888', 'opacity=".25"')}</g>`;
-const powered = (A, vcc, gnd, min = 4) => (A.vp(vcc) - A.vp(gnd)) > min;
+export const R = (x, y, w, h, f, rx = 0, ex = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" ${ex}/>`;
+export const C = (cx, cy, r, f, ex = '') => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${f}" ${ex}/>`;
+export const T = (x, y, s, txt, f = '#fff', ex = '') => `<text x="${x}" y="${y}" font-size="${s}" fill="${f}" ${ex}>${txt}</text>`;
+export const P = (d, f = 'none', s = 'none', w = 1, ex = '') => `<path d="${d}" fill="${f}" stroke="${s}" stroke-width="${w}" ${ex}/>`;
+export const Ln = (x1, y1, x2, y2, s = '#b9bec5', w = 1.8, ex = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${s}" stroke-width="${w}" stroke-linecap="round" ${ex}/>`;
+export const mid = 'text-anchor="middle"';
+export const mA = i => (Math.abs(i) * 1000).toFixed(1) + ' mA';
+export const fV = v => (isFinite(v) ? v.toFixed(2) : '—') + ' V';
+export const smoke = (x, y) => `<g class="smoke">${C(x, y, 5, '#666', 'opacity=".55"')}${C(x + 5, y - 8, 7, '#777', 'opacity=".4"')}${C(x - 3, y - 17, 9, '#888', 'opacity=".25"')}</g>`;
+export const powered = (A, vcc, gnd, min = 4) => (A.vp(vcc) - A.vp(gnd)) > min;
 
-const modPcb = (x, y, w, h, grad = 'url(#g-pcbblue)', st = '#173f88') => `<g filter="url(#sh)">${R(x, y, w, h, grad, 3, `stroke="${st}" stroke-width=".7"`)}</g>`;
-const pinLbl = (names, y = -10) => names.map((t, i) => T(i * 10, y, 4.3, t, '#e6efff', mid)).join('');
-const lg = pins => pins.map(x => Ln(x, 0, x, -7, '#8d949c', 2.2) + Ln(x, 0, x, -7, 'url(#g-lead)', 1.5)).join('');
-const trim = (x, y) => R(x - 6, y - 6, 12, 12, '#2f6fde', 1.5, 'stroke="#173f88" stroke-width=".6"') + C(x, y, 4, '#f2c94c', 'stroke="#a07b16" stroke-width=".5"') + Ln(x - 2.4, y, x + 2.4, y, '#7a5a0a', 0.9);
-const modLed = (x, y, on, col = '#22ff55') => on ? C(x, y, 2.6, col) + C(x, y, 6, col, 'opacity=".5" filter="url(#glow)"') : C(x, y, 2.4, '#3a3f45');
+export const modPcb = (x, y, w, h, grad = 'url(#g-pcbblue)', st = '#173f88') => `<g filter="url(#sh)">${R(x, y, w, h, grad, 3, `stroke="${st}" stroke-width=".7"`)}</g>`;
+export const pinLbl = (names, y = -10) => names.map((t, i) => T(i * 10, y, 4.3, t, '#e6efff', mid)).join('');
+export const lg = pins => pins.map(x => Ln(x, 0, x, -7, '#8d949c', 2.2) + Ln(x, 0, x, -7, 'url(#g-lead)', 1.5)).join('');
+export const trim = (x, y) => R(x - 6, y - 6, 12, 12, '#2f6fde', 1.5, 'stroke="#173f88" stroke-width=".6"') + C(x, y, 4, '#f2c94c', 'stroke="#a07b16" stroke-width=".5"') + Ln(x - 2.4, y, x + 2.4, y, '#7a5a0a', 0.9);
+export const modLed = (x, y, on, col = '#22ff55') => on ? C(x, y, 2.6, col) + C(x, y, 6, col, 'opacity=".5" filter="url(#glow)"') : C(x, y, 2.4, '#3a3f45');
 
 // analog sensor moduli (AO/DO, LM393 komparatori bilan)
-function sensorModule(o) {
+export function sensorModule(o) {
   return {
     name: o.name, cat: 'Sensorlar', box: o.box, info: o.info, pins: o.pins.map(([n, label], i) => ({ n, x: i * 10, y: 0, label })),
-    props: { lvl: { label: o.lvlLabel, type: 'range', min: 0, max: 100, step: 1, def: o.def ?? 0, live: true, fmt: v => v + ' %' }, th: { label: 'DO chegarasi', type: 'range', min: 5, max: 95, step: 1, def: o.th ?? 50, fmt: v => v + ' %' } },
+    props: { lvl: { label: o.lvlLabel, type: 'range', min: 0, max: 100, step: 1, def: o.def ?? 0, live: true, fmt: v => v + ' %', hint: o.lvlHint || "0 — hech narsa yo'q, 100 — eng ko'p. AO chiqishi shunga qarab o'zgaradi." }, th: { label: 'DO chegarasi', type: 'range', min: 5, max: 95, step: 1, def: o.th ?? 50, fmt: v => v + ' %', hint: o.thHint || "modul ustidagi sozlash vinti: DO chiqishi qaysi darajada almashishini belgilaydi." } },
     body: o.body, dyn: (p, st) => modLed(o.led[0], o.led[1], st.det) + (o.dyn ? o.dyn(p, st) : ''),
     stamp(S, p, st) {
       S.R('VCC', 'GND', o.load || 800, 'pw');
@@ -37,7 +37,7 @@ export const EXTRA_PARTS = {
   capacitor: {
     name: 'Kondensator (elektrolitik)', cat: 'Asosiy', box: [-6, -36, 16, 0], info: "Zaryad to'playdi. Rezistor orqali zaryadlanish vaqti <b>τ = R·C</b>: 10 kΩ va 100 µF da τ = 1 s (5τ da deyarli to'liq). <b>Qutbli!</b> Uzun oyoq (+) yuqori kuchlanish tomonga, oq chiziqli tomon (−) GND ga. Teskari ulansa — yorilib ketadi.",
     pins: [{ n: 'P', x: 0, y: 0, label: '+ (uzun oyoq)' }, { n: 'N', x: 10, y: 0, label: '− (oq chiziq tomoni)' }],
-    props: { c: { label: "Sig'im", type: 'select', def: 100e-6, options: [[10e-6, '10 µF'], [100e-6, '100 µF'], [470e-6, '470 µF'], [1000e-6, '1000 µF']] } },
+    props: { c: { label: "Sig'im", type: 'num', def: 100e-6, unit: 'F', min: 1e-12, max: 1, presets: [1e-6, 10e-6, 100e-6, 470e-6, 1000e-6] } },
     body: () => lg([0, 10]) + `<g filter="url(#sh)">${R(-5, -34, 20, 27, '#1f3f9a', 4)}</g>` + R(9, -34, 6, 27, '#d6deea', 2) + T(12, -24, 6, '−', '#1f3f9a', `${mid} font-weight="800"`) + T(12, -14, 6, '−', '#1f3f9a', `${mid} font-weight="800"`) + R(-5, -34, 20, 4, 'url(#g-steel)', 2) + R(-5, -34, 20, 27, 'url(#g-gloss)', 4),
     dyn: (p, st) => st.burnt ? R(-6, -36, 22, 30, '#2b2118', 4, 'opacity=".8"') + smoke(5, -40) : '',
     stamp(S, p, st) { if (st.burnt) return; S.V('P', 'N', st.v || 0, S.dt / p.props.c, 'c'); },
@@ -56,7 +56,7 @@ export const EXTRA_PARTS = {
   joystick: {
     name: 'Joystik moduli', cat: 'Kirish', box: [-12, -76, 52, 0], interact: 'joy', dynIn3D: true, info: "Ikkita potensiometr (X va Y o'qlari) + tugma. VRx, VRy — analog pinlarga (0…1023, o'rtada ≈ 512). SW — bosilganda GND ga ulanadi (<code>INPUT_PULLUP</code> kerak). <b>Simulyatsiyada dastasini sichqoncha bilan ushlab qimirlating; qisqa bossangiz — tugma (SW).</b>",
     pins: [['GND', 'GND'], ['VCC', '+5V'], ['VRX', "VRx (X o'qi)"], ['VRY', "VRy (Y o'qi)"], ['SW', 'SW (tugma)']].map(([n, label], i) => ({ n, x: i * 10, y: 0, label })),
-    props: { x: { label: "X o'qi", type: 'range', min: 0, max: 1, step: 0.01, def: 0.5, live: true, fmt: v => Math.round(v * 100) + ' %' }, y: { label: "Y o'qi", type: 'range', min: 0, max: 1, step: 0.01, def: 0.5, live: true, fmt: v => Math.round(v * 100) + ' %' } },
+    props: { x: { label: "X o'qi", type: 'range', min: 0, max: 1, step: 0.01, def: 0.5, live: true, fmt: v => Math.round(v * 100) + ' %' }, y: { label: "Y o'qi", type: 'range', hint: "0 — pastga, 50 — markaz, 100 — tepaga.", min: 0, max: 1, step: 0.01, def: 0.5, live: true, fmt: v => Math.round(v * 100) + ' %' } },
     body: () => lg([0, 10, 20, 30, 40]) + modPcb(-12, -76, 64, 68, 'url(#g-black)', '#000') + pinLbl(['GND', '+5V', 'VRx', 'VRy', 'SW']) + C(20, -44, 24, '#2b2d30') + C(20, -44, 21, 'url(#g-steel)') + C(20, -44, 15, '#1d1f21'),
     dyn: (p, st) => { const dx = (p.props.x - 0.5) * 18, dy = (0.5 - p.props.y) * 18, s = st.pressed ? 0.88 : 1; return `<g transform="translate(${20 + dx} ${-44 + dy}) scale(${s})"><g filter="url(#sh)">${C(0, 0, 12, '#26282b')}</g>${C(0, 0, 10, '#3a3d40')}${C(-3, -3, 4, '#fff', 'opacity=".12"')}</g>`; },
     stamp(S, p, st) {
@@ -67,7 +67,7 @@ export const EXTRA_PARTS = {
     live: A => `VRx = ${fV(A.v('VRX'))} · VRy = ${fV(A.v('VRY'))}`
   },
   soil: sensorModule({
-    name: 'Tuproq namligi sensori', box: [-10, -120, 42, 0], lvlLabel: 'Namlik', def: 30, th: 40, doHigh: true,
+    name: 'Tuproq namligi sensori', box: [-10, -120, 42, 0], lvlLabel: 'Namlik', lvlHint: "0 — quruq tuproq (AO ≈ 4.8 V), 100 — suvga botirilgan (AO ≈ 1 V).", thHint: "namlik shu darajadan past bo'lsa tuproq quruq hisoblanadi va DO = HIGH (sug'orish vaqti).", def: 30, th: 40, doHigh: true,
     info: "Ikki tishli zond tuproqqa tiqiladi: nam tuproq tokni yaxshi o'tkazadi. <b>AO</b>: qancha nam — shuncha kichik qiymat (quruq ≈ 1000, suvda ≈ 200). <b>DO</b>: tuproq quruq bo'lsa HIGH.",
     pins: [['VCC', 'VCC'], ['GND', 'GND'], ['DO', 'DO (quruq = HIGH)'], ['AO', 'AO (analog)']],
     ao: L => 4.8 - 3.8 * L, det: (L, th) => L < th, led: [26, -36],
@@ -76,14 +76,14 @@ export const EXTRA_PARTS = {
     dyn: p => R(-8, -118, 46, 44, '#6b4423', 6, `opacity="${(0.15 + 0.5 * p.props.lvl / 100).toFixed(2)}"`)
   }),
   gas: sensorModule({
-    name: 'Gaz sensori MQ-2', box: [-12, -66, 42, 0], lvlLabel: 'Gaz miqdori', def: 0, th: 40, doHigh: false, load: 33,
+    name: 'Gaz sensori MQ-2', box: [-12, -66, 42, 0], lvlLabel: 'Gaz miqdori', lvlHint: "0 — toza havo, 100 — juda ko'p gaz. Qancha ko'p bo'lsa AO shuncha oshadi. Sensor 1–2 daqiqa qiziydi.", thHint: "gaz shu darajadan oshsa DO = LOW (signal). Past qo'ysangiz sezgirroq bo'ladi.", def: 0, th: 40, doHigh: false, load: 33,
     info: "Tutun, propan, metan va vodorodni sezadi. Ichida qizdirgich bor — <b>≈150 mA</b> tok tortadi va ishlashdan oldin 1–2 daqiqa qiziydi. <b>AO</b>: gaz ko'p — qiymat katta. <b>DO</b>: gaz chegaradan oshsa LOW.",
     pins: [['AO', 'AO (analog)'], ['DO', 'DO (gaz = LOW)'], ['GND', 'GND'], ['VCC', 'VCC']],
     ao: L => 0.4 + 4.2 * L, det: (L, th) => L >= th, led: [33, -24],
     body: () => lg([0, 10, 20, 30]) + modPcb(-12, -64, 54, 56) + pinLbl(['A0', 'D0', 'GND', 'VCC']) + `<g filter="url(#sh)">${C(15, -40, 19, '#c47a2c')}</g>` + C(15, -40, 16, 'url(#g-steel)') + C(15, -40, 13, '#8a9299') + C(15, -40, 13, 'url(#mesh)') + T(15, -58, 4.6, 'MQ-2', '#e6efff', mid) + trim(-4, -16) + C(33, -16, 2.4, '#ff4d4f')
   }),
   sound: sensorModule({
-    name: 'Ovoz sensori KY-038', box: [-12, -72, 42, 0], lvlLabel: 'Ovoz balandligi', def: 10, th: 60, doHigh: true,
+    name: 'Ovoz sensori KY-038', box: [-12, -72, 42, 0], lvlLabel: 'Ovoz balandligi', lvlHint: "0 — jimjitlik, 100 — juda baland ovoz.", thHint: "ovoz shu darajadan oshsa DO = HIGH (qarsak, shovqin).", def: 10, th: 60, doHigh: true,
     info: "Mikrofon + kuchaytirgich. <b>AO</b> — ovoz to'lqini (≈ 512 atrofida tebranadi), <b>DO</b> — ovoz chegaradan baland bo'lsa HIGH (qarsak kaliti uchun). Chegara ko'k trimmer bilan sozlanadi.",
     pins: [['AO', 'AO (analog)'], ['GND', 'GND'], ['VCC', '+5V'], ['DO', 'DO (baland = HIGH)']],
     ao: L => 2.5 + (Math.random() - 0.5) * 4.6 * L, det: (L, th) => L >= th, led: [32, -28],

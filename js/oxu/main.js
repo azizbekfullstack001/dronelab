@@ -2,18 +2,24 @@
 // kompyuter/rack portlariga ulaydi, ikkinchi xonaga olib borib serverga ulaydi va kompyuterda
 // (to'liq ekran) IP manzil, FastEthernet portlarni buyruqlar bilan sozlaydi. Tarmoq — js/net/engine.js.
 import { mountPad, isTouch } from '../common/vpad.js';
+import { touchJoystick } from '../common/touchjoy.js';
 import * as THREE from 'three';
 import { buildWorld, H as CEIL, DOORS } from './world.js';
 import { loadPCModel } from './pcmodel.js';
-import { createNet, saveNet, resetNet, buildDevices } from './devices.js';
+import { createNet, saveNet, resetNet, buildDevices, mountUnit } from './devices.js';
+import { setupServerLab } from './build.js';
 import { CmdShell, ConShell, consolePeer, drawMonitor } from './term.js';
 import { AvatarStudent } from '../vrlab/avatar.js';
-import { loadPerson } from './person.js';
+import { loadHuman } from '../common/human3d.js';
+import { openCrimp3D } from './crimp3d.js';
 import { Hand } from '../vrlab/hands.js';
 import { openPortPanel } from './portpanel.js';
 import { makeRJ45 } from './rj45.js';
 import { ipConfigApp, typeIpConfig, messengerApp, fileApp } from './apps.js';
-import { shortIf, portKind, CABLE_NAME, isOn, nic, sameNet, protoOf } from '../net/engine.js';
+import { shortIf, portKind, CABLE_NAME, isOn, nic, sameNet, protoOf, applyConfig, port } from '../net/engine.js';
+import { mountAuth, auth } from '../common/auth.js';
+import { initRooms } from '../common/rooms.js';
+import { RemotePlayers, poseSender, arr3 } from '../common/remote3d.js';
 import { LESSONS } from './lessons.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -41,14 +47,13 @@ await loadPCModel();
 loadBar(0.6); loadTxt('Tarmoq qurilmalari…');
 const net = createNet();
 const { items, units } = buildDevices(scene, world, net);
+const lab215 = setupServerLab({ scene, world, net, items, units, mountUnit, useComputer, camera, get avatar() { return avatar; }, get hands() { return hands; }, isFP: () => fp, save: () => save(), player: () => P.position, holding: () => !!H, act: (f, it) => actAt(f, it) });
+// ekranda oyna ochiqmi (do'kon, shkaf, kabel siqish, ma'lumot): ochiq paytda yurish va tugmalar ishlamaydi
+const modal = () => $('#mod').classList.contains('on') || lab215.modal || !!document.querySelector('.cr3-ov');
 const teacher = items.find(i => i.id === 'Oqituvchi-PC'); teacher.chair.position.y = 0.12; teacher.chairHome.y = 0.12;
-loadBar(0.7); loadTxt('Inson modeli (models/person.glb) — skelet qo\'yilmoqda…');
+loadBar(0.7); loadTxt('Inson modeli (models/human3D.glb) — skelet qo\'yilmoqda…');
 const avatar = new AvatarStudent(scene);
-const person = await loadPerson(); avatar.loadFrom(person); avatar.sitDrop = 0.17;
-// fotoskan qo'llari tanaga yopishgan — qo'llar skan holatida qoladi (cho'zilib-yirtilmaydi), faqat yengil tebranadi
-avatar.keepArmRest = true; avatar.armSwing = 0.08; avatar.reach = () => { };
-const npc = person.statics; npc.position.set(-11.15, 0.12 + 0.907, -0.6); npc.rotation.y = Math.PI / 2; scene.add(npc);
-world.colliders.push({ x0: -11.45, x1: -10.85, z0: -0.85, z1: -0.35 });
+avatar.height = 1.76; avatar.loadFrom(await loadHuman()); avatar.sitDrop = 0.17; avatar.armSwing = 0.5; avatar.walk.plant = true;
 loadTxt("Qo'lqopli qo'llar…");
 const hands = { R: new Hand('R'), L: new Hand('L') };
 await Promise.all([hands.R.load('models/hands/right.glb', 0x1d2025, 0x10141c), hands.L.load('models/hands/left.glb', 0x1d2025, 0x10141c)]);
@@ -237,6 +242,11 @@ function unplug(l, quiet) { if (net.extra.trails) delete net.extra.trails[trailK
 function openModal(title, body) { $('#modT').textContent = title; const b = $('#modB'); b.innerHTML = ''; b.append(...[body].flat()); $('#mod .dlg').classList.remove('wide'); $('#mod').classList.add('on'); }
 function closeModal() { $('#mod').classList.remove('on'); }
 $('#modX').onclick = closeModal; $('#mod').onclick = e => { if (e.target.id === 'mod') closeModal(); };
+// kabelni o'zi tayyorlash: avval qaysi tur kerakligi tanlanadi
+function makeCable(cat) {
+  const go = want => { closeModal(); lab215.giveTool('crimper'); openCrimp3D({ color: CATS[cat].col, name: CATS[cat].n, want, onDone: type => takeCable(type, cat) }); };
+  openModal("Qanday kabel tayyorlaysiz?", [el('button', { class: 'cbtn', onclick: () => go('straight') }, el('i', { style: `background:${hex(CATS[cat].col)}` }), el('div', {}, el('b', {}, "To'g'ri (straight-through) — T568B ↔ T568B"), el('small', {}, 'Turli qurilmalar: kompyuter ↔ switch, switch ↔ router'))), el('button', { class: 'cbtn', onclick: () => go('cross') }, el('i', { style: `background:${hex(CATS[cat].col)};outline:2px dashed #f97316` }), el('div', {}, el('b', {}, 'Kesishgan (cross-over) — T568A ↔ T568B'), el('small', {}, "Bir xil turdagilar: kompyuter ↔ kompyuter, switch ↔ switch")))]);
+}
 function cableChooser() {
   let pick = null;
   const render = () => { openModal('Kabel stendi — rulondan kabel tanlang', [
@@ -250,6 +260,7 @@ function cableChooser() {
       el('button', { class: 'cbtn', onclick: () => takeCable('straight', pick) }, el('i', { style: `background:${hex(CATS[pick].col)}` }), el('div', {}, el('b', {}, "To'g'ri (straight-through) — T568B ↔ T568B"), el('small', {}, 'Turli qurilmalar: kompyuter ↔ switch, switch ↔ router'))),
       el('button', { class: 'cbtn', onclick: () => takeCable('cross', pick) }, el('i', { style: `background:${hex(CATS[pick].col)};outline:2px dashed #f97316` }), el('div', {}, el('b', {}, 'Kesishgan (cross-over) — T568A ↔ T568B'), el('small', {}, "Bir xil turdagilar: kompyuter ↔ kompyuter, switch ↔ switch")))) : el('div', { class: 'reel-q' }, "Avval rulonni tanlang."),
     el('button', { class: 'cbtn', onclick: () => takeCable('console') }, el('i', { style: 'background:#38bdf8' }), el('div', {}, el('b', {}, 'Konsol kabeli (rollover, havorang)'), el('small', {}, "Kompyuterning RS 232 porti ↔ switch/routerning Console porti — qurilmani sozlash uchun"))),
+    pick ? el('button', { class: 'cbtn', onclick: () => makeCable(pick) }, el('img', { src: 'img/panels/tool-crimper.png', alt: '', style: 'width:64px;height:40px;object-fit:contain' }), el('div', {}, el('b', {}, "O'zim tayyorlayman: RJ45 ni qisqich bilan siqish"), el('small', {}, "Qobiqni kesish, 8 simni terish, siqish va testerda tekshirish"))) : '',
     H ? el('button', { class: 'btn ghost', onclick: () => { dropCable(); closeModal(); } }, "Qo'limdagi kabelni qaytarish") : ''
   ]); $('#mod .dlg').classList.add('wide'); };
   render();
@@ -267,12 +278,29 @@ function portsDialog(it) {
     body.push(el('div', { class: 'ports' }, ...ps.map(p => {
       const l = p.link, q = l && (l.a === p ? l.b : l.a), k = portKind(p);
       const can = H ? (!l && (H.type === 'console' ? k === 'console' : k === 'eth')) : !!l;
-      return el('button', { class: 'pbtn' + (l ? ' used' : ''), disabled: can ? null : '', title: l ? 'Bosing — kabelni uzish' : '', onclick: () => { if (H) { closeModal(); openPorts(it); return; } else if (l) { closeModal(); unplugToHand(l, p); } } },
+      const pb = el('button', { class: 'pbtn' + (l ? ' used' : ''), disabled: can ? null : '', title: l ? 'Bosing — kabelni uzib qo\'lga olish' : '', onclick: () => { if (H) { closeModal(); openPorts(it); return; } else if (l) { closeModal(); unplugToHand(l, p); } } },
         el('b', {}, p.name), el('small', {}, l ? `→ ${q.dev.name} ${shortIf(q.name)} · ${CABLE_UZ[l.cable] || l.cable}${net.cableOk(l) ? '' : ' ✗'}` : k === 'console' ? 'konsol porti · bo\'sh' : "bo'sh"));
+      return l && !H ? el('div', { class: 'pwrap' }, pb, el('button', { class: 'pdel', type: 'button', title: "Kabelni butunlay o'chirish", 'aria-label': "Kabelni butunlay o'chirish", onclick: () => { unplug(l); closeModal(); portsDialog(it); } }, '✕')) : pb;
     })));
   }
   openModal(it.label, body);
 }
+// barcha tortilgan kabellar ro'yxati: noto'g'ri ulangan yoki keraksiz kabelni o'chirish
+function cableManager() {
+  const desc = l => `${l.a.dev.name} · ${shortIf(l.a.name)}  ↔  ${l.b.dev.name} · ${shortIf(l.b.name)}`;
+  const render = () => {
+    const bad = net.links.filter(l => !net.cableOk(l));
+    openModal("Tortilgan kabellar", [
+      el('p', { style: 'margin:0 0 10px;color:#475569;font-size:13px;line-height:1.5' }, "Noto'g'ri turdagi yoki keraksiz kabelni o'chiring. ✗ belgisi — kabel turi bu ikki qurilma uchun mos emas (masalan, ikki kompyuter orasida to'g'ri kabel)."),
+      H ? el('button', { class: 'btn ghost', style: 'margin-bottom:10px', onclick: () => { dropCable(); render(); } }, "Qo'ldagi kabelni tashlash") : null,
+      bad.length ? el('button', { class: 'btn', style: 'margin-bottom:10px', onclick: () => { for (const l of bad) unplug(l, true); toast("Noto'g'ri kabellar o'chirildi", 'ok'); render(); } }, `Noto'g'ri kabellarni o'chirish (${bad.length})`) : null,
+      net.links.length ? el('div', { class: 'cblist' }, ...net.links.map(l => el('div', { class: 'cbrow' + (net.cableOk(l) ? '' : ' bad') }, el('i', { style: `background:${hex(catCol(l.cable, l.cat))}` }), el('div', {}, el('b', {}, desc(l)), el('small', {}, `${CABLE_UZ[l.cable] || l.cable}${net.cableOk(l) ? '' : " · ✗ mos emas"}`)), el('button', { class: 'pdel', type: 'button', title: "O'chirish", onclick: () => { unplug(l); render(); } }, '✕')))) : el('p', { style: 'color:#64748b' }, "Hali kabel tortilmagan.")
+    ].filter(Boolean));
+  };
+  render();
+}
+{ const b = el('button', { class: 'tb', id: 'bCables', title: "Tortilgan kabellar: ko'rish va o'chirish (K)", onclick: () => cableManager() }, 'Kabellar'); $('#bCam').after(b); }
+addEventListener('keydown', e => { if (e.code === 'KeyK' && !e.repeat && !using && !busy && !$('#mod').classList.contains('on') && !/INPUT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName)) cableManager(); });
 // texnik o'z noutbukini konsol kabeli bilan qurilmaning Console portiga ulaydi (real amaliyotdagidek)
 function consoleChooser(it) {
   const devs = it.devs.map(n => net.byName(n)).filter(d => d.console);
@@ -281,6 +309,7 @@ function consoleChooser(it) {
   openModal(`${it.label} — boshqaruv`, [
     el('p', { style: 'margin:0 0 10px;color:#475569;font-size:13px;line-height:1.5' }, "Switch va router ekransiz qurilmalar — ular konsol porti orqali boshqariladi. Konsol noutbuki havorang konsol kabeli bilan qurilmaning Console portiga ulanadi va PuTTY da Cisco IOS buyruqlari yoziladi."),
     ...devs.map(d => el('button', { class: 'cbtn', onclick: () => go(d) }, el('i', { style: 'background:#38bdf8' }), el('div', {}, el('b', {}, `${d.name} — konsol (CLI)`), el('small', {}, `${d.model} · Console port · 9600 bit/s`)))),
+    ...(it.extraConsole ? it.extraConsole().map(x => el('button', { class: 'cbtn', onclick: () => { closeModal(); x.run(); } }, el('i', { style: 'background:#64748b' }), el('div', {}, el('b', {}, x.label), el('small', {}, x.sub)))) : []),
     it.console ? el('button', { class: 'cbtn', onclick: () => { closeModal(); useComputer(serverItem()); } }, el('i', { style: 'background:#64748b' }), el('div', {}, el('b', {}, 'Server0 — KVM konsol'), el('small', {}, 'Serverning klaviatura/monitor konsoli (Windows Server)'))) : ''
   ]);
 }
@@ -294,11 +323,12 @@ let vy = 0, jumpY = 0, baseY = 0, lastStep = 0;
 addEventListener('keydown', e => {
   if ($('#os').classList.contains('on')) return;
   if (e.target.closest && e.target.closest('input, textarea')) return;
+  if (lab215.modal || document.querySelector('.cr3-ov')) return;
   keys[e.code] = true;
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) { if (auto && !busy) { auto.res && auto.res(false); auto = null; } e.preventDefault(); }
   if (e.code === 'KeyE') { if ($('#mod').classList.contains('on')) closeModal(); else if (near && !busy) interact(near); else if (nearPoster) openPoster(nearPoster); }
   if ((e.code === 'KeyC' || e.code === 'KeyB') && near && !busy && !$('#mod').classList.contains('on')) interact(near, e.code === 'KeyC' ? 'C' : 'B');
-  if (e.code === 'KeyQ') dropCable();
+  if (e.code === 'KeyQ' && !busy && !lab215.putBack()) dropCable();
   if (e.code === 'Space' && !using && !busy && jumpY === 0 && vy === 0) { vy = 2.9; noiseHit(0.05, 900, 1, 0.12); }
   if (e.code === 'KeyV') toggleCam();
   if (e.code === 'Escape') { closeModal(); $('#help').classList.remove('on'); }
@@ -312,15 +342,19 @@ let sens = +(localStorage.getItem('netlab.oxu.sens') || 1), invY = localStorage.
 const look = (dx, dy) => { yaw -= dx * sens; pitch = Math.max(-1.3, Math.min(1.3, pitch - dy * sens * (invY ? -1 : 1))); };
 addEventListener('mousemove', e => { if (document.pointerLockElement !== canvas || using || busy) return; look(e.movementX * 0.0022, e.movementY * 0.0022); });
 $('#bCam').onclick = toggleCam;
+const lockPointer = () => { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch { } };
 let drag = null; const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
-canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: 0 }; canvas.setPointerCapture(e.pointerId); canvas.focus(); });
+const joy = touchJoystick(canvas, { enabled: () => !using && !busy && !modal() && !$('#os').classList.contains('on') });
+canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: 0, id: e.pointerId }; try { canvas.setPointerCapture(e.pointerId); } catch { } canvas.focus(); });
 canvas.addEventListener('pointermove', e => {
-  if (drag && e.buttons) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; yaw -= dx * 0.0055; pitch = Math.max(fp ? -1.2 : -0.25, Math.min(fp ? 1.2 : 1.25, pitch + dy * (fp ? -0.004 : 0.004))); return; }
+  if (drag && e.pointerId === drag.id && e.buttons) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; yaw -= dx * 0.0055; pitch = Math.max(fp ? -1.2 : -0.25, Math.min(fp ? 1.2 : 1.25, pitch + dy * (fp ? -0.004 : 0.004))); return; }
   const it = pick(e); document.body.classList.toggle('hover', !!it); hoverItem = it;
 });
 canvas.addEventListener('pointerup', e => {
+  if (drag && drag.id !== e.pointerId) return;
   if (drag && drag.moved < 6) {
-    if (fp && !using && !busy && !document.pointerLockElement && !$('#mod').classList.contains('on')) { canvas.requestPointerLock(); drag = null; return; }
+    if (isTouch() && !using && !busy && !modal()) { const it = pick(e); drag = null; if (near && (!it || it === near)) interact(near); else if (it) goTo(it); else if (nearPoster) openPoster(nearPoster); return; }      // telefonda narsaga teginish — yaqinda bo'lsa ishlatish, uzoqda bo'lsa yurib borish
+    if (fp && !using && !busy && !document.pointerLockElement && !modal()) { lockPointer(); drag = null; return; }
     if (document.pointerLockElement) { if (near && !busy) interact(near); else if (nearPoster) openPoster(nearPoster); }
     else { const it = pick(e); if (it) goTo(it); }
   }
@@ -339,6 +373,8 @@ const anims = [], ease = k => k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) 
 const tween = (dur, f) => new Promise(res => anims.push({ t: 0, dur, f, res }));
 let busy = false, handR = null, handL = null;      // busy — qo'l harakati/o'tirish davom etmoqda
 // avtomatik yurish (obyektni bosganda)
+// qo'l ishi: odam joyiga boradi, jihozga yuzlanadi va animatsiya tugaguncha boshqaruv to'xtaydi
+async function actAt(f, it) { if (busy || using) return; if (it && Math.hypot(it.stand.x - P.position.x, it.stand.z - P.position.z) > 0.35) await walkTo(it.stand); if (busy || using) return; busy = true; if (it) faceItem(it); try { await f({ tween, ease }); } finally { busy = false; } }
 function goTo(it) { if (busy || using) return; walkTo(it.stand).then(ok => { if (ok) { faceItem(it); setTimeout(() => interact(it), 200); } }); }
 function walkTo(target) { return new Promise(res => routeTo(target, res)); }
 // yo'l topish: 20 sm to'rda A* (devorlar, eshiklar, mebel hisobga olinadi), so'ng to'g'ri chiziqlar bilan silliqlash
@@ -386,13 +422,14 @@ function routeTo(target, res) {
 let near = null, nearPoster = null;
 function interact(it, key = 'E') {
   if (using || busy) return;
+  if (it.onInteract && it.onInteract(key, !!H)) return;
   if (key === 'B') return it.kind === 'cablebox' ? cableChooser() : portsDialog(it);
   if (key === 'C') { if (it.kind === 'pc') return useComputer(it, 'con'); if (it.kind === 'rack') return consoleChooser(it); return; }
   if (it.kind === 'cablebox') return H ? (dropCable(), toast('Kabel qutiga qaytarildi')) : cableChooser();
   if (it.kind === 'pc') return H ? openPorts(it) : useComputer(it);
   if (it.kind === 'rack') return openPorts(it);
 }
-const hintOf = it => it.kind === 'cablebox' ? `<kbd>E</kbd> ${H ? 'Kabelni qutiga qaytarish' : 'Kabel olish'}` :
+const hintOf = it => it.hint ? it.hint(!!H) : it.kind === 'cablebox' ? `<kbd>E</kbd> ${H ? 'Kabelni qutiga qaytarish' : 'Kabel olish'}` :
   it.kind === 'pc' ? `<b>${it.label}</b> &nbsp; <kbd>E</kbd> ${H ? 'Kabel ulash' : "O'tirish va ishlash"} &nbsp;|&nbsp; <kbd>C</kbd> Konsol CLI &nbsp;|&nbsp; <kbd>B</kbd> Qurilma ma'lumoti` :
   `<b>${it.label}</b> &nbsp; <kbd>E</kbd> ${H ? 'Kabel ulash' : 'Portlar (kabel uzish)'} &nbsp;|&nbsp; <kbd>C</kbd> ${it.console ? 'Konsol: SW2 / R2 / Server0' : 'Konsol (CLI) — buyruq yozish'} &nbsp;|&nbsp; <kbd>B</kbd> Qurilma ma'lumoti`;
 
@@ -410,31 +447,29 @@ function collide(p) {
 }
 let spd = 0;
 function updateMove(dt) {
-  if (using || (busy && !auto)) { spd = 0; avatar.walk.speed += (0 - avatar.walk.speed) * Math.min(1, dt * 10); return; }
+  if (using || modal() || (busy && !auto)) { spd = 0; lastDir.set(0, 0, 0); avatar.walk.speed += (0 - avatar.walk.speed) * Math.min(1, dt * 10); return; }
   // strelkalar — qarash (chap/o'ng burilish, yuqori/past), WASD — yurish
   if (!using && !busy) { const ty = (keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0), tp = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0); if (ty || tp) { yaw += ty * 1.9 * sens * dt; pitch = Math.max(-1.3, Math.min(1.3, pitch + tp * 1.3 * sens * dt)); } }
-  let f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  let f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) - joy.y, r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joy.x;
   const fw = V(-Math.sin(yaw), 0, -Math.cos(yaw)), rt = V(-fw.z, 0, fw.x);
   moveDir.set(0, 0, 0).addScaledVector(fw, f).addScaledVector(rt, r);
-  let target = 0, run = keys.ShiftLeft || keys.ShiftRight;
+  let target = 0, run = keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.92;
   if (auto) {
     const tp = auto.pts[auto.i], d = V(tp.x - P.position.x, 0, tp.z - P.position.z), L = d.length();
     if (L < (auto.i === auto.pts.length - 1 ? 0.14 : 0.4)) { auto.i++; if (auto.i >= auto.pts.length) { const a = auto; auto = null; spd = 0; a.res && a.res(true); } }
-    else { moveDir.copy(d.normalize()); run = L > 2.5; if (auto.i === auto.pts.length - 1 && L < 0.8) auto.slow = Math.max(0.35, L / 0.8); else auto.slow = 1; }
+    else { moveDir.copy(d.normalize()); run = L > 4.5; if (auto.i === auto.pts.length - 1 && L < 0.8) auto.slow = Math.max(0.35, L / 0.8); else auto.slow = 1; }
     if (auto) { auto.stuck = P.position.distanceTo(auto.last) < 0.004 ? auto.stuck + dt : 0; auto.last.copy(P.position); if (auto.stuck > 0.8) { const a = auto; auto = null; a.res && a.res(false); toast("Yo'l to'silgan — qo'lda yaqinlashing (WASD)", 'warn'); } }
   }
-  if (moveDir.lengthSq() > 0.01) { moveDir.normalize(); target = (run ? 4.2 : 2.5) * (auto ? auto.slow || 1 : 1); }
-  // tezlik darhol o'zgaradi (kutishsiz); tana: avto-yurishda — yo'nalishga, qo'lda — kamera oldiga (yon/orqaga yurganda ham)
-  spd += (target - spd) * Math.min(1, dt * (target > spd ? 18 : 12));
+  if (moveDir.lengthSq() > 0.01) { moveDir.normalize(); target = (run ? 3.5 : 1.85) * (auto ? auto.slow || 1 : 1); }
+  // tezlanish odamniki kabi: turgan joydan yurishga ~0.2 s; tana: avto-yurishda — yo'nalishga, qo'lda — kamera oldiga (yon/orqaga yurganda ham)
+  spd += (target - spd) * Math.min(1, dt * (target > spd ? 9 : 11));
   if (moveDir.lengthSq() > 0.01) {
     let want;
     if (auto || fp) want = Math.atan2(moveDir.x, moveDir.z);
     else { const body = fw.clone().multiplyScalar(f > 0 ? 1 : f < 0 ? 1 : 0.55).addScaledVector(rt, (f < 0 ? -r : r) * (f === 0 ? 0.85 : 0.45)); want = Math.atan2(body.x, body.z); }
-    let dy = want - P.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); P.rotation.y += dy * Math.min(1, dt * 14);
+    let dy = want - P.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); P.rotation.y += dy * Math.min(1, dt * 8);
   }
-  const before = P.position.clone();
   if (spd > 0.02 && lastDir.lengthSq() > 0.01) { P.position.addScaledVector(lastDir, spd * dt); collide(P.position); }
-  avatar.walk.adv = Math.hypot(P.position.x - before.x, P.position.z - before.z); avatar.walk.amp = spd > 3.2 ? 0.6 : 0.5; avatar.walk.gait2 = true;
   if (moveDir.lengthSq() > 0.01) lastDir.copy(moveDir);
   baseY += (groundY(P.position.x, P.position.z) - baseY) * Math.min(1, dt * 12);
   if (vy !== 0 || jumpY > 0) { vy -= 9.8 * dt; jumpY += vy * dt; if (jumpY <= 0) { jumpY = 0; vy = 0; stepSound(P.position.x > 3); stepSound(P.position.x > 3); } }
@@ -588,7 +623,7 @@ function setApp(app) {
   } else OS.sh = cmdOf(it);
   OS.app = app; if (it.kind === 'pc') it.app = app; OS.input = ''; OS.cur = 0; OS.hi = -1;
   const win = $('#osWin'); win.classList.toggle('con', app === 'con');
-  $('#osTitle').textContent = it.kind === 'laptop' ? `COM1 - PuTTY → ${it.peer.name} (konsol noutbuki)` : it.kind === 'server' ? 'Administrator: Command Prompt — Server0 (Windows Server 2019)' : OS.sh.title() + (app === 'con' ? ` → ${OS.sh.dev.name}` : '');
+  $('#osTitle').textContent = it.kind === 'laptop' ? `COM1 - PuTTY → ${it.peer.name} (konsol noutbuki)` : it.kind === 'server' ? `Administrator: Command Prompt — ${it.dev.name} (Windows Server 2019)` : OS.sh.title() + (app === 'con' ? ` → ${OS.sh.dev.name}` : '');
   $('#osIc').textContent = app === 'con' ? 'P' : 'C:\\';
   $$('.os-task .app').forEach(a => a.classList.toggle('on', a.dataset.app === app));
   fillSamples(); OS.dirty = true; renderOS();
@@ -676,10 +711,10 @@ function samples() {
     const d = sh.dev, L = [];
     if (sh.cli.dialog) L.push(['note', 'Boshlang\'ich dialogga javob']), L.push('no'), L.push('');
     if (d.type === 'router') {
-      const two = d.name === 'R1' ? ['192.168.10.1', '192.168.20.1'] : ['10.0.0.1', '192.168.30.1'];
+      const [pA, pB] = [...d.ifaces.keys()], two = d.name === 'R1' ? ['192.168.10.1', '192.168.20.1'] : ['10.0.0.1', '192.168.30.1'];
       L.push(['note', '1) Imtiyozli va konfiguratsiya rejimi'], 'enable', 'configure terminal', `hostname ${d.name}`,
-        ['note', '2) FastEthernet0/0 — IP manzil va yoqish'], 'interface FastEthernet0/0', `ip address ${two[0]} 255.255.255.0`, 'no shutdown', 'exit',
-        ['note', '3) FastEthernet0/1'], 'interface FastEthernet0/1', `ip address ${two[1]} 255.255.255.0`, 'no shutdown', 'end',
+        ['note', `2) ${pA} — IP manzil va yoqish`], 'interface ' + pA, `ip address ${two[0]} 255.255.255.0`, 'no shutdown', 'exit',
+        ['note', `3) ${pB}`], 'interface ' + pB, `ip address ${two[1]} 255.255.255.0`, 'no shutdown', 'end',
         ['note', '4) Tekshirish va saqlash'], 'show ip interface brief', 'copy running-config startup-config', '');
     } else {
       const sw1 = d.name === 'SW1', acc = sw1 ? 'FastEthernet0/2 - 5' : 'FastEthernet0/1 - 3', up = sw1 ? 'GigabitEthernet0/1' : 'GigabitEthernet0/2';
@@ -798,7 +833,7 @@ $('#misOpen').onclick = () => { $('#mis').style.display = ''; $('#misOpen').clas
 let saveT = 0;
 const save = () => saveNet(net, net.extra);
 function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 1200); }
-net.on(t => { if (t === 'topo') { saveSoon(); mark(); } });
+net.on(t => { if (t === 'topo') { for (const [l, c] of cables) if (!net.links.includes(l)) { c.dispose(); cables.delete(l); } if (H && H.A && !net.devices.includes(H.A.dev)) dropCable(true); saveSoon(); mark(); } });      // qurilma olib tashlansa uning kabeli ham ketadi
 addEventListener('beforeunload', save);
 $('#bReset').onclick = () => { if (confirm("Barcha kabellar, IP sozlamalar va terminal yozuvlari boshlang'ich holatga qaytarilsinmi?")) { removeEventListener('beforeunload', save); resetNet(); location.reload(); } };
 $('#bHelp').onclick = () => $('#help').classList.add('on');
@@ -817,13 +852,20 @@ function updateHands(dt) {
   camera.updateMatrixWorld(); const cq = camera.quaternion, cp = camera.position;
   for (const s of ['R', 'L']) {
     const h = hands[s], tgt = s === 'R' ? handR : handL;
-    if (tgt) { h.setPose('grip'); h.goal = { pt: tgt, key: 'grip', quat: handQuat(s, -1.0) }; }
+    const car = lab215.carryHands();
+    if (car) { h.setPose('grip'); h.goal = { pt: car[s], key: 'palm', quat: car.quat.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.15, 0, s === 'R' ? 1.45 : -1.45))) }; }
+    else if (tgt) { h.setPose('grip'); h.goal = { pt: tgt, key: 'grip', quat: handQuat(s, -1.0) }; }
     else if (seatedAt) { const kb = seatedAt.keyboard.clone().addScaledVector(seatedAt.lat, s === 'R' ? 0.1 : -0.1).add(V(0, 0.02 + (OS.typing || OS.dirty ? Math.random() * 0.006 : 0), 0)); h.setPose('type'); h.goal = { pt: kb, key: 'tip', quat: handQuat(s, -1.1) }; }
-    else { h.goal = null; h.setPose(s === 'R' && H ? 'pinch' : 'relax'); }
-    const [p0, e] = REST[s], p = s === 'R' && H ? V(0.12, -0.13, -0.3) : p0;
+    else { h.goal = null; h.setPose(s === 'R' && H ? 'pinch' : s === 'R' && lab215.tool ? 'grip' : 'relax'); }
+    const [p0, e] = REST[s], p = s === 'R' && H ? V(0.12, -0.13, -0.3) : s === 'R' && lab215.tool ? V(0.14, -0.15, -0.33) : p0;
     h.update(dt, p.clone().applyQuaternion(cq).add(cp), cq.clone().multiply(new THREE.Quaternion().setFromEuler(e)), V(s === 'R' ? 0.2 : -0.2, -0.32, 0.12).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0))).add(cp));
-  }
+  }  lab215.update();
 }
+// 1-shaxs: nishon aynan jihoz ustida bo'lmasa ham, oldida turgan va unga yuzlangan odam uni ishlata oladi
+function lookNear() {
+  let best = 9, r = null; for (const it of items) { const dx = it.center.x - P.position.x, dz = it.center.z - P.position.z, d = Math.hypot(dx, dz), s = Math.hypot(it.stand.x - P.position.x, it.stand.z - P.position.z); if (d > 2.1 && s > 0.9) continue; let a = Math.atan2(-dx, -dz) - yaw; a = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); if (a > 0.7) continue; const q = d + a * 1.6; if (q < best) { best = q; r = it; } } return r;
+}
+let mp = null;
 function step(dt) {
   net.tick(dt);
   updateMove(dt);
@@ -831,10 +873,12 @@ function step(dt) {
   if (H && H.A) { const t = H.trail, q = [P.position.x, P.position.z], last = t[t.length - 1]; if (!last || Math.hypot(q[0] - last[0], q[1] - last[1]) > 0.28) t.push(q); }
   // qo'ldagi kabel: bir uchi portda, ikkinchisi qo'lda
   if (handR) avatar.reach('R', handR, 0.9);
-  else if (H) { const f = V(Math.sin(P.rotation.y), 0, Math.cos(P.rotation.y)), rt = V(-f.z, 0, f.x); avatar.reach('R', P.position.clone().add(V(0, 1.0, 0)).addScaledVector(f, 0.32).addScaledVector(rt, -0.16), 0.85); }
+  else if (H) { const f = V(Math.sin(P.rotation.y), 0, Math.cos(P.rotation.y)), rt = V(-f.z, 0, f.x); avatar.reach('R', P.position.clone().add(V(0, 1.0, 0)).addScaledVector(f, 0.32).addScaledVector(rt, 0.18), 0.85); }
+  else if (lab215.carrying && !using) { const c = lab215.carryHands(); avatar.reach('R', c.R, 0.9); avatar.reach('L', c.L, 0.9); }
+  else if (lab215.tool && !using) { const f = V(Math.sin(P.rotation.y), 0, Math.cos(P.rotation.y)), rt = V(-f.z, 0, f.x); avatar.reach('R', P.position.clone().add(V(0, 0.9, 0)).addScaledVector(f, 0.2).addScaledVector(rt, 0.27), 1); }   // tirsak biroz bukilgan, musht sondan ajralgan — asbob oyoqqa kirib ketmaydi
   else if (!using) avatar.reach('R', null);
-  if (handL) avatar.reach('L', handL, 0.9); else if (!using) avatar.reach('L', null);
-  avatar.update(dt);
+  if (handL) avatar.reach('L', handL, 0.9); else if (!using && !lab215.carrying) avatar.reach('L', null);
+  avatar.update(dt); lab215.update();
   { const si = Math.floor(avatar.walk.phase / Math.PI); if (si !== lastStep) { if (spd > 0.35 && jumpY === 0 && !using) stepSound(P.position.x > 3); lastStep = si; } }
   updateCameraLater = true;
   for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; a.t = Math.min(1, a.t + dt / a.dur); a.f(a.t); if (a.t >= 1) { anims.splice(i, 1); a.res(); } }
@@ -844,7 +888,7 @@ function step(dt) {
     if (!heldPlug || heldPlug.userData.col !== catCol(H.type, H.cat)) { if (heldPlug) scene.remove(heldPlug); heldPlug = makeRJ45(catCol(H.type, H.cat), H.type === 'console'); heldPlug.userData.col = catCol(H.type, H.cat); heldPlug.scale.setScalar(1.25); scene.add(heldPlug); }
     const f = V(Math.sin(P.rotation.y), 0, Math.cos(P.rotation.y));
     if (fp && hands.R.ready) { heldPlug.visible = true; heldPlug.scale.setScalar(1.7); heldPlug.quaternion.copy(camera.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.45, -0.35, 0.15))); heldPlug.position.copy(hands.R.world('pinch')).add(V(0, 0, -0.034).applyQuaternion(heldPlug.quaternion)).add(V(0, 0.008, 0).applyQuaternion(camera.quaternion)); }
-    else { heldPlug.visible = true; heldPlug.scale.setScalar(1.25); heldPlug.position.copy(P.position).add(V(0, 0.8, 0)).addScaledVector(V(-f.z, 0, f.x), -0.24).addScaledVector(f, 0.08); heldPlug.lookAt(heldPlug.position.clone().add(V(0, -1, 0))); }
+    else { heldPlug.visible = true; heldPlug.scale.setScalar(1.25); heldPlug.position.copy(P.position).add(V(0, 0.8, 0)).addScaledVector(V(-f.z, 0, f.x), 0.22).addScaledVector(f, 0.08); heldPlug.lookAt(heldPlug.position.clone().add(V(0, -1, 0))); }
     heldPlug.updateMatrixWorld(); const hand = heldPlug.localToWorld(V(0, 0, heldPlug.userData.tail || 0.037)), hdir = hand.clone().sub(heldPlug.position).normalize();
     const back = P.position.clone().addScaledVector(f, -0.18).setY(0.012);
     const drop = [hand.clone().addScaledVector(hdir, 0.03).add(V(0, -0.06, 0)), hand.clone().add(V(0, -0.35, 0)).addScaledVector(f, 0.05)];
@@ -856,11 +900,12 @@ function step(dt) {
   if (!using && !ppOpen) {
     near = null;
     nearPoster = null;
-    if (fp) { ray.setFromCamera(new THREE.Vector2(0, 0), camera); ray.far = 2.6; const h = ray.intersectObjects(pickMeshes)[0]; near = h ? h.object.userData.item : null; if (!near) { ray.far = 4.5; const hp = ray.intersectObjects(posterMeshes)[0]; nearPoster = hp ? hp.object.userData.poster : null; } ray.far = Infinity; }
+    if (fp) { ray.setFromCamera(new THREE.Vector2(0, 0), camera); ray.far = 2.6; const h = ray.intersectObjects(pickMeshes)[0]; near = h ? h.object.userData.item : lookNear(); if (!near || (!h && Math.hypot(near.stand.x - P.position.x, near.stand.z - P.position.z) > 0.9)) { ray.far = 4.5; const hp = ray.intersectObjects(posterMeshes)[0]; nearPoster = hp ? hp.object.userData.poster : null; if (nearPoster) near = null; } ray.far = Infinity; }
     else { let best = 1.25; for (const it of items) { const d = Math.hypot(it.stand.x - P.position.x, it.stand.z - P.position.z); if (d < best) { best = d; near = it; } } }
     $('#cross').classList.toggle('on', !!near);
     const hint = $('#hint'); hint.classList.add('fpk');
-    if (near && !$('#mod').classList.contains('on')) { hint.innerHTML = hintOf(near); hint.classList.add('on'); }
+    if (lab215.carrying && near && near.id !== 'rack3') near = null;
+    if (near && !modal()) { hint.innerHTML = hintOf(near); hint.classList.add('on'); }
     else if (nearPoster && !$('#mod').classList.contains('on')) { hint.innerHTML = `<b>${nearPoster.label}</b> &nbsp; <kbd>E</kbd> Yaqindan ko'rish va o'qish`; hint.classList.add('on'); }
     else if (hoverItem && !fp) { hint.innerHTML = `Bosing — ${hintOf(hoverItem)}`; hint.classList.add('on'); }
     else hint.classList.remove('on');
@@ -870,6 +915,7 @@ function step(dt) {
   if (OS.dirty) renderOS();
   updateMonitors(dt);
   if ((shT += dt) > 0.12 || spd > 0.05) { shT = 0; renderer.shadowMap.needsUpdate = true; }
+  mp && mp(dt);
   renderer.render(scene, camera);
 }
 if (!net.extra.lesson) { LESSONS[0].setup(net); net.extra.lesson = { i: 0, done: [] }; }
@@ -880,8 +926,8 @@ $('#load').style.transition = 'opacity .5s'; $('#load').style.opacity = '0'; set
 if (!localStorage.getItem('netlab.oxu.help') && !isTouch()) { $('#help').classList.add('on'); localStorage.setItem('netlab.oxu.help', '1'); }
 // ---- telefon: ekrandagi boshqaruv (yurish, sakrash, ishlatish) va ixcham dars paneli ----
 if (isTouch()) {
-  const padc = mountPad(document.body, { left: ['W', 'A', 'S', 'D'], actions: [['Ishlatish', 'E', true], ['Sakrash', 'Space'], ['Kabel', 'Q'], ['Konsol', 'C'], ['Ma\'lumot', 'B']] });
-  padc.el.style.position = 'fixed'; padc.el.style.bottom = '14px'; padc.el.style.zIndex = '20'; padc.show(true);
+  const padc = mountPad(document.body, { actions: [['Ishlatish', 'E', true], ['Sakrash', 'Space'], ['Kabel', 'Q'], ['Konsol', 'C'], ['Ma\'lumot', 'B']] });      // yurish — joystikda, strelka tugmalari yo'q
+  padc.el.classList.add('oxu-pad'); padc.el.style.zIndex = '20'; padc.show(true);
   document.body.classList.add('touch');
   $('#misX').click();          // dars paneli yopiq: «Mashg'ulot» tugmasi bilan ochiladi
   const sync = () => padc.el.style.display = $('#mis').style.display === 'none' && !$('#mod').classList.contains('on') && !$('#os').classList.contains('on') ? '' : 'none';
@@ -890,5 +936,43 @@ if (isTouch()) {
   new MutationObserver(sync).observe($('#os'), { attributes: true, attributeFilter: ['class'] });
   sync();
 }
+// ---- xona: do'st bilan bitta tarmoq laboratoriyasida (ikkala avatar xonada ko'rinadi, kabellar umumiy) ----
+mountAuth();
+{
+  const remote = new RemotePlayers(scene, () => loadHuman(), { ik: true }); let lastSig = '', sendPose = null;   // bu modelning yelka terisi qattiq: yelkani deyarli qo'zg'atmay, faqat tirsakdan buklaymiz; let lastSig = '', sendPose = null;
+  const netState = () => ({ net: net.toJSON(), extra: net.extra });
+  const linkKey = l => [`${l.a.dev.name}|${l.a.name}`, `${l.b.dev.name}|${l.b.name}`].sort().join('~');
+  function applyNet(st) {
+    if (!st || !st.net) return;
+    if (H) dropCable(true);
+    lab215.sync((st.extra || {}).build);          // do'st o'rnatgan shkaf jihozlari — kabellardan oldin
+    const want = new Map(st.net.links.map(l => [[l.a.join('|'), l.b.join('|')].sort().join('~'), l]));
+    for (const l of [...net.links]) { const k = linkKey(l); if (!want.has(k)) { net.unlink(l); const c = cables.get(l); if (c) { c.dispose(); cables.delete(l); } } else want.delete(k); }
+    for (const l of want.values()) { const A = net.byName(l.a[0]), B = net.byName(l.b[0]); if (!A || !B) continue; const pa = port(A, l.a[1]), pb = port(B, l.b[1]); if (pa && pb && !pa.link && !pb.link) net.connect(pa, pb, l.cable); }
+    for (const o of st.net.devices) { const d = net.byName(o.name); if (d) { applyConfig(d, o); if (o.saved) d.saved = o.saved; } }
+    net.extra = { ...(st.extra || {}), build: lab215.st };
+    for (const c of cables.values()) c.dispose(); cables.clear(); for (const l of net.links) drawLink(l);
+    for (const it of items) if (it.kind === 'pc') { it.mdirty = true; }
+    net.emit('topo'); save(); lessonSig = ''; renderLesson(); lastSig = JSON.stringify(netState());
+  }
+  const rooms = initRooms({
+    lab: 'oxu', title: 'VR tarmoq laboratoriyasi', getState: netState, applyState: applyNet,
+    onEvent: (ev, p, from) => { if (ev === 'pose') remote.set(from, p); },
+    onPeers: list => remote.prune(list.map(m => m.nick)), onLeave: () => remote.clear(),
+    onJoin: () => { let h = 0; for (const ch of rooms.owner === auth.user.nick ? '' : auth.user.nick) h = (h * 31 + ch.charCodeAt(0)) >>> 0; if (h) { P.position.x += ((h % 5) - 2) * 0.4; P.position.z += (((h / 5 | 0) % 3) - 1) * 0.4; collide(P.position); } }
+  });
+  window.__rooms = rooms;
+  sendPose = poseSender(rooms, () => {
+    const ry = P.rotation.y, f = V(Math.sin(ry), 0, Math.cos(ry)), rt = V(-Math.cos(ry), 0, Math.sin(ry)), at = (fw, sd, y) => arr3(P.position.clone().addScaledVector(f, fw).addScaledVector(rt, sd).add(V(0, y, 0)));
+    const o = { x: P.position.x, y: P.position.y, z: P.position.z, ry, sp: avatar.walk.speed, sit: avatar.sit, lean: avatar.lean, txt: '' };
+    if (using || (OS.it && $('#os').classList.contains('on'))) { o.txt = 'Kompyuterda ishlamoqda'; o.hr = at(0.36, 0.13, 0.82); o.hl = at(0.36, -0.13, 0.82); o.gr = 0.2; }
+    else if (lab215.carrying) { o.txt = "Qurilmani olib ketmoqda"; o.hr = at(0.36, 0.21, 1.02); o.hl = at(0.36, -0.21, 1.02); o.gr = 0.9; }
+    else if (H) { o.txt = 'Kabel ulamoqda'; o.hr = at(0.4, 0.16, 1.08); o.gr = 0.9; o.pr = 'cable'; o.col = H.cat === 'cat6' ? 0x2f6fdd : 0xe0a020; }
+    else if (busy) o.txt = 'Ish bajarmoqda';
+    return o;
+  });
+  setInterval(() => { if (!rooms.inRoom) return; const sg = JSON.stringify(netState()); if (sg !== lastSig) { lastSig = sg; rooms.notify(); } }, 600);
+  mp = dt => { remote.update(dt); sendPose(performance.now()); };
+}
 requestAnimationFrame(frame);
-window.__oxu = { startLesson, openPoster, openPorts, interact, hands, step, renderer, scene, net, items, units, P, avatar, OS, useComputer, closeComputer, takeCable, plugPort, plugWithHands, setApp, walkTo, goTo, get busy() { return busy; }, get using() { return using; }, cables, camera, get H() { return H; } };
+window.__oxu = { view(y, p) { yaw = y; pitch = p; }, lab215, startLesson, openPoster, openPorts, interact, makeCable, cableChooser, get near() { return near; }, hands, step, renderer, scene, net, items, units, P, avatar, OS, useComputer, closeComputer, takeCable, plugPort, plugWithHands, setApp, walkTo, goTo, get busy() { return busy; }, get using() { return using; }, cables, camera, get H() { return H; } };

@@ -8,8 +8,12 @@ import { CircuitSim } from './sim.js';
 import { EXAMPLES } from './examples.js';
 import { initSprites, warmup } from './sprites.js';
 import { rotPt } from './engine.js';
+import { parseSI, fmtSI } from './units.js';
+import { mountAuth } from '../common/auth.js';
+import { initRooms, colorOf } from '../common/rooms.js';
 
 const KEY = 'circuitlab.project';
+let rooms = null;
 const svg = $('#svg'), board = $('#board');
 let project = loadProject();
 const sim = new CircuitSim({
@@ -28,13 +32,16 @@ function save() { project.circuit = ed.c; localStorage.setItem(KEY, JSON.stringi
 // ---------- muharrir ----------
 let v3 = null, mode3d = false, autoRot = true, rebuildT = 0;
 const ed = new Editor(svg, {
-  onChange: live => { save(); if (!live) { refreshInspector(); if (mode3d) { clearTimeout(rebuildT); rebuildT = setTimeout(() => v3 && v3.build(ed.c), 150); } } updateToolbar(); },
+  onChange: live => { save(); rooms && rooms.notify(); if (!live) { refreshInspector(); if (mode3d) { clearTimeout(rebuildT); rebuildT = setTimeout(() => v3 && v3.build(ed.c), 150); } } updateToolbar(); },
   onSelect: () => refreshInspector(),
   onHover: h => hover(h),
   onPartPress: (id, down, wx, wy) => partPress(id, down, wx, wy),
   onPartDrag: (id, wx, wy, e) => partDrag(id, wx, wy, e),
   onWheelPart: (id, dy) => {
-    const p = ed.part(id); if (!p || p.type !== 'pot') return false;
+    const p = ed.part(id); if (!p) return false;
+    const d = PARTS[p.type];
+    if (d.wheel) { const np = d.wheel(p, dy); for (const k in np) ed.setProp(id, k, np[k], true); sfx.click(); refreshInspector(); return true; }
+    if (p.type !== 'pot') return false;
     ed.setProp(id, 'pos', Math.max(0, Math.min(1, +(p.props.pos - Math.sign(dy) * 0.04).toFixed(2))), true); refreshInspector(); return true;
   },
   onWire: () => sfx.snap(),
@@ -42,6 +49,9 @@ const ed = new Editor(svg, {
 });
 ed.load(project.circuit);
 requestAnimationFrame(() => ed.fit());
+// telefonda maydon o'lchami keyin aniqlanadi: foydalanuvchi tegmaguncha sxemani ekranga sig'dirib turamiz
+{ let touched = false; svg.addEventListener('pointerdown', () => { touched = true; }, { once: true }); new ResizeObserver(() => { if (!touched) ed.fit(); }).observe(svg); }
+document.addEventListener('circ-mode', e => { ed.mode = e.detail; if (e.detail !== 'wire') ed.cancelWire(); hint(e.detail === 'wire' ? 'Sim ulash rejimi: bir pinni bosing, keyin ikkinchisini bosing (yoki barmoqni sudrang). Ikki barmoq — kattalashtirish.' : ''); });
 
 // ---------- komponentlar paneli ----------
 // eskizlar uchun gradientlar: «glow» filtri ham kerak
@@ -130,16 +140,33 @@ function refreshInspector() {
       sel.disabled = sim.running && !pd.live && k !== 'on' && k !== 'mode';
       sel.onchange = () => { const raw = sel.value; const v = isNaN(+raw) ? raw : +raw; ed.setProp(p.id, k, v); sfx.click(); };
       I.append(el('label', { class: 'field' }, el('span', {}, pd.label), sel));
+    } else if (pd.type === 'num') {
+      const inp = el('input', { type: 'text', class: 'numin', value: fmtSI(p.props[k], pd.unit || ''), spellcheck: 'false', autocomplete: 'off', title: "Qiymatni yozing: 4.7k, 100u, 2.2M, 1e3 …" });
+      const apply = () => {
+        let v = parseSI(inp.value);
+        if (!isFinite(v)) { inp.classList.add('bad'); toast("Qiymat tushunarsiz. Masalan: 4.7k, 220, 100u, 2.2M", 'warn'); return; }
+        inp.classList.remove('bad'); v = Math.max(pd.min ?? -Infinity, Math.min(pd.max ?? Infinity, v)); if (pd.int) v = Math.round(v);
+        ed.setProp(p.id, k, v, sim.running); if (sim.running) ed.hooks.onChange(); inp.value = fmtSI(v, pd.unit || ''); sfx.click();
+      };
+      inp.onchange = apply; inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); }; inp.onfocus = () => inp.select();
+      const chips = pd.presets ? el('div', { class: 'chips' }, ...pd.presets.map(v => el('button', { class: 'chip', type: 'button', onclick: () => { inp.value = fmtSI(v, pd.unit || ''); apply(); } }, fmtSI(v, pd.unit || '').replace(' ', '')))) : null;
+      I.append(el('label', { class: 'field' }, el('span', {}, pd.label + (pd.min != null ? ` (${fmtSI(pd.min, pd.unit || '')} … ${fmtSI(pd.max, pd.unit || '')})` : '')), inp), chips);
     } else {
       const val = el('b', {}, pd.fmt ? pd.fmt(p.props[k]) : p.props[k]);
+      const unit = String(pd.fmt ? pd.fmt(pd.max) : '').replace(/^[-+0-9.,]+\s*/, '');
       const r = el('input', { type: 'range', min: pd.min, max: pd.max, step: pd.step, value: p.props[k] });
-      r.oninput = () => { ed.setProp(p.id, k, +r.value, true); val.textContent = pd.fmt ? pd.fmt(+r.value) : r.value; };
+      const nb = el('input', { type: 'number', class: 'numbox', min: pd.min, max: pd.max, step: pd.step, value: p.props[k], inputmode: 'decimal', title: `Aniq qiymatni yozing (${pd.min} … ${pd.max} ${unit})` });
+      r.oninput = () => { ed.setProp(p.id, k, +r.value, true); val.textContent = pd.fmt ? pd.fmt(+r.value) : r.value; nb.value = r.value; };
       r.onchange = () => ed.hooks.onChange();
-      I.append(el('label', { class: 'field' + (pd.live && sim.running ? ' live' : '') }, el('span', {}, pd.label + (pd.live ? ' 🎚' : ''), val), r));
+      nb.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') nb.blur(); }; nb.onfocus = () => nb.select();
+      nb.onchange = () => { let v = parseFloat(String(nb.value).replace(',', '.')); if (!isFinite(v)) { nb.value = r.value; return; } const c = Math.max(pd.min, Math.min(pd.max, v)); if (c !== v) toast(`${pd.label}: ${pd.min} dan ${pd.max} gacha${unit ? ' ' + unit : ''} kiritiladi, ${c} qo'yildi`, 'info', 2600); v = c; r.value = v; ed.setProp(p.id, k, v, true); val.textContent = pd.fmt ? pd.fmt(v) : v; nb.value = v; ed.hooks.onChange(); };
+      I.append(el('label', { class: 'field' + (pd.live && sim.running ? ' live' : '') }, el('span', {}, pd.label, val), el('div', { class: 'rng' }, r, nb, unit ? el('i', { class: 'un' }, unit) : null)),
+        el('div', { class: 'hint' }, `${pd.min} … ${pd.max}${unit ? ' ' + unit : ''}` + (pd.hint ? ' · ' + pd.hint : '')));
     }
   }
   if (d.interact === 'press') I.append(el('div', { class: 'info-box' }, sim.running ? '👆 Tugmani sxemada sichqoncha bilan bosib turing.' : '▶ Simulyatsiya paytida tugmani bosib turing.'));
   if (d.interact === 'pir') I.append(el('button', { class: 'btn sm', disabled: sim.running ? false : '', onclick: () => { sim.st[p.id].until = sim.t + 3; } }, '🚶 Harakat qilish'));
+  if (d.interact === 'encoder') I.append(el('div', { style: 'display:flex;gap:6px;margin:6px 0' }, el('button', { class: 'btn ghost sm', onclick: () => { ed.setProp(p.id, 'pos', p.props.pos - 1, true); refreshInspector(); } }, '◀ Chapga'), el('button', { class: 'btn ghost sm', onclick: () => { ed.setProp(p.id, 'pos', p.props.pos + 1, true); refreshInspector(); } }, "O'ngga ▶")));
   const live = el('div', { class: 'live-box' }); I.append(live);
   const pins = d.pinList(p);
   if (p.type !== 'breadboard') I.append(el('details', { class: 'small' }, el('summary', {}, `Pinlar (${pins.length})`), el('div', { class: 'pin-list' }, ...pins.slice(0, 40).map(q => el('div', {}, el('code', {}, q.n), ' ', q.label || '')))));
@@ -189,6 +216,9 @@ function partPress(id, down, wx, wy) {
     if (d.interact === 'press') { st.pressed = true; sfx.snap(); ed.renderDyn(sim.st); return; }
     if (d.interact === 'toggle') { ed.setProp(id, 'on', p.props.on ? 0 : 1, true); sfx.snap(); return; }
     if (d.interact === 'pir') { st.until = sim.t + 3; return; }
+    if (d.interact === 'dip') { const i = Math.floor((lx + 5) / 10) + 1; if (i >= 1 && i <= 4 && ly > -30 && ly < 0) { ed.setProp(id, 's' + i, p.props['s' + i] ? 0 : 1, true); sfx.snap(); } return; }
+    if (d.interact === 'keypad') { const k = d.hit(lx, ly); if (k >= 0) { st.key = k; sfx.snap(); hand = { id, mode: 'key' }; ed.renderDyn(sim.st); } return; }
+    if (d.interact === 'encoder') { st.pressed = true; sfx.snap(); hand = { id, mode: 'enc', a0: Math.atan2(ly + 62, lx - 20), acc: 0 }; ed.renderDyn(sim.st); return; }
     const lp = liveProp(d);
     if (lp) hand = { id, mode: 'level', key: lp[0], pd: lp[1], y0: wy, v0: p.props[lp[0]] };
     return;
@@ -199,6 +229,8 @@ function partPress(id, down, wx, wy) {
     ed.setProp(id, 'x', 0.5, true); ed.setProp(id, 'y', 0.5, true);   // dasta markazga qaytadi (prujina)
   }
   if (d.interact === 'press') { st.pressed = false; ed.renderDyn(sim.st); }
+  if (hand && hand.mode === 'key') { st.key = -1; ed.renderDyn(sim.st); }
+  if (hand && hand.mode === 'enc') { st.pressed = false; ed.renderDyn(sim.st); }
   if (hand) { hand = null; tip.style.display = 'none'; refreshInspector(); }
 }
 function partDrag(id, wx, wy, e) {
@@ -215,6 +247,10 @@ function partDrag(id, wx, wy, e) {
     let a = Math.atan2(lx - 10, -(ly + 17)) * 180 / Math.PI;           // 0° — tepaga, soat mili bo'yicha
     const pos = Math.max(0, Math.min(1, (a + 135) / 270));
     ed.setProp(id, 'pos', +pos.toFixed(2), true); txt = `${Math.round(pos * 100)} %`;
+  } else if (hand.mode === 'enc') {
+    const a = Math.atan2(ly + 62, lx - 20); let d2 = a - hand.a0; while (d2 > Math.PI) d2 -= 2 * Math.PI; while (d2 < -Math.PI) d2 += 2 * Math.PI; hand.a0 = a; hand.acc += d2 * 180 / Math.PI;
+    while (Math.abs(hand.acc) >= 18) { const sgn = Math.sign(hand.acc); hand.acc -= sgn * 18; sim.st[id].pressed = false; ed.setProp(id, 'pos', Math.max(-999, Math.min(999, p.props.pos + sgn)), true); }
+    txt = `Qadam: ${p.props.pos}`;
   } else if (hand.mode === 'level') {
     const { pd } = hand, span = pd.max - pd.min;
     let v = hand.v0 + (hand.y0 - wy) * span / 140;
@@ -263,7 +299,7 @@ function serialOut(s, warn) {
 
 // ---------- simulyatsiya ----------
 function startSim() {
-  const uno = ed.c.parts.some(p => p.type === 'uno');
+  const uno = ed.c.parts.some(p => p.type === 'uno' || p.type === 'nano');
   if (uno && !compile(true)) { openCode(true); toast('Kodda xato bor — avval tuzating (qizil qatorlar).', 'err', 4500); return; }
   if (!ed.c.parts.length) { toast('Sxema bo\'sh. Komponent qo\'shing yoki misol oching.', 'warn'); return; }
   serialBox.innerHTML = ''; serialText = '';
@@ -390,3 +426,35 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+
+// ---------- xona: do'st bilan birga ishlash ----------
+mountAuth();
+const remote = new Map(); let lastCur = 0, curRaf = 0;
+function drawCursors() {
+  const r = board.getBoundingClientRect(), sr = svg.getBoundingClientRect();
+  for (const [nick, c] of remote) { c.el.style.left = (sr.left - r.left + ed.view.x + c.x * ed.view.k) + 'px'; c.el.style.top = (sr.top - r.top + ed.view.y + c.y * ed.view.k) + 'px'; c.el.style.display = performance.now() - c.t > 6000 || !rooms.cursorVisible(nick) ? 'none' : ''; }
+  curRaf = remote.size ? requestAnimationFrame(drawCursors) : 0;
+}
+rooms = initRooms({
+  lab: 'circuit', title: 'Sxema laboratoriyasi',
+  busy: () => !!(ed.drag || ed.pan || ed.wiring || ed.bendDrag || ed.pinch || document.activeElement === ta),
+  getState: () => ({ circuit: ed.c, code: ta.value, name: project.name }),
+  applyState: st => {
+    if (!st || !st.circuit) return;
+    project.name = st.name || project.name; $('#projName').textContent = project.name; ed.load(st.circuit, true);
+    if (typeof st.code === 'string' && st.code !== ta.value) { ta.value = st.code; project.code = st.code; renderGutter(); }
+    save(); updateToolbar(); refreshInspector(); if (mode3d && v3) v3.build(ed.c);
+  },
+  onEvent: (ev, p, from) => {
+    if (ev !== 'cur') return;
+    let c = remote.get(from);
+    if (!c) { const e = el('div', { class: 'remote-cursor', style: `--c:${colorOf(from)}` }, el('i'), el('span', {}, from)); board.append(e); c = { el: e, x: 0, y: 0, t: 0 }; remote.set(from, c); }
+    c.x = p.x; c.y = p.y; c.t = performance.now(); if (!curRaf) curRaf = requestAnimationFrame(drawCursors);
+  },
+  onPeers: list => { const names = new Set(list.map(m => m.nick)); for (const [n, c] of remote) if (!names.has(n)) { c.el.remove(); remote.delete(n); } },
+  onLeave: () => { for (const c of remote.values()) c.el.remove(); remote.clear(); }
+});
+window.__rooms = rooms;
+svg.addEventListener('pointermove', e => { if (!rooms.inRoom) return; const now = performance.now(); if (now - lastCur < 70) return; lastCur = now; const [x, y] = ed.toWorld(e); rooms.send('cur', { x, y }); });
+ta.addEventListener('input', () => rooms.notify());

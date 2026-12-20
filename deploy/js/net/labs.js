@@ -43,11 +43,19 @@ export const LABS = [
       ['Fa0/1, Fa0/2 → VLAN 10', n => [1, 2].every(k => F(n, 'Switch0', 'FastEthernet0/' + k).accessVlan === 10)], ['Fa0/3, Fa0/4 → VLAN 20', n => [3, 4].every(k => F(n, 'Switch0', 'FastEthernet0/' + k).accessVlan === 20)],
       ['PC0 → PC1 ping (VLAN 10 ichida)', (n, st) => pinged(st, 'PC0', 'PC1')], ['PC2 → PC3 ping (VLAN 20 ichida)', (n, st) => pinged(st, 'PC2', 'PC3')]] },
 
+  { id: 'portsec', level: 3, title: 'Port-security: har portga o\'z kompyuteri',
+    goal: "Switch portlariga kompyuterlarning MAC manzillarini biriktiring: begona kompyuter ulansa port o'zi bloklansin.",
+    steps: ["PC0 → Desktop → Command Prompt: <code>ipconfig /all</code> — Physical Address (MAC) ni yozib oling.", "Switch0 → CLI: <code>en</code>, <code>conf t</code>, <code>int fa0/1</code>, <code>switchport mode access</code> (busiz port-security yoqilmaydi), <code>switchport port-security</code>.", "<code>switchport port-security mac-address H.H.H</code> — PC0 ning MAC manzili, <code>switchport port-security violation shutdown</code>.", "Fa0/2 da MAC ni switchning o'zi eslab qolsin: <code>int fa0/2</code>, <code>switchport mode access</code>, <code>switchport port-security</code>, <code>switchport port-security mac-address sticky</code>. So'ng PC0 dan PC1 ga ping yuboring.", "Tekshirish: <code>show port-security address</code>, <code>show mac address-table</code>. Saqlash: <code>copy run start</code>.", "PC2 (begona) ni Fa0/1 ga ulab ping yuboring — port err-disabled bo'ladi. Tiklash: <code>shutdown</code>, <code>no shutdown</code>."],
+    build(net) { net.add('switch', 380, 280, 'Switch0'); [['PC0', 170, 1], ['PC1', 590, 2]].forEach(([n, x, k]) => { net.add('pc', x, 110, n); wire(net, n, 'FastEthernet0', 'Switch0', 'FastEthernet0/' + k); }); net.add('pc', 170, 450, 'PC2'); host(net, 'PC0', '192.168.1.10'); host(net, 'PC1', '192.168.1.11'); host(net, 'PC2', '192.168.1.66'); },
+    checks: [['Fa0/1 da port-security yoqilgan', n => { const q = F(n, 'Switch0', 'FastEthernet0/1').x.ps; return !!(q && q.on); }], ['Fa0/1 ga PC0 ning MAC manzili biriktirilgan', n => { const q = F(n, 'Switch0', 'FastEthernet0/1').x.ps; return !!(q && q.macs.includes(F(n, 'PC0').mac)); }],
+      ['Fa0/2 PC1 ning MAC manzilini eslab qoldi (sticky)', n => { const q = F(n, 'Switch0', 'FastEthernet0/2').x.ps; return !!(q && q.on && q.sm.includes(F(n, 'PC1').mac)); }], ['PC0 → PC1 ping', (n, st) => pinged(st, 'PC0', 'PC1')],
+      ['Konfiguratsiya saqlangan (startup-config)', n => { const s = R(n, 'Switch0').saved; return !!(s && s.ifs && s.ifs['FastEthernet0/1'].x.ps); }]] },
+
   { id: 'roas', level: 4, title: 'VLANlararo marshrutlash (router-on-a-stick)',
     goal: "VLAN 10 va VLAN 20 o'rtasida aloqa o'rnating: kommutator–router kanali trunk bo'ladi, routerda har VLAN uchun subinterfeys yaratiladi.",
     steps: ["Switch0: <code>int g0/1</code>, <code>switchport mode trunk</code>.", "Router0: <code>int g0/0</code>, <code>no shutdown</code>.", "<code>int g0/0.10</code>, <code>encapsulation dot1Q 10</code>, <code>ip address 192.168.10.1 255.255.255.0</code>.", "<code>int g0/0.20</code>, <code>encapsulation dot1Q 20</code>, <code>ip address 192.168.20.1 255.255.255.0</code>.", "PC0 dan <code>ping 192.168.20.10</code> (PC2). Simulyatsiya rejimida paketdagi VLAN tegini kuzating."],
     build(net) {
-      LABS[2].build(net); const sw = R(net, 'Switch0'); sw.vlans.set(10, 'ADMIN'); sw.vlans.set(20, 'TALABA');
+      LABS.find(l => l.id === 'vlan').build(net); const sw = R(net, 'Switch0'); sw.vlans.set(10, 'ADMIN'); sw.vlans.set(20, 'TALABA');
       [1, 2].forEach(k => Object.assign(F(net, 'Switch0', 'FastEthernet0/' + k), { accessVlan: 10 })); [3, 4].forEach(k => Object.assign(F(net, 'Switch0', 'FastEthernet0/' + k), { accessVlan: 20 }));
       ['PC0', 'PC1'].forEach(p => { D(net, p).gateway = '192.168.10.1'; }); ['PC2', 'PC3'].forEach(p => { D(net, p).gateway = '192.168.20.1'; });
       net.add('router', 380, 470, 'Router0'); wire(net, 'Switch0', 'GigabitEthernet0/1', 'Router0', 'GigabitEthernet0/0');

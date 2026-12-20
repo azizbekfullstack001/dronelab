@@ -3,25 +3,36 @@
 import * as THREE from 'three';
 import { Network, port, isOn } from '../net/engine.js';
 import { deviceArt } from '../net/devart.js';
+import { panelOf, panelSrc, faceSize, loadPanel, PANELS } from '../net/panels.js';
 import { makePC, PC_LOCAL } from './pcmodel.js';
 import { makeRJ45 } from './rj45.js';
 
-const SAVE = 'netlab.oxu', VER = 3;
+const SAVE = typeof location !== 'undefined' && /[?&]test\b/.test(location.search) ? 'netlab.oxu.test' : 'netlab.oxu', VER = 3;   // ?test — sinov xotirasi, talabaning ishiga tegmaydi
 // qurilmalar ro'yxati: nom, katalog SKU, mantiqiy (Logical) koordinata
 const DEVS = [
   ['PC1', 'pc', 'PC', 120, 320], ['PC2', 'pc', 'PC', 220, 320], ['PC3', 'pc', 'PC', 320, 320], ['PC4', 'pc', 'PC', 420, 320], ['Oqituvchi-PC', 'pc', 'PC', 60, 160],
-  ['SW1', 'switch', '2960', 270, 200], ['Hub1', 'hub', 'PT-Hub', 470, 200], ['R1', 'router', '2811', 270, 80],
-  ['SW2', 'switch', '2960', 700, 200], ['R2', 'router', '1841', 700, 80], ['Server0', 'server', 'Server', 860, 200], ['Admin-PC', 'pc', 'PC', 860, 320]
+  ['SW1', 'switch', '2960', 270, 200], ['Hub1', 'hub', 'PT-Hub', 470, 200], ['R1', 'router', '2951', 270, 80],
+  ['SW2', 'switch', '2960', 700, 200], ['R2', 'router', '4321', 700, 80], ['Server0', 'server', 'Server', 860, 200], ['Admin-PC', 'pc', 'PC', 860, 320]
 ];
+// eski saqlangan xonalar: R1/R2 chizilgan modellardan haqiqiy panelli modellarga o'tkaziladi (sozlamalar saqlanadi)
+const NEWR = { R1: ['2811', '2951', { 'FastEthernet0/0': 'GigabitEthernet0/0', 'FastEthernet0/1': 'GigabitEthernet0/1' }], R2: ['1841', '4321', { 'FastEthernet0/0': 'GigabitEthernet0/0/0', 'FastEthernet0/1': 'GigabitEthernet0/0/1' }] };
+function migrate(j) {
+  for (const [n, [old, sku, M]] of Object.entries(NEWR)) {
+    const d = (j.devices || []).find(x => x.name === n); if (!d || d.sku !== old) continue;
+    const s = JSON.stringify(d).replace(/FastEthernet0\/([01])(?!\d)/g, (m, k) => M['FastEthernet0/' + k]); Object.assign(d, JSON.parse(s), { sku, mods: undefined });
+    for (const l of j.links || []) for (const e of [l.a, l.b]) if (e[0] === n && M[e[1]]) e[1] = M[e[1]];
+  }
+}
 export function createNet() {
   const net = new Network();
   let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVE)); } catch { }
-  if (saved && saved.v === VER && saved.net && saved.net.devices && saved.net.devices.length === DEVS.length) { try { net.load(saved.net); } catch { net.devices = []; net.links = []; } }
-  if (net.devices.length !== DEVS.length) {
+  if (saved && saved.net) migrate(saved.net);
+  if (saved && saved.v === VER && saved.net && saved.net.devices && saved.net.devices.length >= DEVS.length) { try { net.load(saved.net); } catch { net.devices = []; net.links = []; } }
+  if (net.devices.length < DEVS.length) {
     net.devices = []; net.links = [];
     for (const [n, t, sku, x, y] of DEVS) net.add(t, x, y, n, sku);
-    // shkaf ichidagi tayyor patch-kabel: SW2 Gig0/1 ↔ R2 Fa0/0
-    net.connect(port(net.byName('SW2'), 'GigabitEthernet0/1'), port(net.byName('R2'), 'FastEthernet0/0'), 'straight');
+    // shkaf ichidagi tayyor patch-kabel: SW2 Gig0/1 ↔ R2 Gig0/0/0
+    net.connect(port(net.byName('SW2'), 'GigabitEthernet0/1'), port(net.byName('R2'), 'GigabitEthernet0/0/0'), 'straight');
     // 214-xona LAN: PC2–PC4 va o'qituvchi kompyuteri SW1 ga; SW1 ↔ SW2 (uplink, yo'lak orqali); Admin-PC ↔ SW2
     const L = (a, pa, b, pb, c) => net.connect(port(net.byName(a), pa), port(net.byName(b), pb), c);
     L('PC2', 'FastEthernet0', 'SW1', 'FastEthernet0/2', 'straight'); L('PC3', 'FastEthernet0', 'SW1', 'FastEthernet0/3', 'straight');
@@ -49,7 +60,7 @@ function portMap(svg) {
     const t = g.querySelector('title'); if (!t) continue; const name = t.textContent.split(' — ')[0];
     const s = [...g.children].find(c => c.tagName !== 'title'); if (!s) continue;
     let x, y;
-    if (s.tagName === 'rect') { x = +s.getAttribute('x') + 11; y = +s.getAttribute('y') + 9; }
+    if (s.tagName === 'rect') { x = +s.getAttribute('x') + (+s.getAttribute('width') || 22) / 2; y = +s.getAttribute('y') + (+s.getAttribute('height') || 18) / 2; }
     else if (s.tagName === 'circle') { x = +s.getAttribute('cx'); y = +s.getAttribute('cy'); }
     else { const m = (s.getAttribute('d') || '').match(/M\s*([\d.]+)\s+([\d.]+)/); if (!m) continue; x = +m[1] + 17; y = +m[2] + 8; }
     map.set(name, [x / vb[2], y / vb[3]]);
@@ -58,24 +69,53 @@ function portMap(svg) {
 }
 const sigOf = (d, net) => [isOn(d), d.console && !!d.console.link, ...[...d.ifaces.values()].map(p => p.link ? net.portLed(p) : '-')].join('|');
 
-// rackka o'rnatiladigan qurilma: korpus + old panel tasviri
+// panel fotosurati + jonli qatlam (chiroqlar, ulangan portlar) → canvas
+async function panelCanvas(svg, src, W = 2048) {
+  const [im, ov] = await Promise.all([loadPanel(src), svgToCanvas((() => { const s = svg.cloneNode(true); s.querySelectorAll('image').forEach(n => n.remove()); return s; })(), W / 1000)]);
+  const c = document.createElement('canvas'); c.width = W; c.height = Math.round(W * im.height / im.width); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); if (ov) g.drawImage(ov, 0, 0, c.width, c.height); return c;
+}
+const texOf = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; };
+let ventT = null;
+function ventTex() { if (ventT) return ventT; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#4a4f55'; for (let y = 8; y < 128; y += 16) for (let x = 8 + ((y / 16 | 0) % 2) * 8; x < 136; x += 16) { g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill(); } ventT = new THREE.CanvasTexture(c); ventT.wrapS = ventT.wrapT = THREE.RepeatWrapping; ventT.repeat.set(14, 10); ventT.colorSpace = THREE.SRGBColorSpace; return ventT; }
+// haqiqiy o'lchamli korpus: 19" quloqli jihozda korpus torroq (444 mm), quloqsizida shkaf tokchasi qo'shiladi
+export function chassis(g, P, h, depth, tray = true) {
+  const M = (c, mt, r) => new THREE.MeshStandardMaterial({ color: c, metalness: mt, roughness: r }), bw = P.ears ? 0.444 : P.w * 0.985, bh = h * 0.965;
+  const side = M(0x23272c, 0.55, 0.45), top = new THREE.MeshStandardMaterial({ color: 0x5b6066, metalness: 0.5, roughness: 0.5, map: ventTex() });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, depth), [side, side, top, side, side, side]); body.position.z = -depth / 2 - 0.001; body.castShadow = body.receiveShadow = true; g.add(body);
+  if (!P.ears && tray) {
+    const m = M(0x1a1e24, 0.6, 0.4), t = new THREE.Mesh(new THREE.BoxGeometry(0.444, 0.002, Math.max(0.3, depth + 0.04)), m); t.position.set(0, -h / 2 - 0.0012, -Math.max(0.3, depth + 0.04) / 2); g.add(t);
+    for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.02, h, 0.002), m); e.position.set(s * 0.2313, 0, -0.001); g.add(e); const w = new THREE.Mesh(new THREE.BoxGeometry(0.002, h * 0.6, 0.28), m); w.position.set(s * 0.221, -h * 0.2, -0.14); g.add(w); }
+  }
+}
+// rackka o'rnatiladigan qurilma: haqiqiy paneli bor modellar fotosurat bilan, qolganlari chizilgan tasvir bilan
 function mountUnit(parent, dev, net, width, depth, bodyColor) {
-  const svg = deviceArt(dev, net), vb = svg.getAttribute('viewBox').split(' ').map(Number), h = width * vb[3] / vb[2];
-  const g = new THREE.Group(); parent.add(g);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(width, h, depth), new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.5, roughness: 0.45 })); body.position.z = -depth / 2; body.castShadow = true; g.add(body);
+  const P = panelOf(dev), g = new THREE.Group(); parent.add(g);
+  const svg = P ? deviceArt(dev, net, P.rack) : deviceArt(dev, net), vb = svg.getAttribute('viewBox').split(' ').map(Number);
+  if (P) { width = P.w; depth = P.deep || depth; }
+  const h = width * vb[3] / vb[2];
+  if (P) chassis(g, P, h, depth); else { const body = new THREE.Mesh(new THREE.BoxGeometry(width, h, depth), new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.5, roughness: 0.45 })); body.position.z = -depth / 2; body.castShadow = true; g.add(body); }
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0.1, transparent: true });
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(width, h), mat); face.position.z = 0.002; g.add(face);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(width, h), mat); face.position.z = 0.002; g.add(face); if (P) face.visible = false;
   const u = { dev, group: g, h, width, map: portMap(svg), sig: '', busy: false };
   u.refresh = async () => {
     const s = sigOf(dev, net); if (s === u.sig || u.busy) return; u.busy = true; u.sig = s;
-    const svg2 = deviceArt(dev, net); u.map = portMap(svg2);
-    const c = await svgToCanvas(svg2); u.busy = false; if (!c) return;
-    if (mat.map) mat.map.dispose(); mat.map = new THREE.CanvasTexture(c); mat.map.colorSpace = THREE.SRGBColorSpace; mat.map.anisotropy = 8; mat.needsUpdate = true;
+    const svg2 = P ? deviceArt(dev, net, P.rack) : deviceArt(dev, net); u.map = portMap(svg2);
+    let c = null; try { c = P ? await panelCanvas(svg2, panelSrc(P.faces[P.rack])) : await svgToCanvas(svg2); } catch { /* rasm yuklanmadi — keyingi safar */ } u.busy = false; if (!c) return;
+    if (mat.map) mat.map.dispose(); mat.map = texOf(c); if (P) { mat.emissive.set(0xffffff); mat.emissiveMap = mat.map; mat.emissiveIntensity = 0.32; } mat.needsUpdate = true; face.visible = true;
   };
-  u.portLocal = name => { const p = u.map.get(name) || [0.5, 0.5]; return new THREE.Vector3((p[0] - 0.5) * width, (0.5 - p[1]) * h, 0.012); };
+  // old tomonda bo'lmagan portlar (server NIC, switch konsoli) — kabel shkaf yonidan orqaga o'tadi
+  u.portLocal = name => { const p = u.map.get(name); if (!p && P) { const k = [...name].reduce((a, c) => a + c.charCodeAt(0), 0) % 3; return new THREE.Vector3(0.236, (k - 1) * h * 0.2, 0.004); } const q = p || [0.5, 0.5]; return new THREE.Vector3((q[0] - 0.5) * width, (0.5 - q[1]) * h, 0.012); };
   u.portWorld = name => g.localToWorld(u.portLocal(name));
   u.refresh();
   return u;
+}
+// qurilma bo'lmagan shkaf jihozi (patch panel, UPS, organayzer, yopqich)
+export function decorPanel(parent, id, depth) {
+  const P = PANELS[id], s = faceSize(P, P.faces[0]), h = P.w * s[1] / s[0], g = new THREE.Group(); parent.add(g); const d = P.deep || depth || 0.08;
+  if (id !== 'cable1u' && id !== 'blank1u') chassis(g, P, h, d, false);
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.15, transparent: true }), f = new THREE.Mesh(new THREE.PlaneGeometry(P.w, h), mat); f.position.z = 0.002; f.visible = false; g.add(f);
+  loadPanel(panelSrc(P.faces[0])).then(im => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); mat.map = texOf(c); mat.emissive.set(0xffffff); mat.emissiveMap = mat.map; mat.emissiveIntensity = 0.28; mat.needsUpdate = true; f.visible = true; }).catch(() => {});
+  return { group: g, h };
 }
 
 export function buildDevices(scene, world, net) {
@@ -175,14 +215,10 @@ export function buildDevices(scene, world, net) {
   const hinge = new THREE.Group(); hinge.position.set(W2 / 2, 0, 0.02); hinge.rotation.y = -Math.PI * 0.62; glass.position.set(0, H2 / 2, (W2 - 0.04) / 2); hinge.add(glass); rack2.add(hinge);
   const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.03, H2 - 0.08, 0.03), cabM); doorFrame.position.set(0, H2 / 2, W2 - 0.05); hinge.add(doorFrame);
   world.colliders.push({ x0: 7.8, x1: 8.88, z0: -0.15, z1: 0.55 });
-  const r2u = [['R2', 1.62, 0x2b333e, 0.36], ['SW2', 1.4, 0x2c3b4e, 0.3], ['Server0', 1.08, 0xc0c6ce, 0.7]];
-  for (const [n, y, col, dep] of r2u) { const u = mountUnit(rack2, net.byName(n), net, 0.48, dep, col); u.group.position.y = y; units.push(u); }
-  // patch-panel va UPS (bezak)
-  const pp = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.045, 0.1), new THREE.MeshStandardMaterial({ color: 0x111827 })); pp.position.set(0, 1.52, -0.05); rack2.add(pp);
-  for (let i = 0; i < 24; i++) { const j = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.01, 0.005), new THREE.MeshBasicMaterial({ color: 0x0b0f14 })); j.position.set(-0.2 + i * 0.0175, 1.52, 0.002); rack2.add(j); }
-  const ups = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.18, 0.6), new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.3, roughness: 0.5 })); ups.position.set(0, 0.2, -0.3); rack2.add(ups);
-  const upsL = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.04), new THREE.MeshBasicMaterial({ color: 0x22c55e })); upsL.position.set(0.15, 0.22, 0.001); rack2.add(upsL);
-  const fans = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.MeshBasicMaterial({ color: 0x0f172a })); fans.position.set(0, 0.55, 0.001); rack2.add(fans);
+  const U1 = 0.04445, u0 = 1.66, at = k => u0 - k * U1;                 // k — yuqoridan nechanchi U
+  for (const [n, k, dep] of [['R2', 2, 0.3], ['SW2', 4, 0.26], ['Server0', 9, 0.72]]) { const u = mountUnit(rack2, net.byName(n), net, 0.48, dep, 0x2b333e); u.group.position.y = at(k); units.push(u); }
+  for (const [id, k] of [['patch24', 0], ['cable1u', 1], ['cable1u', 3], ['blank1u', 5], ['blank1u', 6], ['blank1u', 7], ['blank1u', 8], ['blank1u', 10], ['blank1u', 11]]) decorPanel(rack2, id, 0.06).group.position.y = at(k);
+  decorPanel(rack2, 'ups1500').group.position.y = 0.2;
   rackItem('rack2', 'Server shkafi (R2, SW2, Server0)', ['R2', 'SW2', 'Server0'], V(6.85, 0, 0.2), V(7.85, 1.35, 0.2));
   const sItem = items.find(i => i.id === 'rack2'); sItem.console = 'Server0';
   return { items, units };

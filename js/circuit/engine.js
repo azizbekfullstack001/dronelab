@@ -96,11 +96,11 @@ function solveDense(A, b, n) {
 // Element: { t: 'R'|'V'|'I'|'D'|'S', a, b (tugunlar), r, e, von, rs, fn, key }
 // Element toki a→b: i = g·(Va − Vb) − ieq
 export class Solver {
-  constructor(count) { this.count = count; this.v = new Float64Array(count); this.dOn = new Map(); this.sOn = new Map(); this.used = new Map(); }
+  constructor(count) { this.count = count; this.v = new Float64Array(count); this.dOn = new Map(); this.sOn = new Map(); this.oa = new Map(); this.used = new Map(); }
   solve(els) {
     const used = new Map(); let n = 0;
     const id = net => { if (net <= 0) return -1; let k = used.get(net); if (k === undefined) { k = n++; used.set(net, k); } return k; };
-    for (const e of els) { e.ia = id(e.a); e.ib = id(e.b); }
+    for (const e of els) { e.ia = id(e.a); e.ib = id(e.b); if (e.t === 'OA') { e.ip = id(e.p); e.im = id(e.m); } }
     const V = net => net <= 0 ? 0 : (used.has(net) ? this.v[net] : 0);
     for (const e of els) {
       if (e.t === 'D' && !this.dOn.has(e.key)) this.dOn.set(e.key, false);
@@ -111,6 +111,11 @@ export class Solver {
       A = new Float64Array(n * n); z = new Float64Array(n);
       for (let k = 0; k < n; k++) A[k * n + k] = GMIN;
       for (const e of els) {
+        if (e.t === 'OA') {
+          const st = this.oa.get(e.key) || 'lin', g = 1 / e.r, o = e.ia; e.g = g;
+          if (o >= 0) { A[o * n + o] += g; if (st === 'lin') { const k = g * e.A; if (e.ip >= 0) A[o * n + e.ip] -= k; if (e.im >= 0) A[o * n + e.im] += k; } else z[o] += g * (st === 'hi' ? e.hi : e.lo); }
+          continue;
+        }
         let g = 0, ieq = 0;
         if (e.t === 'R') g = 1 / e.r;
         else if (e.t === 'V') { g = 1 / e.r; ieq = g * e.e; }
@@ -127,6 +132,11 @@ export class Solver {
       for (const [net, k] of used) this.v[net] = x[k];
       let changed = false;
       for (const e of els) {
+        if (e.t === 'OA') {
+          const E = e.A * (V(e.p) - V(e.m)), st = E > e.hi ? 'hi' : E < e.lo ? 'lo' : 'lin', old = this.oa.get(e.key) || 'lin';
+          if (st !== old) { this.oa.set(e.key, st); changed = true; }
+          continue;
+        }
         if (e.t === 'D') {
           const vd = V(e.a) - V(e.b), on = this.dOn.get(e.key);
           if (on && (vd - e.von) < -1e-9) { this.dOn.set(e.key, false); changed = true; }
@@ -139,6 +149,7 @@ export class Solver {
       if (!changed) break;
     }
     for (const e of els) {
+      if (e.t === 'OA') { const st = this.oa.get(e.key) || 'lin', E = st === 'hi' ? e.hi : st === 'lo' ? e.lo : e.A * (V(e.p) - V(e.m)); e.i = (E - V(e.a)) / e.r; continue; }
       if (e.t === 'D' && !this.dOn.get(e.key)) e.i = 0;
       else e.i = e.g * (V(e.a) - V(e.b)) - e.ieq;
     }

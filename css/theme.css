@@ -1,0 +1,22 @@
+/* Tun rejimi: sahifa ranglari teskarilanadi, rasm/video/canvas esa asl holiga qaytariladi (3D sahna va chizmalar buzilmaydi). */
+html.dark { filter: invert(1) hue-rotate(180deg); background: #fff; color-scheme: dark; }
+html.dark img, html.dark video, html.dark picture, html.dark iframe, html.dark canvas, html.dark .keepc, html.dark model-viewer { filter: invert(1) hue-rotate(180deg); }
+/* 3D xonalar: tunda biroz xiraroq */
+html.dark canvas#c3d, html.dark canvas#canvas.three, html.dark canvas.three { filter: brightness(.8) invert(1) hue-rotate(180deg); }
+/* sxema chizmasi: detallar o'z rangida, fon esa qorong'i */
+html.dark .board svg { filter: invert(1) hue-rotate(180deg); }
+html.dark .remote-cursor i, html.dark .av2, html.dark .auth-chip .av { filter: invert(1) hue-rotate(180deg); }
+html.dark ::selection { background: #7a5200; }
+/* tarmoq labi: til tanlagichi umumiy boshqaruvga ko'chdi */
+#langSel { display: none !important; }
+@media print { html.dark { filter: none; } }
+/* asli qorong'i bo'lgan paneller: tun rejimida ham qorong'i qoladi */
+html.dark .top, html.dark #mis > header { filter: invert(1) hue-rotate(180deg); }
+/* server xonasi: qorong'i va rasmli bo'laklar asl rangida (ichidagi rasm ikki marta teskarilanmaydi) */
+html.dark :is(.bg-hud, .bld-belt, .bld-h, .bld-item .pic, .bld-rack, .bld-stage, .tj) { filter: invert(1) hue-rotate(180deg); }
+html.dark :is(.bld-belt, .bld-item .pic, .bld-rack, .bld-stage) img { filter: none; }
+/* qurilma panellari (haqiqiy rasm) */
+html.dark svg.devart { filter: invert(1) hue-rotate(180deg); }
+html.dark :is(.dv-out, .dv-tv, .dv-thing > div) { filter: invert(1) hue-rotate(180deg); }
+/* kabel simlari rangi: rang — topshiriqning o'zi, tungi rejimda ham asl holida qoladi */
+html.dark :is(.cr3-pins i, .cr3-wires i, .cr3-std i, .cr3-test, .wire-b i, .pin i, .stdref .sw) { filter: invert(1) hue-rotate(180deg); }

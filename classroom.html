@@ -47,11 +47,15 @@
   /* maslahat */
   #hint { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: rgba(17,24,39,.86); color: #fff; border-radius: 10px; padding: 9px 16px; font-size: 14px; z-index: 9; pointer-events: none; opacity: 0; transition: opacity .2s; white-space: nowrap; }
   #hint.on { opacity: 1; }
+  @media (min-width: 861px) and (min-height: 521px) { #hint { bottom: 76px; } body:has(.bld-belt.on) #hint { bottom: 142px; } }
   kbd { display: inline-block; min-width: 22px; padding: 1px 6px; margin: 0 3px; border-radius: 5px; background: #fff; color: #111827; border: 1px solid #cbd5e1; border-bottom-width: 2px; font: 600 12px/1.5 var(--mono); text-align: center; }
   #hold { position: fixed; right: 14px; top: 64px; background: rgba(255,255,255,.96); border-radius: 10px; padding: 10px 14px; z-index: 9; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.2); display: none; max-width: 340px; }
   #hold.on { display: block; } #hold b i { display: inline-block; width: 26px; height: 6px; border-radius: 3px; vertical-align: middle; margin-right: 6px; }
-  #toast { position: fixed; left: 50%; top: 66px; transform: translateX(-50%); z-index: 30; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+  #toast { position: fixed; left: 50%; top: 66px; transform: translateX(-50%); z-index: 420; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
   #toast div { background: #111827; color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 13.5px; box-shadow: 0 6px 20px rgba(0,0,0,.3); animation: tin .25s ease both; }
+  .toasts { position: fixed; left: 50%; top: 66px; transform: translateX(-50%); z-index: 420; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; width: max-content; max-width: min(560px, calc(100vw - 24px)); }
+  body:has(.bg-hud.on) .toasts { top: 172px; } @media (max-width: 860px), (pointer: coarse) { body:has(.bg-hud.on) .toasts { top: 264px; } } @media (max-height: 520px) and (orientation: landscape) { body:has(.bg-hud.on) .toasts { top: 128px; left: 46%; } }
+  .toast { background: #111827; color: #fff; padding: 10px 16px; border-radius: 8px; font: 600 14.5px/1.35 Archivo, system-ui, sans-serif; box-shadow: 0 6px 20px rgba(0,0,0,.35); animation: tin .25s ease both; } .toast.ok { background: #166534; } .toast.warn { background: #92400e; } .toast.err { background: #991b1b; }
   #toast div.ok { background: #166534; } #toast div.warn { background: #92400e; }
   @keyframes tin { from { opacity: 0; transform: translateY(-6px); } }
   /* modal (port tanlash, kabel tanlash) */
@@ -66,6 +70,11 @@
   .pbtn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 6px; padding: 6px 9px; cursor: pointer; font: 13px var(--ui); text-align: left; }
   .pbtn small { color: #6b7280; font-size: 11.5px; } .pbtn:hover:not(:disabled) { border-color: #2563eb; background: #eff6ff; }
   .pbtn.used { background: #fef3c7; border-color: #f59e0b; } .pbtn.used small { color: #92400e; }
+  .pwrap { display: flex; align-items: stretch; gap: 0; } .pwrap .pbtn { border-radius: 6px 0 0 6px; flex: 1; }
+  .pdel { width: 32px; border: 1px solid #f59e0b; border-left: 0; background: #fff7ed; color: #b42318; font: 700 14px/1 sans-serif; cursor: pointer; border-radius: 0 6px 6px 0; } .pdel:hover { background: #fee4e2; }
+  .cblist { display: grid; gap: 6px; } .cbrow { display: flex; align-items: center; gap: 10px; padding: 7px 9px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; }
+  .cbrow > i { width: 10px; height: 28px; border-radius: 3px; flex: none; } .cbrow > div { flex: 1; min-width: 0; } .cbrow b { display: block; font-size: 13px; } .cbrow small { color: #64748b; font-size: 12px; }
+  .cbrow.bad { border-color: #fda29b; background: #fef3f2; } .cbrow .pdel { border: 1px solid #fda29b; border-radius: 6px; height: 30px; }
   .pbtn:disabled { opacity: .45; cursor: not-allowed; }
   .cbtn { display: flex; gap: 14px; align-items: center; width: 100%; border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; font: 14px var(--ui); text-align: left; }
   .cbtn:hover { border-color: #2563eb; background: #eff6ff; } .cbtn i { width: 54px; height: 10px; border-radius: 5px; flex: none; } .cbtn small { display: block; color: #6b7280; margin-top: 2px; }
@@ -214,15 +223,22 @@
     #mis { left: 0; right: 0; top: auto; bottom: 0; width: auto !important; border-radius: 12px 12px 0 0; display: flex; flex-direction: column; max-height: 52dvh; }
     #mis ol { max-height: none; flex: 1; overflow: auto; }
     #misOpen { left: 8px; top: 56px; padding: 8px 12px; }
-    #hint { bottom: 210px; max-width: calc(100% - 20px); text-align: center; font-size: 13px; padding: 7px 12px; }
+    #hint { bottom: 236px; max-width: calc(100% - 20px); width: max-content; white-space: normal; line-height: 1.7; text-align: center; font-size: 13px; padding: 7px 12px; }
     .dlg, .dlg.wide { width: 100vw; max-width: 100vw; max-height: 100dvh; height: 100dvh; border-radius: 0; }
     .dlg .body { flex: 1; }
     #help .dlg { height: auto; max-height: 90dvh; border-radius: 10px; width: calc(100vw - 16px); }
     input, select, textarea { font-size: 16px; }
   }
 </style>
+<script>try{var __t=localStorage.getItem("lab.theme");if(__t==="dark"||(__t===null&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
+<link rel="stylesheet" href="css/theme.css">
+<style>
+  /* telefon: yordam satri asboblar paneli va yo'riqnomani yopmaydi */
+  @media (pointer: coarse) and (orientation: portrait), (max-width: 860px) and (orientation: portrait) { #hint { bottom: 232px !important; font-size: 12.5px !important; } .bld-belt { bottom: calc(302px + env(safe-area-inset-bottom, 0px)) !important; } }
+  @media (max-height: 520px) and (orientation: landscape) { .bld-belt { left: 42.5% !important; gap: 4px !important; padding: 4px !important; } .bld-belt .carry { font-size: 0 !important; padding: 2px 4px !important; } .bld-belt .carry img { width: 96px !important; } #hint { bottom: 68px !important; left: 42.5% !important; max-width: calc(100vw - 424px) !important; width: max-content; white-space: normal; font-size: 12px !important; line-height: 1.6; text-align: center; padding: 4px 10px !important; } }
+</style>
 </head>
-<body>
+<body class="has-3d">
 <canvas id="c3d" tabindex="0"></canvas>
 <div class="top">
   <img src="img/oxu-logo.webp" alt="OXU">
@@ -283,5 +299,6 @@
 </div>
 <div id="load"><div><img src="img/oxu-logo.webp" alt=""><h2 style="margin:14px 0 4px;font:700 22px Georgia,serif">Osiyo Xalqaro Universiteti</h2><div style="opacity:.8">Kompyuter tarmoqlari laboratoriyasi yuklanmoqda…</div><div class="pb"><i id="loadBar"></i></div><div id="loadTxt" style="font-size:12px;opacity:.7"></div></div></div>
 <script type="module" src="js/oxu/main.js"></script>
+<script type="module" src="js/common/social.js"></script>
 </body>
 </html>

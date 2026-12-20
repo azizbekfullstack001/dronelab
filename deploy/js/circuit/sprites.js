@@ -62,7 +62,7 @@ const img = (r, ex = '') => `<image href="${r.url}" x="${r.x}" y="${r.y}" width=
 export function initSprites(PARTS, ready) {
   onReady = (() => { let t = 0; return () => { clearTimeout(t); t = setTimeout(ready, 60); }; })();
   for (const [type, def] of Object.entries(PARTS)) {
-    if (def.artBody) continue;
+    if (def.artBody || def.svgOnly) continue;
     def.artBody = def.body;
     def.body = p => { p.__def = def; const r = request(p); return r ? img(r) : def.artBody(p); };
   }

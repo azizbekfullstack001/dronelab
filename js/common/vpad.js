@@ -7,9 +7,12 @@ const CSS = `
 .vpad .dp .up { grid-column: 2; grid-row: 1; } .vpad .dp .lf { grid-column: 1; grid-row: 2; } .vpad .dp .dn { grid-column: 2; grid-row: 2; } .vpad .dp .rt { grid-column: 3; grid-row: 2; }
 .vpad button { border: 1.5px solid #0f1e2e; background: rgba(255, 255, 255, .92); color: #0f1e2e; font: 800 15px/1 Archivo, "Segoe UI", sans-serif; border-radius: 4px; touch-action: none; padding: 0; cursor: pointer; }
 .vpad button.down { background: #0f1e2e; color: #fff; }
-.vpad .act { display: grid; grid-template-columns: repeat(2, 76px); gap: 6px; pointer-events: auto; }
+.vpad .act { margin-left: auto; display: grid; grid-template-columns: repeat(2, 76px); gap: 6px; pointer-events: auto; }
 .vpad .act button { height: 48px; font-size: 13px; }
 .vpad .act button.main { background: #0b5fff; color: #fff; grid-column: 1 / -1; height: 54px; font-size: 15px; }
+.vpad.oxu-pad { position: fixed; bottom: calc(62px + env(safe-area-inset-bottom, 0px)); padding: 0 calc(12px + env(safe-area-inset-right, 0px)) 0 0; }
+.vpad.oxu-pad .act button { border-radius: 10px; border-width: 1px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+@media (orientation: landscape) and (max-height: 520px) { .vpad.oxu-pad { bottom: calc(52px + env(safe-area-inset-bottom, 0px)); } .vpad.oxu-pad .act { grid-template-columns: 92px 74px 74px; } .vpad.oxu-pad .act button { height: 44px; } .vpad.oxu-pad .act button.main { grid-column: 1; grid-row: 1 / span 2; height: auto; } }
 .vpad .mid { display: grid; grid-auto-flow: column; gap: 6px; width: 100%; justify-content: center; order: -1; margin-bottom: 8px; pointer-events: auto; }
 .vpad .mid button { height: 40px; padding: 0 12px; font: 700 12.5px Archivo, "Segoe UI", sans-serif; }
 `;
