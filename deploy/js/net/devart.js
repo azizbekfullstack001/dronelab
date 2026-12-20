@@ -3,6 +3,7 @@
 import { shortIf, nic, isOn, portKind } from './engine.js';
 import { iotIconURL } from './iconsiot.js';
 import { iotActive } from './iot.js';
+import { panelOf, panelSrc, faceSize, facePort } from './panels.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 let U = 0;
@@ -59,7 +60,7 @@ function routerArt(d, net) {
     const x = 146 + i * 92, y = 54;
     A.add(`<rect x="${x}" y="${y}" width="86" height="34" rx="2" fill="${mods[i] ? '#1f2a38' : old ? '#bdb8aa' : '#323a46'}" stroke="#0b0f14"/>`);
     if (!mods[i]) A.add(screw(x + 7, y + 17) + screw(x + 79, y + 17) + T(x + 43, y + 21, isr4 ? 'NIM' : 'EHWIC ' + i, 8, old ? '#4b5563' : '#6b7280', 400, 'middle'));
-    else { A.add(T(x + 4, y + 9, mods[i], 7, '#9ca3af')); const sp = ports.filter(p => p.name.includes(`/${isr4 ? i + 1 : i}/`) || (/PT/.test(d.model) && p.name.startsWith(/S/.test(mods[i]) ? `Serial${i + 2}` : `FastEthernet${i + 2}`))); sp.slice(0, 2).forEach((p, k) => port(A, net, p, x + 6 + k * 42, y + 13, '', lc, false)); }
+    else { A.add(T(x + 4, y + 9, mods[i], 7, '#9ca3af')); const sp = ports.filter(p => p.name.includes(`/${isr4 ? i + 1 : i}/`) || (/PT/.test(d.model) && p.name.startsWith(/S/.test(mods[i]) ? `Serial${i + 2}` : `FastEthernet${i + 2}`))); if (mods[i] === 'HWIC-AP-AG-B') A.add([14, 62].map(dx => `<rect x="${x + dx}" y="${y + 4}" width="9" height="25" rx="4" fill="#0b0f14" stroke="#6b7280"/>`).join('') + `<circle cx="${x + 43}" cy="${y + 22}" r="3" fill="${on && sp[0] && sp[0].adminUp ? '#22c55e' : '#3b434e'}"/>`); else if (sp.length > 2) { const half = sp.length > 4 ? 4 : sp.length, w = 18; sp.forEach((p, k) => { const l = net.portLed(p), c = { green: '#22c55e', amber: '#f59e0b', red: '#ef4444', console: '#38bdf8' }[l] || '#3b434e', r = Math.floor(k / half), h = sp.length > 4 ? 9 : 14; A.add(`<g data-port="${p.name}"><title>${p.name}</title><rect x="${x + 6 + (k % half) * 20}" y="${y + 12 + r * 10}" width="${w}" height="${h}" rx="1" fill="#0b0f14" stroke="${p.link ? c : '#6b7280'}"/><circle cx="${x + 6 + (k % half) * 20 + w - 3}" cy="${y + 15 + r * 10}" r="1.6" fill="${c}"/></g>`); }); } else sp.slice(0, 2).forEach((p, k) => port(A, net, p, x + 6 + k * 42, y + 13, '', lc, false)); }
   }
   // o'rnatilgan portlar
   const builtin = ports.filter(p => !mods.length || !/\/\d+\/\d+$/.test(p.name) || /^GigabitEthernet0\/0\/\d$/.test(p.name)).filter(p => !/^Serial/.test(p.name) || !mods.length);
@@ -162,7 +163,7 @@ function homeArt(d, net) {
 function apArt(d, net) {
   const W = 520, H = 200, A = mk(W, H), p = [...d.ifaces.values()].find(x => x.kind !== 'radio'), on = isOn(d), cl = [...d.ifaces.values()].filter(x => x.kind === 'radio' && x.link).length;
   A.add(`<ellipse cx="200" cy="100" rx="140" ry="62" fill="${A.g('b', [[0, '#f8fafc'], [1, '#cbd5e1']])}" stroke="#94a3b8" stroke-width="2" ${A.sh}/><ellipse cx="200" cy="96" rx="110" ry="44" fill="none" stroke="#e2e8f0" stroke-width="2"/><circle cx="200" cy="100" r="7" fill="${on ? '#22c55e' : '#94a3b8'}"/>`);
-  A.add(T(200, 130, d.model, 10, '#334155', 600, 'middle') + T(200, 146, `SSID: ${d.ap.ssid} · mijozlar: ${cl}`, 9, '#475569', 400, 'middle'));
+  A.add(T(200, 130, d.model, 10, '#334155', 600, 'middle') + T(200, 146, `SSID: ${d.ex.lap || d.ex.mer ? (d.bss || []).map(x => x.ssid).join(', ') || 'kontroller kutilmoqda' : d.ap.ssid} · mijozlar: ${cl}`, 9, '#475569', 400, 'middle'));
   A.add(`<rect x="370" y="70" width="130" height="64" rx="6" fill="#1f2937"/>${T(380, 86, 'Orqa panel', 8, '#9ca3af')}`);
   if (p) port(A, net, p, 384, 96, p.name, '#cbd5e1', false);
   pwrBtn(A, d, 470, 104, false);
@@ -195,9 +196,45 @@ function iotArt(d, net) {
   pwrBtn(A, d, 430, 84, false);
   return A.done();
 }
-export function deviceArt(d, net) {
+// ---------------- haqiqiy panel fotosurati / chizmasi + jonli chiroqlar ----------------
+// face berilsa — faqat shu tomon (3D teksturasi uchun); bo'lmasa hamma tomonlar ustma-ust va rasmda yo'q portlar uchun alohida qator
+function panelArt(d, net, P, face) {
+  const W = 1000, F = face != null ? [P.faces[face]] : P.faces, solo = face != null, on = isOn(d), cap = solo ? 0 : 17, main = nic(d);
+  const all = [...(d.console ? [d.console] : []), ...[...d.ifaces.values()].filter(p => p.kind !== 'radio'), ...(d.rs232 ? [d.rs232] : [])];
+  const nicIs = p => d.type === 'server' && p === main && p.kind !== 'wireless', where = p => F.findIndex(f => facePort(f, p.name, nicIs(p)));
+  const rest = solo ? [] : all.filter(p => where(p) < 0);
+  const hs = F.map(f => { const s = faceSize(P, f); return W * s[1] / s[0]; });
+  const H = hs.reduce((a, b) => a + b + cap, 0) + (F.length - 1) * (solo ? 0 : 10) + (rest.length ? 62 : 0), A = mk(W, Math.round(H * 100) / 100);
+  let y0 = 0;
+  F.forEach((f, k) => {
+    if (!solo) { A.add(`<text x="2" y="${y0 + 12}" font-family="Segoe UI, Arial" font-size="11" font-weight="600" fill="#5a6b7a">${k ? f.cap : `${P.title} — ${f.cap}`}</text>`); y0 += cap; }
+    const h = hs[k], L = f.ls || [0.006, 0.04], lw = L[0] * W, lh = L[1] * h;
+    A.add(`<image href="${panelSrc(f)}" x="0" y="${y0}" width="${W}" height="${h}" preserveAspectRatio="none"/>`);
+    const led = (x, y, c) => A.add(c ? `<rect x="${x * W - lw}" y="${y0 + y * h - lh}" width="${lw * 2}" height="${lh * 2}" rx="${lh}" fill="${c}" opacity=".35" filter="blur(1.4px)"/><rect x="${x * W - lw / 2}" y="${y0 + y * h - lh / 2}" width="${lw}" height="${lh}" rx="${Math.min(lw, lh) / 3}" fill="${c}"/>` : `<rect x="${x * W - lw / 2}" y="${y0 + y * h - lh / 2}" width="${lw}" height="${lh}" rx="${Math.min(lw, lh) / 3}" fill="#20262c" opacity=".8"/>`);
+    for (const p of all) {
+      const q = facePort(f, p.name, nicIs(p)); if (!q) continue; const st = !p.link ? 'none' : p === d.console ? 'console' : net.portLed(p), x = (q.x - q.w / 2) * W, y = y0 + (q.y - q.h / 2) * h, w = q.w * W, hh = q.h * h;
+      A.add(`<g class="dport"><title>${p.name}${p.link ? ' — ulangan' : " — bo'sh"}</title><rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="1" fill="${p.link ? '#cfe0ee' : '#000'}" fill-opacity="${p.link ? 0.82 : 0}" ${p.link ? 'stroke="#5f7386" stroke-width=".6"' : ''}/>${p.link ? `<rect x="${x + w * 0.28}" y="${y + hh * 0.3}" width="${w * 0.44}" height="${hh * 0.4}" fill="#8fa3b5"/>` : ''}</g>`);
+      for (const [lx, ly] of q.led || []) led(lx, ly, st === 'none' || !on ? null : LEDC[st]);
+    }
+    for (const [x, y] of f.sys || []) led(x, y, on ? '#22c55e' : null);
+    if (f.pwr && !solo) { const [x, y, w, hh] = f.pwr; A.add(`<g data-act="power" style="cursor:pointer"><title>Quvvat: ${on ? "yoqilgan — o'chirish uchun bosing" : "o'chiq — yoqish uchun bosing"}</title><rect x="${(x - w / 2) * W}" y="${y0 + (y - hh / 2) * h}" width="${w * W}" height="${hh * h}" rx="2" fill="${on ? '#22c55e' : '#ef4444'}" fill-opacity=".28" stroke="${on ? '#22c55e' : '#ef4444'}" stroke-width="1.2"/></g>`); }
+    y0 += h + (solo ? 0 : 10);
+  });
+  if (!solo) {
+    if (rest.length) {
+      A.add(`<rect x="0" y="${y0 + 2}" width="${W}" height="56" rx="3" fill="#2a313a"/>${T(10, y0 + 18, 'Orqa tomon va modullar', 10, '#aab6c2')}`);
+      rest.forEach((p, i) => port(A, net, p, 190 + i * 62, y0 + 16, p === d.console ? 'CONSOLE' : shortIf(p.name), '#d1d9e0'));
+    }
+    if (!F.some(f => f.pwr)) pwrBtn(A, d, W - 34, rest.length ? y0 + 12 : 1, false);
+  }
+  return A.done();
+}
+export function deviceArt(d, net, face) {
+  const P = panelOf(d); if (P && (d.type !== 'server' || !d.iot)) return panelArt(d, net, P, face);
   if (d.iot) return iotArt(d, net);
   if (d.home) return homeArt(d, net);
+  if (d.wlc) return boxArt(d, net, { c1: '#3a4656', c2: '#171c24', tc: '#e2e8f0', sub: 'Wireless LAN Controller' });
+  if (d.type === 'mcu') return boxArt(d, net, { c1: '#0f766e', c2: '#134e4a', tc: '#ecfeff', sub: 'Mikrokontroller platasi' }); if (d.type === 'thing') return boxArt(d, net, { c1: '#f8fafc', c2: '#cbd5e1', sub: 'IoT komponenti' });
   if (d.fw) return asaArt(d, net);
   if (d.type === 'router') return routerArt(d, net);
   if (d.type === 'switch') return switchArt(d, net);

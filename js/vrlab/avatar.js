@@ -6,6 +6,7 @@
 // API eski RiggedStudent bilan bir xil: load, reach, lookAt, walk, lean, update, handWorld, eyeWorld, bones.head, root.
 import * as THREE from 'three';
 import { loadGLBScene } from './glb.js';
+import { Gait } from './gait.js';
 
 const HEIGHT = 1.68;
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
@@ -41,9 +42,10 @@ export class AvatarStudent {
     // balandlikni moslash
     root.updateMatrixWorld(true);
     const top = wp(byName.HeadTop_End).y, foot = Math.min(wp(byName.LeftToe_End).y, wp(byName.LeftFoot).y - 0.08);
-    const s = HEIGHT / (top - foot); root.scale.setScalar(s); root.position.y = -foot * s; this.baseY = root.position.y;
+    const s = (this.height || HEIGHT) / (top - foot); root.scale.setScalar(s); root.position.y = -foot * s; this.baseY = root.position.y;
     this.root.add(root); this.model = root;
     const B = n => byName[n];
+    this.eyes = [B('LeftEye'), B('RightEye')].filter(Boolean);
     this.bones = { hips: B('Hips'), spine: B('Spine'), spine1: B('Spine1'), spine2: B('Spine2'), neck: B('Neck'), head: B('Head'), headTop: B('HeadTop_End') };
     for (const s of ['Left', 'Right']) {
       const k = s[0] === 'L' ? 'L' : 'R';
@@ -51,16 +53,32 @@ export class AvatarStudent {
       this['fing' + k] = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'].map(f => [1, 2, 3, 4].map(i => B(`${s}Hand${f}${i}`)));
     }
     this.all = []; root.traverse(o => { if (o.isBone) this.all.push(o); });
+    root.updateMatrixWorld(true); { const U = this.bones.upR, F = this.bones.foR, H = this.bones.haR; this.armLen = wp(U).distanceTo(wp(F)) + wp(F).distanceTo(wp(H)); }
+    this.assist = 0;
     this.rest = this.all.map(b => b.quaternion.clone());
     this.arms = { R: { target: null, cur: null, w: 0, grip: 0, gripCur: 0 }, L: { target: null, cur: null, w: 0, grip: 0, gripCur: 0 } };
     this.walk = { phase: 0, speed: 0 }; this.sit = 0; this.lean = 0; this.leanCur = 0; this.look = null; this.lookCur = new THREE.Vector3(0, 0, 1);
-    this.ready = true; this.update(0);
+    this.gait = new Gait(this); this.ready = true; this.update(0);
     return this;
   }
   reach(side, p, grip = 0) { const a = this.arms[side]; a.target = p ? p.clone() : null; a.grip = grip; }
   lookAt(p) { this.look = p ? p.clone() : null; }
+  // mushtning ichidagi ushlash nuqtasi va o'qlar (dunyo koordinatalarida): finger — bilakdan barmoqlar tomon,
+  // axis — kaft bo'ylab jimjiloqdan ko'rsatkich barmoq tomon (asbob shu tomondan chiqib turadi), palm — kaft yuzasi normali
+  gripFrame(s) {
+    const f = this['fing' + s], H = wp(this.bones['ha' + s]), M = wp(f[2][0]), I = wp(f[1][0]), K = wp(f[4][0]), T = wp(f[0][1]);
+    const finger = M.clone().sub(H).normalize(), axis = I.clone().sub(K); axis.addScaledVector(finger, -axis.dot(finger)).normalize();
+    const palm = new THREE.Vector3().crossVectors(finger, axis).normalize();
+    const mid = I.clone().add(K).multiplyScalar(0.5); if (T.clone().sub(mid).dot(palm) < 0) palm.negate();   // kaft — bosh barmoq tomonda
+    const pos = H.clone().lerp(M, 0.6).addScaledVector(palm, 0.032).addScaledVector(axis, -0.01);
+    return { pos, finger, axis, palm };
+  }
   handWorld(s) { const f = this['fing' + s]; return wp(f[2][0]).add(wp(f[0][1])).multiplyScalar(0.5).add(wp(this.bones['ha' + s])).multiplyScalar(0.5).add(new THREE.Vector3(0, -0.02, 0)); }
-  eyeWorld() { return wp(this.bones.head).add(new THREE.Vector3(0, 0.08, 0).add(this.fwd().multiplyScalar(0.09))); }
+  eyeWorld() {
+    // ko'z suyaklari bo'lsa — kamera ko'zlarning o'rtasidan biroz oldinda (bosh va soch ichida qolib ketmaydi), bo'lmasa eski usul
+    if (this.eyes.length === 2) { const m = wp(this.eyes[0]).add(wp(this.eyes[1])).multiplyScalar(0.5), hq = this.bones.head.getWorldQuaternion(new THREE.Quaternion()); return m.add(new THREE.Vector3(0, 0.01, 1).applyQuaternion(hq).multiplyScalar(0.11)); }
+    return wp(this.bones.head).add(new THREE.Vector3(0, 0.08, 0).add(this.fwd().multiplyScalar(0.09)));
+  }
   fwd() { return new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.quaternion); }
   right() { return new THREE.Vector3(-1, 0, 0).applyQuaternion(this.root.quaternion); }
   update(dt) {
@@ -72,9 +90,16 @@ export class AvatarStudent {
     const W = this.walk, sp = W.speed;
     // qadam fazasi bosib o'tilgan masofaga bog'liq (oyoq polda sirpanmaydi): bir to'liq sikl (2 qadam) ≈ 1.3 m
     if (W.adv != null) { W.phase += W.adv * (2 * Math.PI / (W.gait2 ? Math.max(0.6, 3.2 * Math.sin(W.amp || 0.42)) : (W.stride || 1.3))); W.adv = null; } else W.phase += dt * sp * 6.2;
-    const ph = W.phase, sw = Math.sin(ph) * sp, k1 = Math.max(0, Math.sin(ph)) * sp, k2 = Math.max(0, -Math.sin(ph)) * sp;
+    // tik turgan odam: qadamlar polga qadaladi (gait.js); o'tirish va sakrashda eski holatlar ishlaydi
+    const plant = !!W.plant && !(this.sit > 0.01) && !(this.air > 0.01); let gs = null;
+    if (W.plant) { if (plant) { gs = this.gait.update(dt); W.phase = this.gait.ph * 2 * Math.PI; } else this.gait.reset(); }
+    const ph = W.phase, sw = gs ? (gs.R - gs.L) / 2 : W.plant ? 0 : Math.sin(ph) * sp, k1 = Math.max(0, Math.sin(ph)) * sp, k2 = Math.max(0, -Math.sin(ph)) * sp;
     this.leanCur += (this.lean - this.leanCur) * Math.min(1, dt * 4);
-    const L = this.leanCur;
+    // qo'l nishonga yetmasa tana o'zi egiladi (haqiqiy odam stolga cho'zilganda bukilgani kabi)
+    let need = 0;
+    for (const sd of ['R', 'L']) { const ar = this.arms[sd]; if (ar.target && this.armLen) { const d = wp(B['up' + sd]).distanceTo(ar.cur || ar.target); need = Math.max(need, Math.min(1, Math.max(0, (d - this.armLen * 0.86) / 0.34))); } }
+    this.assist += (need * 0.55 - this.assist) * Math.min(1, dt * 3.5);
+    const L = Math.max(this.leanCur, this.assist);
     // --- qo'llarni dam olish holatiga tushirish (T-pozadan) ---
     for (const s of this.keepArmRest ? [] : ['R', 'L']) {
       const side = s === 'R' ? Rt.clone() : Rt.clone().negate();
@@ -83,7 +108,10 @@ export class AvatarStudent {
     }
     // --- oyoqlar: yurish ---
     let drop = Math.abs(Math.sin(ph)) * 0.028 * Math.min(1, sp);
-    if (W.gait2) {
+    if (W.plant) {
+      drop = 0;
+      if (gs) { rotWorld(B.hips, up, sw * 0.1); rotWorld(B.spine1, up, -sw * 0.16); rotWorld(B.spine, Rt, -0.09 * gs.run); }      // tos oldinga chiqqan oyoq bilan, yelka unga teskari buriladi
+    } else if (W.gait2) {
       // haqiqiy yurish fazalari: son sinusoida bo'yicha oldinga/orqaga (+ — oldinga); tayanch oyoq to'g'ri,
       // oldinga chiqayotgan (havodagi) oyoq tizzadan bukiladi; tana — oyoq polda qoladigan balandlikka tushadi
       const A = (W.amp || 0.42) * Math.min(1, sp), s1 = Math.sin(ph), c1 = Math.cos(ph);
@@ -98,6 +126,14 @@ export class AvatarStudent {
       rotWorld(B.knR, Rt, -(k2 * 0.85 + 0.08 * sp)); rotWorld(B.knL, Rt, -(k1 * 0.85 + 0.08 * sp));
       rotWorld(B.ftR, Rt, -k2 * 0.25); rotWorld(B.ftL, Rt, -k1 * 0.25);
     }
+    // yon qadam: oyoqlar yonga navbatma-navbat ochiladi, tizza biroz bukiladi, tos yonga chayqaladi
+    const lat = W.lat || 0;
+    if (!W.plant && Math.abs(lat) > 0.02) {
+      W.lph = (W.lph || 0) + dt * 9; const sl = Math.sin(W.lph), m = Math.abs(lat), sg = Math.sign(lat);
+      rotWorld(B.thR, F, sg * 0.22 * m * Math.max(0, sl)); rotWorld(B.thL, F, sg * 0.22 * m * Math.max(0, -sl));
+      rotWorld(B.knR, Rt, -0.35 * m * Math.max(0, sl)); rotWorld(B.knL, Rt, -0.35 * m * Math.max(0, -sl));
+      rotWorld(B.hips, F, -sg * 0.04 * m * sl); drop += 0.012 * m * Math.abs(sl);
+    }
     const Ai = Math.max(0, Math.min(1, this.air || 0));
     if (Ai > 0) { rotWorld(B.thR, Rt, 0.75 * Ai); rotWorld(B.thL, Rt, 0.55 * Ai); rotWorld(B.knR, Rt, -1.2 * Ai); rotWorld(B.knL, Rt, -1.0 * Ai); }   // sakrashda oyoqlar yig'iladi
     const St = Math.max(0, Math.min(1, this.sit || 0));
@@ -107,10 +143,11 @@ export class AvatarStudent {
       rotWorld(B.ftR, Rt, -0.05 * St); rotWorld(B.ftL, Rt, -0.05 * St);
     }
     this.model.position.y = this.baseY - (this.sitDrop ?? 0.2) * St - drop;   // qadamdagi ko'tarilish-tushish
+    if (gs) { this.root.updateMatrixWorld(true); this.model.position.y -= this.gait.pelvis(dt); this.root.updateMatrixWorld(true); }
     // --- tana: egilish (sondan) va yurishdagi chayqalish ---
-    rotWorld(B.hips, Rt, -L * 0.55); rotWorld(B.thR, Rt, L * 0.55); rotWorld(B.thL, Rt, L * 0.55);
+    rotWorld(B.hips, Rt, -L * 0.55); if (!gs) { rotWorld(B.thR, Rt, L * 0.55); rotWorld(B.thL, Rt, L * 0.55); }
     rotWorld(B.spine, Rt, -L * 0.25); rotWorld(B.spine1, Rt, -L * 0.15); rotWorld(B.spine2, Rt, -L * 0.1);
-    rotWorld(B.spine, up, sw * 0.08);
+    if (!gs) rotWorld(B.spine, up, sw * 0.08); else this.gait.solve(aim);
     // tik turganda oyoq tovonlari polda bo'lishi uchun egilishda tosni orqaga surish
     this.model.position.z = 0;
     // --- qo'llar: yurishda tebranish yoki IK ---
@@ -118,7 +155,11 @@ export class AvatarStudent {
       const a = this.arms[s];
       a.w += ((a.target ? 1 : 0) - a.w) * Math.min(1, dt * 6);
       if (a.target) a.cur = a.cur ? a.cur.lerp(a.target, Math.min(1, dt * 9)) : a.target.clone();
-      if (a.w < 0.01 || !a.cur) { rotWorld(B['up' + s], Rt, (s === 'R' ? 1 : -1) * sw * (this.armSwing ?? 0.35)); a.cur = a.w < 0.01 ? null : a.cur; }
+      // FK qo'l holati (masalan, boshqa o'yinchi kabel ushlaganda): yelka oldinga, tirsak bukiladi — IK siz, mesh cho'zilmaydi
+      const T = this.fk && this.fk[s] ? this.fk[s] : null, kk = Math.min(1, dt * 7);
+      a.fu = (a.fu || 0) + ((T ? T.up : 0) - (a.fu || 0)) * kk; a.ff = (a.ff || 0) + ((T ? T.fo : 0) - (a.ff || 0)) * kk; a.fi = (a.fi || 0) + ((T ? T.in || 0 : 0) - (a.fi || 0)) * kk;
+      const fkOn = Math.abs(a.fu) > 0.004 || Math.abs(a.ff) > 0.004;
+      if (a.w < 0.01 || !a.cur) { if (gs) { rotWorld(B['up' + s], Rt, (s === 'R' ? gs.L : gs.R) * (this.armSwing ?? 0.35) * (1.15 + 0.5 * gs.run) * (fkOn ? 0.15 : 1)); if (!fkOn) rotWorld(B['fo' + s], Rt, 0.14 * gs.m + 0.95 * gs.run); } else rotWorld(B['up' + s], Rt, (s === 'R' ? 1 : -1) * sw * (this.armSwing ?? 0.35) * (fkOn ? 0.15 : 1));   /* qo'l qarama-qarshi oyoq bilan birga chiqadi */ a.cur = a.w < 0.01 ? null : a.cur; if (fkOn) { rotWorld(B['up' + s], F, (s === 'R' ? 1 : -1) * a.fi); rotWorld(B['up' + s], Rt, a.fu); rotWorld(B['fo' + s], Rt, a.ff); } }
       else this.solveArm(s, a.cur, a.w);
       a.gripCur += (a.grip - a.gripCur) * Math.min(1, dt * 10);
       this.curl(s, 0.22 + a.gripCur * 0.75);
@@ -129,6 +170,7 @@ export class AvatarStudent {
       const f = F.clone(); const ang = f.angleTo(d); if (ang > 1.1) d.lerp(f, 1 - 1.1 / ang).normalize();
       this.lookCur.lerp(d, Math.min(1, dt * 5)).normalize();
     } else this.lookCur.lerp(F, Math.min(1, dt * 4)).normalize();
+    { const ang = F.angleTo(this.lookCur); if (ang > 0.9) this.lookCur.lerp(F, 1 - 0.9 / ang).normalize(); }   // bosh tanadan ko'p burilib ketmasin (tez burilganda ham bo'yin tabiiy qoladi)
     const headF = () => wp(B.headTop).sub(wp(B.head)).normalize();
     // bosh oldinga qaragan yo'nalish: bosh tepasiga perpendikulyar — burilishni bo'yin va bosh o'rtasida taqsimlaymiz
     const cur = new THREE.Vector3().copy(F).applyAxisAngle(Rt, 0).projectOnPlane(headF()).normalize();
@@ -159,7 +201,9 @@ export class AvatarStudent {
   curl(s, c) {
     const fing = this['fing' + s], ha = this.bones['ha' + s];
     const side = wp(fing[1][0]).sub(wp(fing[4][0])).normalize(), dir = wp(fing[2][0]).sub(wp(ha)).normalize();
-    const palm = new THREE.Vector3().crossVectors(dir, side).multiplyScalar(s === 'R' ? 1 : -1).normalize();
+    const palm = new THREE.Vector3().crossVectors(dir, side).normalize();
+    // kaft tomoni bosh barmoq bo'yicha aniqlanadi (har xil skeletlarda o'qlar teskari bo'lishi mumkin)
+    { const mid = wp(fing[1][0]).add(wp(fing[4][0])).multiplyScalar(0.5); if (wp(fing[0][1]).sub(mid).dot(palm) < 0) palm.negate(); }
     fing.forEach((ch, fi) => {
       for (let j = 0; j < 3; j++) {
         const b = ch[j], n = ch[j + 1]; if (!b || !n) continue;

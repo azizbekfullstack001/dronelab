@@ -2,6 +2,9 @@
 // Har bir qism: pinlar (10 px qadam = 2.54 mm), SVG ko'rinishi, elektr modeli (stamp) va simulyatsiyadan keyingi xatti-harakati (after).
 import * as ART from './art.js';
 import { EXTRA_PARTS } from './parts_extra.js';
+import { MORE_PARTS } from './parts_more.js';
+import { IC_PARTS } from './parts_ic.js';
+import { fmtSI } from './units.js';
 const R = (x, y, w, h, f, rx = 0, ex = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" ${ex}/>`;
 const C = (cx, cy, r, f, ex = '') => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${f}" ${ex}/>`;
 const T = (x, y, s, txt, f = '#fff', ex = '') => `<text x="${x}" y="${y}" font-size="${s}" fill="${f}" ${ex}>${txt}</text>`;
@@ -162,7 +165,7 @@ export const PARTS = {
   resistor: {
     name: 'Rezistor', cat: 'Asosiy', box: [-2, -8, 42, 8], info: "Tokni cheklaydi. Om qonuni: <b>I = U / R</b>. Rangli halqalar qiymatni bildiradi (masalan, qizil-qizil-jigarrang = 220 Ω). Quvvati 0.25 Vt: P = I²·R bundan oshsa, qizib kuyadi.",
     pins: [{ n: 'A', x: 0, y: 0 }, { n: 'B', x: 40, y: 0 }],
-    props: { r: { label: 'Qarshilik', type: 'select', def: 220, options: [10, 47, 100, 220, 330, 470, 1000, 2200, 4700, 10000, 47000, 100000, 1000000].map(v => [v, fmtOhm(v)]) } },
+    props: { r: { label: 'Qarshilik', type: 'num', def: 220, unit: 'Ω', min: 0.1, max: 1e9, presets: [10, 47, 100, 220, 330, 470, 1000, 2200, 4700, 10000, 47000, 100000, 1000000] } },
     body(p) {
       const [b1, b2, b3] = bands(p.props.r);
       return Ln(0, 0, 40, 0) + R(8, -5, 24, 10, '#e4c99a', 4, 'stroke="#b89a6a" stroke-width=".8"') + R(12, -5, 2.6, 10, b1) + R(16.5, -5, 2.6, 10, b2) + R(21, -5, 2.6, 10, b3) + R(27, -5, 2, 10, '#c9a227');
@@ -228,7 +231,7 @@ export const PARTS = {
   pot: {
     name: 'Potensiometr 10 kΩ', cat: 'Kirish', box: [-6, -32, 26, 0], interact: 'pot', info: "O'zgaruvchan rezistor. Chetki oyoqlar 5V va GND ga, o'rtadagi (surgich) Arduino analog piniga ulanadi — kuchlanish bo'luvchi. <code>analogRead()</code> 0…1023 qaytaradi. Simulyatsiyada sichqoncha g'ildiragi yoki o'ng paneldagi slayder bilan buraladi.",
     pins: [{ n: 'P1', x: 0, y: 0, label: '1-uch' }, { n: 'W', x: 10, y: 0, label: 'Surgich (o\'rta)' }, { n: 'P2', x: 20, y: 0, label: '2-uch' }],
-    props: { r: { label: 'Qarshilik', type: 'select', def: 10000, options: [[1000, '1 kΩ'], [10000, '10 kΩ'], [100000, '100 kΩ']] }, pos: { label: 'Burilish', type: 'range', min: 0, max: 1, step: 0.01, def: 0.5, live: true, fmt: v => Math.round(v * 100) + ' %' } },
+    props: { r: { label: 'Qarshilik', type: 'num', def: 10000, unit: 'Ω', min: 10, max: 1e7, presets: [1000, 5000, 10000, 50000, 100000] }, pos: { label: 'Burilish', type: 'range', hint: "0 — chap chekka, 1 — o'ng chekka; o'rtada chiqish kuchlanishi yarmiga teng.", min: 0, max: 1, step: 0.01, def: 0.5, live: true, fmt: v => Math.round(v * 100) + ' %' } },
     body: () => legs([[0, -5], [10, -5], [20, -5]]) + R(-6, -30, 32, 26, '#1e4fa8', 3) + C(10, -17, 10.5, '#e5e7eb', 'stroke="#9ca3af"'),
     dyn(p) { const a = (-135 + 270 * p.props.pos) * Math.PI / 180; return Ln(10, -17, 10 + Math.sin(a) * 8, -17 - Math.cos(a) * 8, '#111', 2.2); },
     stamp(S, p) { const r = p.props.r, k = p.props.pos; S.R('P1', 'W', Math.max(1, r * k), 'a'); S.R('W', 'P2', Math.max(1, r * (1 - k)), 'b'); },
@@ -238,7 +241,7 @@ export const PARTS = {
   ldr: {
     name: 'Fotorezistor (LDR)', cat: 'Sensorlar', box: [-1, -27, 21, 0], info: "Yorug'lik qancha ko'p bo'lsa, qarshiligi shuncha kichik (qorong'ida ≈ 100 kΩ, yorug'da ≈ 1 kΩ). 10 kΩ rezistor bilan kuchlanish bo'luvchi qilib, analog pinga ulanadi.",
     pins: [{ n: 'A', x: 0, y: 0 }, { n: 'B', x: 20, y: 0 }],
-    props: { lux: { label: 'Yorug\'lik', type: 'range', min: 1, max: 1000, step: 1, def: 300, live: true, fmt: v => v + ' lyuks' } },
+    props: { lux: { label: 'Yorug\'lik', type: 'range', hint: "1 — qorong'i xona (qarshilik juda katta), 300 — xona yorug'ligi, 1000 — quyosh nuri (qarshilik kichik).", min: 1, max: 1000, step: 1, def: 300, live: true, fmt: v => v + ' lyuks' } },
     body: () => legs([[0, -10], [20, -10]]) + C(10, -17, 10, '#e7b46a', 'stroke="#a8763a"') + P('M3,-21 h4 v4 h-4 v4 h14 M17,-13 v-4 h-4 v-4 h4', 'none', '#9b2c2c', 1.4),
     rOf: lux => 10000 * Math.pow(10 / lux, 0.75),
     stamp(S, p) { S.R('A', 'B', PARTS.ldr.rOf(p.props.lux), 'r'); },
@@ -263,10 +266,11 @@ export const PARTS = {
   motor: {
     name: 'DC motor', cat: 'Chiqish', box: [-6, -100, 36, 0], info: "Tok o'tganda aylanadi, yo'nalish qutblarga bog'liq. Ishga tushishda 0.3–1 A tok tortadi — Arduino pini buni bera olmaydi! MOSFET/tranzistor yoki L298N orqali ulang va parallel teskari diod (1N4007) qo'ying.",
     pins: [{ n: 'A', x: 0, y: 0, label: '+' }, { n: 'B', x: 30, y: 0, label: '−' }],
+    props: { vr: { label: 'Nominal kuchlanish', type: 'num', def: 5, unit: 'V', min: 0.5, max: 48 }, rw: { label: "G'altak qarshiligi", type: 'num', def: 6, unit: 'Ω', min: 0.2, max: 500 } },
     body: () => Ln(0, 0, 5, -12) + Ln(30, 0, 25, -12) + R(-4, -62, 38, 52, '#b8bec6', 6, 'stroke="#7d848c"') + R(-4, -20, 38, 10, '#8f969e', 3) + R(13, -72, 4, 12, '#e5e7eb'),
     dyn(p, st) { const a = st.ang || 0; return C(15, -84, 15, '#facc15', 'stroke="#a16207" opacity=".9"') + Ln(15, -84, 15 + Math.cos(a) * 14, -84 + Math.sin(a) * 14, '#7c2d12', 3) + C(15, -84, 3, '#444'); },
-    stamp(S) { S.R('A', 'B', 6, 'm'); },
-    after(A, p, st) { const v = A.v('A') - A.v('B'); st.w = (st.w || 0) + ((Math.abs(v) > 0.6 ? v / 5 : 0) - (st.w || 0)) * Math.min(1, A.dt * 4); st.ang = ((st.ang || 0) + st.w * A.dt * 40) % (Math.PI * 2); A.motor(st.w); },
+    stamp(S, p) { S.R('A', 'B', p.props.rw, 'm'); },
+    after(A, p, st) { const v = A.v('A') - A.v('B'); st.w = (st.w || 0) + ((Math.abs(v) > 0.6 ? v / p.props.vr : 0) - (st.w || 0)) * Math.min(1, A.dt * 4); st.ang = ((st.ang || 0) + st.w * A.dt * 40) % (Math.PI * 2); A.motor(st.w); },
     live: A => `Tok: ${mA(A.i('m'))} · U = ${fV(A.v('A') - A.v('B'))}`
   },
 
@@ -307,7 +311,7 @@ export const PARTS = {
   sonar: {
     name: 'Ultratovush HC-SR04', cat: 'Sensorlar', box: [-30, -74, 60, 0], info: "Masofani o'lchaydi (2–400 sm). TRIG ga 10 mks impuls beriladi, ECHO pinidagi impuls uzunligi ovozning borib-qaytish vaqti: <b>masofa (sm) = vaqt (mks) / 58</b>. Kod: <code>pulseIn(echoPin, HIGH)</code>.",
     pins: [{ n: 'VCC', x: 0, y: 0 }, { n: 'TRIG', x: 10, y: 0 }, { n: 'ECHO', x: 20, y: 0 }, { n: 'GND', x: 30, y: 0 }],
-    props: { dist: { label: 'Masofa', type: 'range', min: 2, max: 400, step: 1, def: 50, live: true, fmt: v => v + ' sm' } },
+    props: { dist: { label: 'Masofa', type: 'range', hint: "to'siq sensordan shuncha uzoqda. Yaqin bo'lsa ECHO impulsi qisqa, uzoq bo'lsa uzun.", min: 2, max: 400, step: 1, def: 50, live: true, fmt: v => v + ' sm' } },
     body: () => legs([[0, -8], [10, -8], [20, -8], [30, -8]]) + R(-30, -62, 90, 54, '#1d5fb5', 3) + [-7, 37].map(x => C(x, -36, 17, '#cfd4da', 'stroke="#8b929a"') + C(x, -36, 12, '#2c2c2c') + C(x, -36, 12, 'url(#mesh)')).join('') + R(10, -58, 10, 6, '#e5e7eb', 2) + T(15, -66, 7, 'HC-SR04', '#1d4ed8', mid) + ['VCC', 'Trig', 'Echo', 'Gnd'].map((t, i) => T(i * 10, -11, 4.6, t, '#dbeafe', mid)).join(''),
     dyn: p => T(15, -80, 8, `↕ ${p.props.dist} sm`, '#1d4ed8', mid),
     stamp(S) { S.R('VCC', 'GND', 330, 'pw'); S.R('TRIG', 'GND', 1e5, 'tg'); S.V('ECHO', 'GND', 0, 200, 'ec'); },
@@ -341,7 +345,7 @@ export const PARTS = {
   tmp36: {
     name: 'Harorat sensori TMP36', cat: 'Sensorlar', box: [-5, -24, 25, 0], info: "Chiqish kuchlanishi haroratga to'g'ri proporsional: <b>U = 0.5 V + 10 mV × T(°C)</b>. 25 °C da 0.75 V. Kod: <code>float t = (analogRead(A0) * 5.0 / 1024 - 0.5) * 100;</code> Tekis tomoni sizga qaragan holda: +Vs, Vout, GND.",
     pins: [{ n: 'VS', x: 0, y: 0, label: '+Vs (5V)' }, { n: 'VO', x: 10, y: 0, label: 'Vout (analog)' }, { n: 'GND', x: 20, y: 0 }],
-    props: { temp: { label: 'Harorat', type: 'range', min: -40, max: 125, step: 1, def: 25, live: true, fmt: v => v + ' °C' } },
+    props: { temp: { label: 'Harorat', type: 'range', min: -40, hint: "atrof-muhit harorati; sensor chiqishi shunga qarab o'zgaradi.", max: 125, step: 1, def: 25, live: true, fmt: v => v + ' °C' } },
     body: () => legs([[0, -10], [10, -10], [20, -10]]) + P('M-4,-10 L24,-10 L24,-20 A14,11 0 0 0 -4,-20 Z', '#1f1f1f') + T(10, -15, 5.5, 'TMP36', '#aaa', mid),
     stamp(S, p, st) { S.R('VS', 'GND', 20000, 'pw'); S.V('VO', 'GND', st.pw ? 0.5 + p.props.temp * 0.01 : 0, 100, 'o'); },
     after(A, p, st) { st.pw = powered(A, 'VS', 'GND', 2.7); },
@@ -360,7 +364,7 @@ export const PARTS = {
   flame: {
     name: 'Olov sensori (IR)', cat: 'Sensorlar', box: [-10, -80, 40, 0], info: "Olovdan chiqadigan infraqizil nurni (760–1100 nm) sezadi. <b>AO</b> — analog: olov qancha kuchli/yaqin bo'lsa, qiymat shuncha <b>kichik</b> (≈1000 → 50). <b>DO</b> — raqamli: olov chegaradan kuchli bo'lsa LOW. Chegara ko'k trimmer bilan sozlanadi.",
     pins: [{ n: 'AO', x: 0, y: 0, label: 'AO (analog)' }, { n: 'GND', x: 10, y: 0 }, { n: 'VCC', x: 20, y: 0 }, { n: 'DO', x: 30, y: 0, label: 'DO (raqamli, olov = LOW)' }],
-    props: { flame: { label: 'Olov kuchi', type: 'range', min: 0, max: 100, step: 1, def: 0, live: true, fmt: v => v + ' %' }, th: { label: 'DO chegarasi', type: 'range', min: 5, max: 95, step: 1, def: 40, fmt: v => v + ' %' } },
+    props: { flame: { label: 'Olov kuchi', type: 'range', hint: "0 — olov yo'q, 100 — juda kuchli olov. Chegaradan oshsa DO o'zgaradi.", min: 0, max: 100, step: 1, def: 0, live: true, fmt: v => v + ' %' }, th: { label: 'DO chegarasi', type: 'range', min: 5, max: 95, step: 1, def: 40, fmt: v => v + ' %' } },
     body: () => legs([[0, -8], [10, -8], [20, -8], [30, -8]]) + R(-10, -56, 50, 48, '#1d5fb5', 3) + Ln(12, -56, 12, -66, '#b9bec5', 1.4) + Ln(18, -56, 18, -66, '#b9bec5', 1.4) + R(8, -80, 14, 15, '#111', 7) + R(-6, -50, 13, 13, '#2563eb', 1) + C(0.5, -43.5, 4, '#e5e7eb') + ['A0', 'G', '+', 'D0'].map((t, i) => T(i * 10, -11, 5, t, '#dbeafe', mid)).join('') + C(32, -48, 2.4, '#ef4444', 'opacity=".9"'),
     dyn: (p, st) => (st.det ? C(32, -38, 3, '#22ff55', 'filter="url(#glow)"') : C(32, -38, 2.4, '#334')) + (p.props.flame > 0 ? T(15, -86, 9, '🔥'.repeat(1 + Math.floor(p.props.flame / 34)), '#f97316', mid) : ''),
     stamp(S, p, st) {
@@ -402,16 +406,18 @@ export const PARTS = {
   bat9: {
     name: 'Batareya 9V', cat: 'Quvvat', box: [-16, -96, 36, 0], info: "Tashqi quvvat manbai. Motor yoki nasos kabi katta tokli yuklar uchun. Uning minusini Arduino GND bilan ulashni unutmang (umumiy GND)!",
     pins: [{ n: 'P', x: 0, y: 0, label: '+ (qizil)', gnd: 0 }, { n: 'N', x: 20, y: 0, label: '− (qora)', gnd: 2 }],
+    props: { v: { label: 'Kuchlanish', type: 'num', def: 9, unit: 'V', min: 0.1, max: 60 } },
     body: () => P('M4,-30 C4,-14 0,-10 0,0', 'none', '#dc2626', 2.2) + P('M16,-30 C16,-14 20,-10 20,0', 'none', '#111', 2.2) + R(-16, -96, 52, 68, '#1f2937', 4) + R(-16, -96, 52, 22, '#d4a017', 4) + T(10, -80, 13, '9V', '#1f2937', `${mid} font-weight="800"`) + R(-4, -104, 8, 8, '#cbd5e1', 2) + R(16, -104, 8, 8, '#94a3b8', 4) + T(10, -50, 7, 'ALKALINE', '#9ca3af', mid),
-    stamp(S) { S.V('P', 'N', 9, 1.5, 'b'); },
+    stamp(S, p) { S.V('P', 'N', p.props.v, 1.5, 'b'); },
     live: A => `Tok: ${mA(-A.i('b'))}`
   },
 
   bataa: {
     name: 'Batareya 4×AA (6V)', cat: 'Quvvat', box: [-32, -86, 52, 0], info: "4 ta AA element ketma-ket: 4 × 1.5 V = 6 V. Servo va motorlar uchun qulay manba.",
     pins: [{ n: 'P', x: 0, y: 0, label: '+ (qizil)' }, { n: 'N', x: 20, y: 0, label: '− (qora)', gnd: 2 }],
+    props: { v: { label: 'Kuchlanish', type: 'num', def: 6, unit: 'V', min: 0.1, max: 60 } },
     body: () => P('M0,-24 L0,0', 'none', '#dc2626', 2.2) + P('M20,-24 L20,0', 'none', '#111', 2.2) + R(-32, -86, 84, 62, '#1c1c1c', 4) + [0, 1, 2, 3].map(i => R(-28, -82 + i * 14.5, 76, 12, '#c2410c', 5) + R(44, -79 + i * 14.5, 4, 6, '#d1d5db', 1)).join('') + T(10, -14, 6, '4×AA 6V', '#d1d5db', mid),
-    stamp(S) { S.V('P', 'N', 6, 0.4, 'b'); },
+    stamp(S, p) { S.V('P', 'N', p.props.v, 0.4, 'b'); },
     live: A => `Tok: ${mA(-A.i('b'))}`
   },
 
@@ -430,7 +436,30 @@ export const PARTS = {
 };
 
 Object.assign(PARTS, EXTRA_PARTS);
-export const CATS = ['Platalar', 'Asosiy', 'Kirish', 'Chiqish', 'Sensorlar', 'Quvvat', 'Asboblar'];
+// ---- Arduino Nano (UNO bilan bir xil pin nomlari) ----
+const NANO_TOP = ['D1', 'D0', 'RST', 'GND', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'D10', 'D11', 'D12'], NANO_BOT = ['VIN', 'GND1', 'RST1', '5V', 'A7', 'A6', 'A5', 'A4', 'A3', 'A2', 'A1', 'A0', 'AREF', '3V3', 'D13'];
+const NANO_PINS = [...NANO_TOP.map((n, i) => ({ n, x: i * 10, y: 0 })), ...NANO_BOT.map((n, i) => ({ n, x: i * 10, y: -60 }))].map(q => ({ ...q, gnd: /^GND/.test(q.n) ? 1 : 0, label: pinLabel(q.n.replace(/1$/, m => /GND|RST/.test(q.n) ? '' : m)) }));
+PARTS.nano = {
+  ...PARTS.uno, name: 'Arduino Nano', cat: 'Platalar', box: [-24, -70, 188, 14], svgOnly: true, pins: NANO_PINS, links: () => [['GND', 'GND1'], ['RST', 'RST1']],
+  info: "UNO ning kichik varianti (ATmega328P), breadboardga to'g'ridan-to'g'ri qo'yiladi. Pin nomlari va kod UNO bilan bir xil: D0–D13, A0–A5, 5V, 3V3. A6, A7 faqat analog kirish.",
+  body: () => Ln(-14, -30, -14, -30, '#fff') + `<g filter="url(#sh)">${R(-14, -66, 168, 72, '#0b4f8a', 4)}</g>` + R(-34, -48, 26, 36, '#c7ccd2', 3, 'stroke="#8e959d"') + R(58, -44, 44, 26, '#1a1a1a', 2) + T(80, -28, 6, 'ATmega328', '#9a9a9a', mid) + T(118, -34, 14, 'NANO', '#fff', `${mid} font-weight="800" font-style="italic"`) + [...NANO_TOP.map((n, i) => ({ n, x: i * 10, y: 0 })), ...NANO_BOT.map((n, i) => ({ n, x: i * 10, y: -60 }))].map(q => R(q.x - 3, q.y - 3, 6, 6, '#e0b94e', 1) + T(q.x, q.y + (q.y ? 9 : -4), 4, q.n.replace(/^D/, '').replace(/^GND1$/, 'GND').replace(/^RST1$/, 'RST'), '#e9f2ff', mid)).join(''),
+  dyn: (p, st) => (st.l13 ? R(100, -30, 6, 4, '#ffb000', 1, 'filter="url(#glow)"') : R(100, -30, 6, 4, '#5a4a14', 1)) + (st.run ? R(112, -30, 6, 4, '#3cff6a', 1, 'filter="url(#glow)"') : R(112, -30, 6, 4, '#1a3a1a', 1))
+};
+// ---- LCD 20x4 ----
+function lcdVariant(cols, rows, name) {
+  const W = cols * 10 + 28, H = rows === 4 ? 128 : 94, base = PARTS.lcd;
+  return {
+    ...base, name, svgOnly: true, box: [-25, -H - 8, W - 25 + 6, 0], info: base.info.replace('2 qator × 16 belgi', `${rows} qator × ${cols} belgi`).replace('lcd(0x27, 16, 2)', `lcd(0x27, ${cols}, ${rows})`),
+    body: () => legs([[0, -6], [10, -6], [20, -6], [30, -6]]) + R(-25, -H - 4, W, H - 2, '#2e7d32', 4) + R(-12, -H + 6, W - 26, H - 40, '#151515', 3) + ['GND', 'VCC', 'SDA', 'SCL'].map((t, i) => T(i * 10, -9, 4.4, t, '#ddd', mid)).join(''),
+    dyn(p, st) {
+      const on = st.bl, lines = st.lines || []; let s = R(-6, -H + 12, W - 40, (rows * 24) + 4, on ? '#3a78e8' : '#14284f', 2);
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) s += R(-3 + c * 10, -H + 16 + r * 24, 8.6, 20, on ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.03)', 1);
+      for (let r = 0; r < rows; r++) { const l = (lines[r] || '').slice(0, cols).replace(/&/g, '&amp;').replace(/</g, '&lt;'); s += `<text x="-2" y="${-H + 32 + r * 24}" font-size="14.3" font-family="Consolas,monospace" fill="${on ? '#eef4ff' : '#6b84b5'}" textLength="${l.length * 10}" lengthAdjust="spacing">${l}</text>`; }
+      return s;
+    }
+  };
+}
+export const CATS = ['Platalar', 'Asosiy', 'Kirish', 'Chiqish', 'Sensorlar', 'Mikrosxemalar', 'Quvvat', 'Asboblar'];
 for (const d of Object.values(PARTS)) {
   if (!d.pinList) d.pinList = () => d.pins;
   d.propDefaults = () => Object.fromEntries(Object.entries(d.props || {}).map(([k, v]) => [k, v.def]));
@@ -462,4 +491,8 @@ ov('seg7', { box: [-8, 0, 48, 60], body: () => ART.seg7(PARTS.seg7.SEG) });
 ov('bat9', { box: [-17, -106, 37, 0], body: ART.bat9 });
 ov('bataa', { body: ART.bataa });
 ov('meter', { box: [-28, -134, 68, 0], body: p => ART.meter(p.props.mode), dyn(p, st) { const a = p.props.mode === 'A' ? 35 : -35; return `<g transform="rotate(${a} 20 -62)">${R(18, -78, 4, 14, '#f2f2f2', 2)}</g>` + T(53, -101, 16, st.txt || '0.00', '#1a1a1a', 'text-anchor="end" font-family="Consolas,monospace" font-weight="700"'); } });
+PARTS.lcd2004 = lcdVariant(20, 4, 'LCD 20×4 (I2C)');
+Object.assign(PARTS, MORE_PARTS, IC_PARTS);
+for (const k of [...Object.keys(MORE_PARTS), ...Object.keys(IC_PARTS), 'nano', 'lcd2004']) PARTS[k].svgOnly = true;
+for (const d of Object.values(PARTS)) { if (!d.pinList) d.pinList = () => d.pins; d.propDefaults = () => Object.fromEntries(Object.entries(d.props || {}).map(([k, v]) => [k, v.def])); }
 export { ART_DEFS } from './art.js';

@@ -5,7 +5,8 @@ const TYPES = '(?:unsigned\\s+long\\s+long|unsigned\\s+long|unsigned\\s+int|unsi
 export const PWM_PINS = [3, 5, 6, 9, 10, 11];
 const API = ['pinMode', 'digitalWrite', 'digitalRead', 'analogWrite', 'analogRead', 'millis', 'micros', 'map', 'constrain', 'abs', 'min', 'max', 'random', 'randomSeed',
   'tone', 'noTone', 'Serial', 'Servo', 'HIGH', 'LOW', 'INPUT', 'OUTPUT', 'INPUT_PULLUP', 'LED_BUILTIN', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'PI', 'sq', 'sqrt', 'pow',
-  'sin', 'cos', 'tan', 'round', 'floor', 'ceil', '__g', 'NULL', 'bitRead', 'lowByte', 'highByte', 'LiquidCrystal_I2C'];
+  'sin', 'cos', 'tan', 'round', 'floor', 'ceil', '__g', 'NULL', 'bitRead', 'lowByte', 'highByte', 'LiquidCrystal_I2C', 'bitWrite', 'bitSet', 'bitClear', 'shiftOut', 'shiftIn', 'MSBFIRST', 'LSBFIRST', 'Wire',
+  'DHT', 'DHT11', 'DHT22', 'Adafruit_NeoPixel', 'NEO_GRB', 'NEO_KHZ800', 'Adafruit_SSD1306', 'SSD1306_WHITE', 'SSD1306_BLACK', 'SSD1306_SWITCHCAPVCC', 'digitalPinToInterrupt', 'attachInterrupt', 'isnan', 'atan2', 'log', 'exp', 'fabs', 'HEX', 'DEC', 'BIN', 'noInterrupts', 'interrupts'];
 
 // ---------- Sintaksis tekshiruvi (talabalarga tushunarli xatolar) ----------
 export function lint(src) {
@@ -70,7 +71,8 @@ export function transpile(src) {
   s = s.replace(/^[ \t]*#include[^\n]*/gm, '');
   s = s.replace(/^[ \t]*#define[ \t]+(\w+)[ \t]+([^\n]+)/gm, 'const $1 = $2;');
   s = s.replace(/\b(volatile|static|inline|register)\s+/g, '');
-  s = s.replace(/\bLiquidCrystal_I2C\s+(\w+)\s*\(([^)]*)\)\s*;/g, 'let $1 = new LiquidCrystal_I2C($2);');
+  s = s.replace(/\b(LiquidCrystal_I2C|DHT|Adafruit_NeoPixel|Adafruit_SSD1306)\s+(\w+)\s*=\s*\1\s*\(/g, 'let $2 = new $1(');
+  s = s.replace(/\b(LiquidCrystal_I2C|DHT|Adafruit_NeoPixel|Adafruit_SSD1306)\s+(\w+)\s*\(([^)]*)\)\s*;/g, (m, cls, nm, a) => `let ${nm} = new ${cls}(${a.replace(/&\s*Wire/g, 'Wire')});`);
   s = s.replace(/\bServo\s+([\w\s,]+);/g, (m, names) => names.split(',').map(n => `let ${n.trim()} = new Servo();`).join(' '));
   const fnames = [];
   s = s.replace(new RegExp(`\\b${TYPES}\\s+(\\w+)\\s*\\(([^)]*)\\)\\s*\\{`, 'g'), (m, name, params) => {
@@ -215,7 +217,57 @@ export class Board {
       }
       println(v, f) { this.print(v, f); }
     }
-    return {
+    class DHT {
+      constructor(pin, type = 11) { this.pin = pin; this.type = type; B.dht = this; }
+      begin() { this.on = true; }
+      _r() { const r = B.hw.dhtRead ? B.hw.dhtRead(this.pin) : null; if (!r) B.warnOnce('dht' + this.pin, `DHT: ${this.pin}-pinga quvvatlangan DHT sensori ulanmagan — NaN qaytadi.`); return r; }
+      readTemperature(f) { const r = this._r(); if (!r) return NaN; return f ? r.t * 1.8 + 32 : r.t; }
+      readHumidity() { const r = this._r(); return r ? r.h : NaN; }
+      computeHeatIndex(t, h) { return t + 0.05 * h; }
+    }
+    class Adafruit_NeoPixel {
+      constructor(n = 8, pin = 6) { this.n = n; this.pin = pin; this.px = Array.from({ length: n }, () => [0, 0, 0]); this.br = 255; }
+      begin() { this.on = true; } setBrightness(b) { this.br = Math.max(0, Math.min(255, b)); }
+      static Color(r, g, b) { return ((r & 255) << 16) | ((g & 255) << 8) | (b & 255); }
+      Color(r, g, b) { return ((r & 255) << 16) | ((g & 255) << 8) | (b & 255); }
+      static ColorHSV(h, s = 255, v = 255) { h = (h % 65536) / 65536 * 6; const f = h - Math.floor(h), p = v * (1 - s / 255), q = v * (1 - f * s / 255), t = v * (1 - (1 - f) * s / 255); const [r, g, b] = [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][Math.floor(h) % 6]; return ((r & 255) << 16) | ((g & 255) << 8) | (b & 255); }
+      ColorHSV(h, s, v) { return Adafruit_NeoPixel.ColorHSV(h, s, v); }
+      setPixelColor(i, r, g, b) { if (i < 0 || i >= this.n) return; if (g === undefined) { const c = r; this.px[i] = [(c >> 16) & 255, (c >> 8) & 255, c & 255]; } else this.px[i] = [r, g, b]; }
+      getPixelColor(i) { const c = this.px[i] || [0, 0, 0]; return (c[0] << 16) | (c[1] << 8) | c[2]; }
+      fill(c, first = 0, cnt = this.n) { for (let i = first; i < Math.min(this.n, first + cnt); i++) this.setPixelColor(i, c); }
+      clear() { this.px = this.px.map(() => [0, 0, 0]); }
+      numPixels() { return this.n; }
+      show() { if (!this.on) B.warnOnce('np', 'strip.begin() chaqirilmagan.'); B.hw.onNeo && B.hw.onNeo(this.pin, this.px.map(c => c.map(v => Math.round(v * this.br / 255)))); }
+    }
+    class Adafruit_SSD1306 {
+      constructor(w = 128, h = 64) { this.w = w; this.h = h; this.ops = []; this.tx = 0; this.ty = 0; this.ts = 1; this.col = 1; B.oled = this; this.shown = []; this.inited = false; this.addr = 0x3C; }
+      begin(vcc, addr = 0x3C) { this.inited = true; this.addr = addr; return true; }
+      clearDisplay() { this.ops = []; this.tx = 0; this.ty = 0; }
+      display() { this.shown = this.ops.slice(); B.hw.onLcd && B.hw.onLcd(); }
+      setTextSize(s) { this.ts = s || 1; } setTextColor(c) { this.col = c; } setCursor(x, y) { this.tx = x; this.ty = y; } setRotation() {}
+      _txt(s) { for (const ch of String(s)) { if (ch === '\n') { this.tx = 0; this.ty += 8 * this.ts; continue; } if (ch === '\r') continue; this.ops.push({ t: 'c', x: this.tx, y: this.ty, s: this.ts, ch, c: this.col }); this.tx += 6 * this.ts; if (this.tx + 6 * this.ts > this.w + 1) { this.tx = 0; this.ty += 8 * this.ts; } } }
+      print(v, f) { this._txt(fmt(v, f)); } println(v = '', f) { this._txt(fmt(v, f) + '\n'); }
+      write(c) { this._txt(String.fromCharCode(c)); }
+      drawPixel(x, y, c = 1) { this.ops.push({ t: 'p', x, y, c }); }
+      drawLine(x0, y0, x1, y1, c = 1) { this.ops.push({ t: 'l', x0, y0, x1, y1, c }); }
+      drawFastHLine(x, y, w, c = 1) { this.drawLine(x, y, x + w - 1, y, c); } drawFastVLine(x, y, h, c = 1) { this.drawLine(x, y, x, y + h - 1, c); }
+      drawRect(x, y, w, h, c = 1) { this.ops.push({ t: 'r', x, y, w, h, c, f: 0 }); } fillRect(x, y, w, h, c = 1) { this.ops.push({ t: 'r', x, y, w, h, c, f: 1 }); }
+      drawCircle(x, y, r, c = 1) { this.ops.push({ t: 'o', x, y, r, c, f: 0 }); } fillCircle(x, y, r, c = 1) { this.ops.push({ t: 'o', x, y, r, c, f: 1 }); }
+      drawRoundRect(x, y, w, h, r, c) { this.drawRect(x, y, w, h, c); } fillRoundRect(x, y, w, h, r, c) { this.fillRect(x, y, w, h, c); }
+      drawTriangle(a, b, c2, d, e, f2, c = 1) { this.drawLine(a, b, c2, d, c); this.drawLine(c2, d, e, f2, c); this.drawLine(e, f2, a, b, c); }
+      fillScreen(c) { this.ops = [{ t: 'r', x: 0, y: 0, w: this.w, h: this.h, c, f: 1 }]; }
+      width() { return this.w; } height() { return this.h; } invertDisplay() {} dim() {}
+    }
+    const shift = (dp, cp, order, val) => { for (let i = 0; i < 8; i++) { const bit = order === 1 ? (val >> (7 - i)) & 1 : (val >> i) & 1; api.digitalWrite(dp, bit); api.digitalWrite(cp, 1); api.digitalWrite(cp, 0); } };
+    const api = {
+      shiftOut: shift, shiftIn(dp, cp, order) { let v = 0; for (let i = 0; i < 8; i++) { api.digitalWrite(cp, 1); const b = api.digitalRead(dp); api.digitalWrite(cp, 0); v |= order === 1 ? b << (7 - i) : b << i; } return v; },
+      MSBFIRST: 1, LSBFIRST: 0, HEX: 16, DEC: 10, BIN: 2, DHT11: 11, DHT22: 22, NEO_GRB: 0, NEO_KHZ800: 0, SSD1306_WHITE: 1, SSD1306_BLACK: 0, SSD1306_SWITCHCAPVCC: 2,
+      DHT, Adafruit_NeoPixel, Adafruit_SSD1306,
+      Wire: { begin() {}, setClock() {}, beginTransmission() {}, write() { return 1; }, endTransmission() { return 0; }, requestFrom() { return 0; }, available() { return 0; }, read() { return 0; } },
+      bitWrite(v, b, x) { return x ? v | (1 << b) : v & ~(1 << b); }, bitSet: (v, b) => v | (1 << b), bitClear: (v, b) => v & ~(1 << b),
+      digitalPinToInterrupt: p => p, attachInterrupt() {}, noInterrupts() {}, interrupts() {}, isnan: Number.isNaN, atan2: Math.atan2, log: Math.log, exp: Math.exp, fabs: Math.abs,
+    };
+    return Object.assign(api, {
       LiquidCrystal_I2C,
       HIGH: 1, LOW: 0, INPUT: 0, OUTPUT: 1, INPUT_PULLUP: 2, LED_BUILTIN: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, PI: Math.PI, NULL: 0,
       pinMode(p, m) { B.mode[p] = m; },
@@ -223,7 +275,7 @@ export class Board {
         if (B.mode[p] !== 1) B.warnOnce('pm' + p, `pinMode(${p}, OUTPUT) chaqirilmagan — haqiqiy Arduinoda pin kuchsiz ishlaydi.`);
         const nv = v ? 1 : 0;
         if (p === B.hw.trigPin() && nv === 1) B.trigSeen = true;
-        B.val[p] = nv; B.pwm[p] = null;
+        const pv = B.val[p]; B.val[p] = nv; B.pwm[p] = null; if (pv !== nv && B.hw.onWrite) B.hw.onWrite(p, nv);
       },
       digitalRead(p) { if (B.hw.digitalRead) { const v = B.hw.digitalRead(p); if (v != null) return v; } return B.mode[p] === 2 ? 1 : (B.val[p] || 0); },
       analogWrite(p, v) {
@@ -251,7 +303,7 @@ export class Board {
       },
       Servo,
       __g() { if (++B.guard > 2e6) throw new Error("Cheksiz sikl: dastur delay() siz juda uzoq aylanib qoldi. Sikl ichiga delay() qo'shing yoki shartni tekshiring."); }
-    };
+    });
   }
 }
 

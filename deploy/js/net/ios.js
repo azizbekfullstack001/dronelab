@@ -1,8 +1,14 @@
 // Cisco IOS buyruqlar qatori (router 2911 va switch 2960): rejimlar, qisqartmalar (conf t, int g0/0, sh ip int br),
 // "?" yordami, Tab bilan to'ldirish, xato xabarlari va show buyruqlarining IOS formatidagi chiqishi.
+import { install } from './ios-admin.js';
+import { install6 } from './ios6.js';
+import { installSec } from './ios-sec.js';
+import { installAccess } from './ios-access.js';
+import { installDev } from './ios-dev.js';
 import { validIp, validMask, maskLen, ip2n, n2ip, netOf, sameNet, shortIf, makeSubif, makeSvi, devConfig, applyConfig, ping, tracert, route, isL3, dynRoutes, classful, neighbors, mkNat, nic } from './engine.js';
 // buyruq kimga ruxsat: 'router' | 'switch' | 'l3' (router yoki multilayer switch) | 'ml' (faqat multilayer switch)
-const allowed = (p, d) => !p.only || (p.only === d.type && !(d.fw && p.only === 'router')) || (p.only === 'l3' && (d.type === 'router' || d.l3cap || d.fw)) || (p.only === 'ml' && d.l3cap) || (p.only === 'fw' && d.fw) || (p.only === 'rt' && d.type === 'router' && !d.fw);
+const ESW = /^(no )?(switchport|vlan |show vlan|show mac|show interfaces (trunk|switchport)|spanning-tree portfast)/;
+const allowed = (p, d) => !p.only || (p.only === 'switch' && d.type === 'router' && !!d.vlans && ESW.test(p.w.join(' '))) || (p.only === d.type && !(d.fw && p.only === 'router')) || (p.only === 'l3' && (d.type === 'router' || d.l3cap || d.fw)) || (p.only === 'ml' && d.l3cap) || (p.only === 'fw' && d.fw) || (p.only === 'rt' && d.type === 'router' && !d.fw);
 
 const pad = (s, n) => String(s).padEnd(n);
 const IOSV = {
@@ -169,13 +175,23 @@ export function parseIf(dev, s) {
   const t = s.replace(/\s+/g, '').toLowerCase();
   let m = t.match(/^(g|gi|gig|giga|gigabit|gigabitethernet)(\d+(?:\/\d+)*)(\.(\d+))?$/); if (m) return { name: 'GigabitEthernet' + m[2] + (m[3] || ''), sub: m[4] };
   m = t.match(/^(f|fa|fas|fast|fastethernet)(\d+(?:\/\d+)*)(\.(\d+))?$/); if (m) return { name: 'FastEthernet' + m[2] + (m[3] || ''), sub: m[4] };
-  m = t.match(/^(s|se|ser|seri|seria|serial)(\d+(?:\/\d+)*)$/); if (m) return { name: 'Serial' + m[2] };
+  m = t.match(/^(s|se|ser|seri|seria|serial)(\d+(?:\/\d+)*)(\.(\d+))?$/); if (m) return { name: 'Serial' + m[2] + (m[3] || ''), sub: m[4] };
   m = t.match(/^(e|et|eth|ethe|ether|ethernet)(\d+(?:\/\d+)*)$/); if (m) return { name: 'Ethernet' + m[2] };
-  m = t.match(/^(v|vl|vla|vlan)(\d+)$/); if (m && dev.type === 'switch') return { name: 'Vlan' + m[2], svi: +m[2] };
+  m = t.match(/^(lo|loo|loop|loopb|loopba|loopbac|loopback)(\d+)$/); if (m) return { name: 'Loopback' + m[2], virt: true };
+  m = t.match(/^(tu|tun|tunn|tunne|tunnel)(\d+)$/); if (m) return { name: 'Tunnel' + m[2], virt: true };
+  m = t.match(/^(po|por|port|port-channel)(\d+)$/); if (m) return { name: 'Port-channel' + m[2], virt: true };
+  if (/^nu(ll?)?0$/.test(t)) return { name: 'Null0' };
+  m = t.match(/^(v|vl|vla|vlan)(\d+)$/); if (m && (dev.type === 'switch' || dev.vlans)) return { name: 'Vlan' + m[2], svi: +m[2] };
+  m = t.match(/^(vi|virtual-t|virtual-temp|virtual-template)(\d+)$/); if (m && dev.type === 'router') return { name: 'Virtual-Template' + m[2], virt: true };
+  m = t.match(/^(modem|mod|dot11radio|dot11|async|as)(\d+(?:\/\d+)*)$/); if (m) { const nm = (/^m/.test(m[1]) ? 'Modem' : /^d/.test(m[1]) ? 'Dot11Radio' : 'Async') + m[2]; return { name: nm }; }
   return null;
 }
-const isIfTok = s => /^(g|gi|gig|giga|gigabit|gigabitethernet|f|fa|fas|fast|fastethernet|v|vl|vla|vlan|s|se|ser|seri|seria|serial|e|et|eth|ethe|ether|ethernet)?[\d/.]*$/i.test(s);
+const isIfTok = s => /^(g|gi|gig|giga|gigabit|gigabitethernet|f|fa|fas|fast|fastethernet|v|vl|vla|vlan|s|se|ser|seri|seria|serial|e|et|eth|ethe|ether|ethernet|lo|loop|loopback|tu|tun|tunnel|po|port-channel|null|vi|virtual-t|virtual-temp|virtual-template|mod|modem|dot11|dot11radio|as|async)?[\d/.]*$/i.test(s);
 
+let remoteConnect = null;
+// telnet / SSH mijozi (kompyuter buyruq satri ham ishlatadi)
+export const openRemote = (...a) => remoteConnect(...a);
+const ARGN = { '<ip>': 'A.B.C.D', '<mask>': 'MASKA (255.255.255.0)', '<num>': '<raqam>', '<word>': 'WORD', '<if>': 'INTERFACE', '<ifn>': 'INTERFACE', '<rest>': 'LINE' };
 export class IOS {
   constructor(dev, out) { this.dev = dev; this.out0 = out; this.mode = 'user'; this.ctx = null; this.hist = []; this.pw = null; this.booted = false; }
   out(t) { this.out0(t + '\n'); }
@@ -212,7 +228,9 @@ export class IOS {
   run(L, mode) {
     const toks = L.split(/\s+/);
     const pats = TABLE[mode].filter(p => allowed(p, this.dev));
-    const r = matchCmd(pats, toks, this.dev);
+    let r = matchCmd(pats, toks, this.dev);
+    // quyi rejimda faqat qisqartma sifatida mos kelib, global rejimda so'zma-so'z mos kelsa — global buyruq (masalan "ip route")
+    if (r.ok && !r.exact && !['user', 'priv', 'config', 'sub'].includes(mode)) { const g = matchCmd(CONF.filter(p => allowed(p, this.dev)), toks, this.dev); if (g.ok && g.exact) r = { at: 0 }; }
     if (r.ok) {
       const before = this.mode; if (mode !== this.mode) { /* do ... */ }
       try { r.p.fn(this, r.args); } catch (e) { this.out('% ' + e.message); }
@@ -220,16 +238,16 @@ export class IOS {
       return;
     }
     // IOS: quyi rejimda global buyruq yozilsa, (config) rejimiga qaytib bajariladi
-    if (mode === this.mode && ['if', 'subif', 'range', 'vlan', 'dhcp', 'line', 'router', 'tel', 'edn'].includes(mode)) {
+    if (mode === this.mode && !['user', 'priv', 'config'].includes(mode)) {
       const r2 = matchCmd(CONF.filter(p => allowed(p, this.dev)), toks, this.dev);
       if (r2.ok && !['exit', 'end', 'do'].includes(r2.p.w[0])) { this.mode = 'config'; this.ctx = null; try { r2.p.fn(this, r2.args); } catch (e) { this.out('% ' + e.message); } return; }
     }
     if (r.amb) return this.out(`% Ambiguous command: "${L}"`);
-    if (r.inc) return this.out('% Incomplete command.\n');
+    if (r.inc) { const w = [...new Set(pats.filter(p => toks.every((t, i) => p.w[i] && tokMatch(p.w[i], t, this.dev))).map(p => p.w[toks.length]).filter(Boolean))].slice(0, 14); return this.out('% Incomplete command.\n' + (w.length ? `! ${toks.join(' ')} ${w.length > 1 ? '{ ' + w.map(x => ARGN[x] || x).join(' | ') + ' }' : ARGN[w[0]] || w[0]}` : '')); }
     const pos = toks.slice(0, r.at).join(' ').length + (r.at ? 1 : 0);
     const pr = (mode === this.mode ? this.prompt() : '').length;
-    if (mode === 'user' && TABLE.priv.some(p => p.w[0].startsWith(toks[0].toLowerCase()))) { this.out(`${' '.repeat(pr + pos)}^\n% Invalid input detected at '^' marker.\n`); return; }
-    this.out(`${' '.repeat(pr + pos)}^\n% Invalid input detected at '^' marker.\n`);
+    if (mode === 'user' && TABLE.priv.some(p => p.w[0].startsWith(toks[0].toLowerCase()))) { this.out(`${' '.repeat(pr + pos)}^\n% Invalid input detected at '^' marker.\n${this.hint(toks, r.at, mode)}`); return; }
+    this.out(`${' '.repeat(pr + pos)}^\n% Invalid input detected at '^' marker.\n${this.hint(toks, r.at, mode)}`);
   }
   help(L) {
     const body = L.slice(0, -1), endsSpace = body === '' || /\s$/.test(body), toks = body.trim() ? body.trim().split(/\s+/) : [];
@@ -237,7 +255,8 @@ export class IOS {
     const at = endsSpace ? toks.length : toks.length - 1, pre = endsSpace ? '' : toks[toks.length - 1].toLowerCase();
     const cand = pats.filter(p => toks.slice(0, at).every((t, i) => p.w[i] && tokMatch(p.w[i], t, this.dev)));
     const words = new Map();
-    for (const p of cand) { const w = p.w[at]; if (!w) { words.set('<cr>', ''); continue; } if (w.startsWith('<')) words.set({ '<ip>': 'A.B.C.D', '<mask>': 'A.B.C.D', '<num>': '<1-4094>', '<word>': 'WORD', '<if>': 'GigabitEthernet / FastEthernet / Vlan', '<rest>': 'LINE' }[w], ''); else if (w.startsWith(pre)) words.set(w, HELP[w] || ''); }
+    if (this.mode === 'sub') for (const w of this.ctx.words) if (w.startsWith(pre)) words.set(w, '');
+    for (const p of cand) { const w = p.w[at]; if (!w) { words.set('<cr>', ''); continue; } if (w.startsWith('<')) words.set({ '<ip>': 'A.B.C.D', '<mask>': 'A.B.C.D', '<num>': '<1-4094>', '<word>': 'WORD', '<if>': 'GigabitEthernet / FastEthernet / Vlan', '<ifn>': 'GigabitEthernet / FastEthernet / Vlan', '<rest>': 'LINE' }[w], ''); else if (w.startsWith(pre)) words.set(w, HELP[w] || ''); }
     if (!words.size) return this.out('% Unrecognized command');
     this.out([...words].sort().map(([w, h]) => endsSpace ? `  ${pad(w, 18)}${h}` : w).join(endsSpace ? '\n' : '  '));
   }
@@ -282,7 +301,7 @@ export class IOS {
   eachIf(f) { for (const i of this.ctx) f(i); this.dev.net.emit('topo'); }
   setIp(i, ip, mask) {
     if (this.dev.type === 'switch' && !i.svi && !i.routed) return this.out(this.dev.l3cap ? `% ${i.name} — bu switchport. Avval "no switchport" bilan L3 (routed) portga aylantiring.` : '                     ^\n% Invalid input detected at \'^\' marker.\n');
-    if (i.parent && i.vid == null) return this.out('% Configuring IP routing on a LAN subinterface is only allowed if that\nsubinterface is already configured as part of an IEEE 802.10, IEEE 802.1Q,\nor ISL vLAN.');
+    if (i.parent && i.vid == null && !/^Serial/.test(i.parent.name)) return this.out('% Configuring IP routing on a LAN subinterface is only allowed if that\nsubinterface is already configured as part of an IEEE 802.10, IEEE 802.1Q,\nor ISL vLAN.');
     if (!validMask(mask) || maskLen(mask) === 0) return this.out('% Bad mask 0x' + (ip2n(mask) >>> 0).toString(16).toUpperCase() + ' for address ' + ip);
     const net = netOf(ip, mask), bc = (net | (~ip2n(mask) >>> 0)) >>> 0;
     if (maskLen(mask) < 31 && (ip2n(ip) === net || ip2n(ip) === bc)) return this.out('Bad mask /' + maskLen(mask) + ' for address ' + ip);
@@ -469,37 +488,45 @@ export class IOS {
   }
   showVer() { this.out(`Cisco IOS Software, ${iosv(this.dev)[0]}${/RELEASE/.test(iosv(this.dev)[0]) ? '' : ', RELEASE SOFTWARE (fc1)'}\n\nROM: System Bootstrap, Version 15.1(4)M4\n\n${this.dev.hostname} uptime is 1 hours, 12 minutes\nSystem image file is "flash0:${iosv(this.dev)[1]}"\n\nCisco ${this.dev.model} with ${this.dev.type === 'router' ? '491520K/32768K' : '65536K'} bytes of memory.\n${this.dev.ifaces.size} ${this.dev.type === 'router' ? 'Gigabit Ethernet' : 'Ethernet'} interfaces\nConfiguration register is 0x2102`); }
 }
-export function blank(d) { const o = devConfig(d); for (const v of Object.values(o.ifs)) Object.assign(v, { ip: '', mask: '', up: d.type !== 'router', desc: '', mode: 'access', av: 1, nv: 1, al: 'all' }); return { ...o, hostname: d.fw ? 'ciscoasa' : d.type === 'router' ? 'Router' : 'Switch', enableSecret: '', banner: '', consolePw: '', vtyPw: '', consoleLogin: false, subifs: [], routes: [], ospf: null, rip: null, nat: null, acls: null, tel: null, ephoneDns: null, pools: [], excluded: [], svis: [], vlans: d.vlans ? [[1, 'default'], [1002, 'fddi-default'], [1003, 'token-ring-default'], [1004, 'fddinet-default'], [1005, 'trnet-default']] : undefined, gateway: '' }; }
+export function blank(d) { const o = devConfig(d); for (const [nm, v] of Object.entries(o.ifs)) Object.assign(v, { ip: '', mask: '', up: d.type !== 'router' || !!(d.ifaces.get(nm) || {}).esw, desc: '', mode: 'access', mset: false, av: 1, nv: 1, al: 'all', aclIn: '', aclOut: '', voiceVlan: 0, helper: '', enc: false, routed: false, native: false, clock: 0, x: {}, ...(d.fw ? { nameif: '', sec: null } : {}) }); return { ...o, hostname: d.fw ? 'ciscoasa' : d.type === 'router' ? 'Router' : 'Switch', enableSecret: '', banner: '', consolePw: '', vtyPw: '', consoleLogin: false, subifs: [], routes: [], ex: {}, virt: [], users: null, eigrp: null, bgp: null, pwEnc: false, noLookup: false, ospf: null, rip: null, nat: null, acls: null, tel: null, ephoneDns: null, pools: [], excluded: [], svis: [], vlans: d.vlans ? [[1, 'default'], [1002, 'fddi-default'], [1003, 'token-ring-default'], [1004, 'fddinet-default'], [1005, 'trnet-default']] : undefined, gateway: '' }; }
 
 // so'z-baso'z moslash
 function tokMatch(w, t, dev) {
   if (w === '<ip>' || w === '<mask>') return validIp(t);
   if (w === '<num>') return /^\d+$/.test(t);
+  if (w === '*') return t === '*';
   if (w === '<word>') return true;
   if (w === '<if>') return isIfTok(t);
-  if (w === '<ifn>') return /^[a-z]/i.test(t) && isIfTok(t);
+  if (w === '<ifn>') return /^[a-z-]+\d/i.test(t) && isIfTok(t);
   if (w === '<rest>') return true;
   return w.toLowerCase().startsWith(t.toLowerCase());
 }
+// Avval so'zma-so'z to'liq mos kelgan, keyin qisqartma bo'yicha nomzodlar qoladi; oxirida eng aniq naqsh tanlanadi.
 function matchCmd(pats, toks, dev) {
-  let cand = pats.map(p => ({ p, args: [] })), at = 0;
+  let cand = pats.map(p => ({ p, args: [], ex: 0 }));
+  const last = p => p.w[p.w.length - 1];
   for (let k = 0; k < toks.length; k++) {
-    const t = toks[k];
-    const next = [];
+    const t = toks[k], next = [];
     for (const c of cand) {
       const w = c.p.w[k];
-      if (w === undefined) { if (c.p.w[c.p.w.length - 1] === '<if>' || c.p.w[c.p.w.length - 1] === '<rest>') { c.args[c.args.length - 1] += (c.p.w[c.p.w.length - 1] === '<if>' ? '' : ' ') + t; next.push(c); } continue; }
-      if (w === '<rest>') { next.push({ p: c.p, args: [...c.args, t] }); continue; }
-      if (tokMatch(w, t, dev)) next.push({ p: c.p, args: w.startsWith('<') ? [...c.args, t] : c.args });
+      if (w === undefined) { const l = last(c.p); if (l === '<if>' || l === '<rest>') { const A = [...c.args]; A[A.length - 1] += (l === '<if>' ? '' : ' ') + t; next.push({ ...c, args: A }); } continue; }
+      if (w === '<rest>') { next.push({ ...c, args: [...c.args, t] }); continue; }
+      if (tokMatch(w, t, dev)) next.push({ ...c, args: w.startsWith('<') ? [...c.args, t] : c.args, ex: c.ex + (w.startsWith('<') ? 0 : w.toLowerCase() === t.toLowerCase() ? 2 : 1) });
     }
     if (!next.length) return { at: k };
-    // noaniqlik: har xil literallar bir xil prefiks bilan
-    const lits = new Set(next.map(c => c.p.w[k]).filter(w => w && !w.startsWith('<')));
-    if (lits.size > 1) { const exact = [...lits].find(w => w.toLowerCase() === t.toLowerCase()); const cmn = next.filter(c => c.p.w[k] === exact || (c.p.w[k] || '').startsWith('<')); if (exact) cand = cmn; else { const fol = [...lits]; if (k === toks.length - 1 || fol.length > 1) { if (!next.some(c => c.p.w[k] && c.p.w[k].startsWith('<'))) return { amb: true }; } cand = next; } }
-    else cand = next;
-    at = k + 1;
+    const full = next.filter(c => c.p.w[k] && !c.p.w[k].startsWith('<') && c.p.w[k].toLowerCase() === t.toLowerCase());
+    cand = full.length ? next.filter(c => full.includes(c) || c.p.w[k] === undefined || c.p.w[k].startsWith('<')) : next;
   }
-  const full = cand.filter(c => c.p.w.length === toks.length || (c.p.w.length < toks.length && ['<rest>', '<if>'].includes(c.p.w[c.p.w.length - 1])) || (c.p.w[c.p.w.length - 1] === '<rest>' && c.p.w.length === toks.length));
-  if (full.length) { full.sort((a, b) => (b.p.w.filter(w => !w.startsWith('<')).length) - (a.p.w.filter(w => !w.startsWith('<')).length)); const f = full.find(c => c.p.w.length === toks.length) || full[0]; return { ok: true, p: f.p, args: f.args }; }
-  return { inc: true, at };
+  const ok = cand.filter(c => c.p.w.length === toks.length || (c.p.w.length < toks.length && ['<rest>', '<if>'].includes(last(c.p))));
+  if (!ok.length) return { inc: true, at: toks.length };
+  const lit = c => c.p.w.filter(w => !w.startsWith('<')).length;
+  ok.sort((a, b) => lit(b) - lit(a) || b.ex - a.ex || (b.p.w.length === toks.length) - (a.p.w.length === toks.length));
+  const top = ok.filter(c => lit(c) === lit(ok[0]) && c.ex === ok[0].ex);
+  if (toks[0].length === 1 && new Set(top.map(c => c.p.w[0])).size > 1) return { amb: true, at: 0 };
+  return { ok: true, p: ok[0].p, args: ok[0].args, exact: ok[0].ex === 2 * lit(ok[0]) };
 }
+const KIT = { IOS, P, SHOW, EXECU, EXECP, CONF, IFC, VLAN, DHCP, LINE, ROUTER, TABLE, SUFFIX, HELP, parseIf, matchCmd, allowed, blank, iosv, get connect() { return this._c; }, set connect(f) { this._c = f; remoteConnect = f; } };
+install(KIT); installDev(KIT); install6(KIT); installSec(KIT); installAccess(KIT);
+// SHOW ga qo'shilganlar EXEC rejimlariga ham kirsin
+for (const p of SHOW) { if (!EXECU.includes(p)) EXECU.push(p); if (!EXECP.includes(p)) EXECP.push(p); }
+for (const T of [EXECU, EXECP]) for (let k = T.length - 1; k >= 0; k--) if (T[k].w[0] === 'show' && !SHOW.includes(T[k])) T.splice(k, 1);

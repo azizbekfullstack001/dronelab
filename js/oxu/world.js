@@ -122,7 +122,7 @@ export function buildWorld(scene) {
     g.strokeStyle = '#1d4ed8'; g.fillStyle = '#1d4ed8'; g.lineWidth = 4; g.font = '600 44px Segoe Print, Comic Sans MS, cursive';
     g.fillText('Mavzu: LAN va server bilan ulanish', 60, 80);
     g.font = '32px Segoe Print, Comic Sans MS, cursive'; g.fillStyle = '#111827';
-    ['1) PC ↔ Server: kesishgan (cross-over) kabel', '2) IP: 192.168.10.0 /24', '   Server 192.168.10.10   PC1 192.168.10.11', '3) netsh interface ip set address ...', '4) ping 192.168.10.10', '5) R1: interface fa0/0 → ip address → no shutdown'].forEach((t, i) => g.fillText(t, 60, 150 + i * 52));
+    ['1) PC ↔ Server: kesishgan (cross-over) kabel', '2) IP: 192.168.10.0 /24', '   Server 192.168.10.10   PC1 192.168.10.11', '3) netsh interface ip set address ...', '4) ping 192.168.10.10', '5) R1: interface g0/0 → ip address → no shutdown'].forEach((t, i) => g.fillText(t, 60, 150 + i * 52));
     const nd = (x, y, t) => { g.strokeStyle = '#b91c1c'; g.strokeRect(x - 70, y - 30, 140, 60); g.fillStyle = '#b91c1c'; g.font = '30px Segoe Print, cursive'; g.fillText(t, x - 52, y + 10); };
     nd(1100, 200, 'Server'); nd(1100, 420, 'PC1'); nd(1400, 420, 'R1'); g.strokeStyle = '#b91c1c'; g.beginPath(); g.moveTo(1100, 230); g.lineTo(1100, 390); g.stroke(); g.setLineDash([10, 8]); g.beginPath(); g.moveTo(1170, 420); g.lineTo(1330, 420); g.stroke();
     g.fillStyle = '#111827'; g.font = '26px Segoe Print, cursive'; g.fillText('cross-over', 1115, 320); g.fillText('konsol', 1210, 400);

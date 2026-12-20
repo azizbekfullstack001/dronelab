@@ -7,8 +7,10 @@ const C = s => `<code>${s}</code>`;
 // ---- tarmoq holatini tayyorlash ----
 const KEEP = l => (l.a.dev.name === 'SW2' && l.b.dev.name === 'R2') || (l.a.dev.name === 'R2' && l.b.dev.name === 'SW2');
 function clean(net) {
-  for (const l of net.links.slice()) if (!KEEP(l)) net.unlink(l);
+  const bn = new Set(((net.extra.build || {}).slots || []).map(x => x.name));      // o'zingiz qurgan server xonasi jihozlari mashg'ulot bilan o'chmaydi
+  for (const l of net.links.slice()) if (!KEEP(l) && !bn.has(l.a.dev.name) && !bn.has(l.b.dev.name)) net.unlink(l);
   for (const d of net.devices) {
+    if (bn.has(d.name)) continue;
     if (d.type === 'pc' || d.type === 'server') { const i = nic(d); Object.assign(i, { ip: '', mask: '' }); d.gateway = ''; d.dns = ''; d.dhcp = false; d.arp.clear(); }
     if (d.type === 'switch' || d.type === 'router') { applyConfig(d, blank(d)); d.saved = null; d.cli = null; d.cliLog = ''; d.arp && d.arp.clear(); if (d.macTable) d.macTable.length = 0; }
   }
@@ -23,6 +25,12 @@ const vlans = net => { rooms(net); wire(net, 'Oqituvchi-PC', 'RS 232', 'SW1', 'C
 
 // ---- tekshiruv yordamchilari ----
 const D = (net, n) => net.byName(n);
+// ---- 8-mashg'ulot yordamchilari: o'zingiz o'rnatgan (do'kondan olingan) jihozlar ----
+const built = (n, pre) => ((n.extra.build || {}).slots || []).filter(x => !pre || x.name.startsWith(pre));
+const bdev = (n, pre) => built(n, pre).map(x => n.byName(x.name)).filter(Boolean);
+const bLinked = (n, preA, preB) => n.links.some(l => { if (!n.cableOk(l)) return false; const a = l.a.dev.name, b = l.b.dev.name; return (a.startsWith(preA) && b.startsWith(preB) && built(n, preA).some(x => x.name === a) && built(n, preB).some(x => x.name === b)) || (a.startsWith(preB) && b.startsWith(preA) && built(n, preB).some(x => x.name === a) && built(n, preA).some(x => x.name === b)); });
+const ownedPre = (n, pre) => ((n.extra.build || {}).inv || []).some(i => (i.pid || '').length && ({ RTR: /^r\d/, SW: /^s\d/, SRV: /^srv/ })[pre].test(i.pid)) || built(n, pre).length > 0;
+
 const linked = (net, a, pa, b, pb) => { const p = port(D(net, a), pa), l = p && p.link; if (!l || !net.cableOk(l)) return false; const q = l.a === p ? l.b : l.a; return q.dev.name === b && q.name === pb; };
 const ipIs = (net, n, a) => nic(D(net, n)).ip === a && nic(D(net, n)).mask === '255.255.255.0';
 const pinged = (net, k) => !!(net.extra.pings || {})[k];
@@ -125,6 +133,21 @@ export const LESSONS = [
       { t: `Admin-PC ga IP: ${C('192.168.10.50')} / 255.255.255.0`, ex: "Admin-PC ga o'tiring → IP Configuration.", cmd: ['netsh interface ip set address "Ethernet" static 192.168.10.50 255.255.255.0'], ck: n => ipIs(n, 'Admin-PC', '192.168.10.50') },
       { t: `Admin-PC → ${C('ping 192.168.10.11')} (PC1, 214-xona)`, ex: "Kadr SW2 → trunk (VLAN 10 yorlig'i bilan) → SW1 → PC1 yo'lidan o'tadi.", cmd: ['ping 192.168.10.11'], ck: n => pinged(n, 'Admin-PC>192.168.10.11') },
       { t: 'Admin-PC → Xabarlar → PC1 ga xabar yuboring', ex: "PC1 monitorida bildirishnoma chiqadi.", ck: n => sent(n, 'msg:Admin-PC>PC1') }
+    ]
+  }
+  ,
+  {
+    id: 'L7', title: "Server xonasini noldan qurish",
+    intro: `Bu mashg'ulotda 215-xonadagi <b>bo'sh 42U shkafni</b> o'zingiz jihozlaysiz: do'kondan router, kommutator va server sotib olasiz, ularni shkafga o'rnatib vint bilan mahkamlaysiz, kabel tortasiz va sozlaysiz. Tayyor shkafga (R2, SW2, Server0) tegmaydi — o'zingizning yangi shkafingiz bilan ishlaysiz.`,
+    setup: net => { },
+    steps: [
+      { t: `Do'kondan router, kommutator va server sotib oling`, ex: "Server xonasida stol yonidagi <b>Do'kon</b> ga qarab <kbd>E</kbd>. Bir nechta narxdagi modellar bor: bu mashg'ulot uchun eng arzonini olsangiz ham bo'ladi.", ck: n => ownedPre(n, 'RTR') && ownedPre(n, 'SW') && ownedPre(n, 'SRV') },
+      { t: `Uchalasini ham yangi shkafga o'rnating va vint bilan mahkamlang`, ex: "Stoldagi qutini ombur bilan oching, qurilmani shkafga olib boring (<kbd>E</kbd>) va bo'sh U ni tanlang. So'ng gaykalar, qisqich va 4 ta vint: ekrandagi yo'riqnoma har bir qadamni ko'rsatadi. Mahkamlangach qurilma yonadi.", ck: n => ['RTR', 'SW', 'SRV'].every(p => built(n, p).some(x => x.secured)) },
+      { t: `Kabel: router ↔ kommutator`, ex: "Kabel stendidan (server xonasi) kabel oling → shkafga qarab <kbd>E</kbd> → routerning portini, so'ng kommutatorning portini tanlang.", ck: n => bLinked(n, 'RTR', 'SW') },
+      { t: `Kabel: kommutator ↔ server`, ex: "Yana bitta kabel oling; ikkinchi uchi serverning tarmoq kartasiga ulanadi.", ck: n => bLinked(n, 'SW', 'SRV') },
+      { t: `Router sozlash: ${C('interface')} ga ${C('ip address 192.168.50.1 255.255.255.0')} va ${C('no shutdown')}`, ex: "Shkafga qarab <kbd>C</kbd> → router konsoli. Cisco ISR 4321 va 4331 da port <code>GigabitEthernet0/0/0</code>, 2951 da <code>GigabitEthernet0/0</code> (switchga ulangan port).", cmd: ['no', '', 'enable', 'configure terminal', 'interface GigabitEthernet0/0/0', 'ip address 192.168.50.1 255.255.255.0', 'no shutdown', 'end'], ck: n => bdev(n, 'RTR').some(d => [...d.ifaces.values()].some(i => i.ip === '192.168.50.1')) },
+      { t: `Server IP: ${C('192.168.50.10')} / 255.255.255.0, shlyuz ${C('192.168.50.1')}`, ex: "Shkafga qarab <kbd>C</kbd> → serverning KVM konsoli.", cmd: ['netsh interface ip set address "Ethernet" static 192.168.50.10 255.255.255.0 192.168.50.1'], ck: n => bdev(n, 'SRV').some(d => nic(d).ip === '192.168.50.10') },
+      { t: `Serverdan routerga ${C('ping 192.168.50.1')}`, ex: "Javob kelsa — jihozlaringiz to'g'ri o'rnatilgan, kabellar ulangan va sozlangan.", cmd: ['ping 192.168.50.1'], ck: n => Object.keys(n.extra.pings || {}).some(k => built(n, 'SRV').some(x => k === x.name + '>192.168.50.1')) }
     ]
   }
 ];

@@ -341,7 +341,7 @@ function to92(g, txt) {
 // opts.live — 3D ko'rinish uchun (tekstura dinamik yangilanadi); opts.noMoving — sprite uchun harakatlanuvchi qismlarsiz
 export function buildPart(p, opts = {}) {
   const def = PARTS[p.type], g = new THREE.Group(); g.userData = {};
-  const sl = SLAB[p.type];
+  const sl = SLAB[p.type] || (def.svgOnly ? [[def.box[0], def.box[1], def.box[2], Math.min(def.box[3], 6)], 4, 'dark'] : null);
   if (sl) {
     const [[a, b, c, d], th, mk] = sl;
     B(g, c - a, th, d - b, MAT[mk](), (a + c) / 2, th / 2, (b + d) / 2);

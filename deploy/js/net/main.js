@@ -1,6 +1,7 @@
 // Tarmoq laboratoriyasi: Packet Tracer uslubidagi mantiqiy ish maydoni, qurilma oynalari, terminal, simulyatsiya va laboratoriya ishlari.
 import { el, toast, $, $$, muteButton } from '../common/ui.js';
 import { sfx } from '../common/audio.js';
+import { openRemote } from './ios.js';
 import { Network, MODELS, isHost, shortIf, port, CABLE_NAME, applyConfig, nic, isOn, installModule, removeModule, MODULES, phoneAction, phoneRegister, mailRequest, CABLE_KIND, portKind, iotSet, iotTarget, iotRequest, protoOf, validIp, validMask, ping, tracert, dhcpRequest, dnsQuery, httpGet, maskLen, makeSvi } from './engine.js';
 import { IOS, blank as blankCfg } from './ios.js';
 import { LABS } from './labs.js';
@@ -9,17 +10,25 @@ import { iconURL } from './icons.js';
 import { Drawing, DRAW_TOOLS } from './draw.js';
 import { PhysNav } from './physnav.js';
 import { deviceArt } from './devart.js';
+import { devUI, DEV_CSS, AUTHS } from './devui.js';
+import { bssOf } from './wireless.js';
+import { guideOf } from './guide.js';
+import { appUI, APP_CSS } from './appui.js';
+import { norm6, ll6, addrs6, gw6, dns6, v6of, ifs6 } from './ip6.js';
+import { pppUp } from './access.js';
 import { initI18n, setLang, LANG, LANGS } from './i18n.js';
 import { IOT, iotActive, iotToggle } from './iot.js';
 import { deskIcon, DESK_APPS, modulesOf, attrsOf, MOD_DESC } from './ptwin.js';
 import { Physical } from './physical.js';
 import { openCrimp } from './crimp.js';
+import { mountAuth } from '../common/auth.js';
+import { initRooms, colorOf } from '../common/rooms.js';
 
 const net = new Network(); window.__net = net;
 const NS = 'http://www.w3.org/2000/svg';
 const S = (tag, a = {}, ...kids) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); kids.forEach(k => e.append(k)); return e; };
 const svg = $('#canvas'), gL = $('#gLinks'), gD = $('#gDevs'), gP = $('#gPkts'), rubber = $('#rubber');
-const PCOL = { ARP: '#facc15', ICMP: '#d946ef', DHCP: '#22c55e', DNS: '#06b6d4', HTTP: '#3b82f6', IP: '#94a3b8', ETH: '#94a3b8' };
+const PCOL = { ARP: '#facc15', ICMP: '#d946ef', ICMPv6: '#c026d3', NDP: '#eab308', DHCPv6: '#16a34a', ESP: '#0f766e', ISAKMP: '#0e7490', PPPoE: '#9333ea', NETFLOW: '#475569', DHCP: '#22c55e', DNS: '#06b6d4', HTTP: '#3b82f6', TELNET: '#f97316', SSH: '#ea580c', FTP: '#8b5cf6', TFTP: '#a78bfa', SYSLOG: '#64748b', NTP: '#14b8a6', RADIUS: '#e11d48', TACACS: '#be123c', SNMP: '#84cc16', CAPWAP: '#0ea5e9', SMTP: '#f472b6', SCCP: '#d97706', IoE: '#10b981', GRE: '#78716c', IP: '#94a3b8', ETH: '#94a3b8' };
 const LED = { green: '#22c55e', amber: '#f59e0b', red: '#ef4444', console: '#38bdf8', none: 'transparent' };
 const ICON = { router: 'ic-router', switch: 'ic-switch', pc: 'ic-pc', laptop: 'ic-laptop', server: 'ic-server', hub: 'ic-hub' };
 $('#muteSlot').append(muteButton());
@@ -27,7 +36,7 @@ $('#muteSlot').append(muteButton());
 let tool = 'select', placing = null, cable = null, cableFrom = null, labId = null, labSt = { pings: new Set(), web: new Set(), crafted: new Set() }, view = 'logic';
 const inv = { straight: 0, cross: 0 };
 const pdus = [];
-const sim = { playing: false, speed: 1, filter: new Set(['ARP', 'ICMP', 'DHCP', 'DNS', 'HTTP']), cur: null };
+const sim = { playing: false, speed: 1, filter: new Set(['ARP', 'ICMP', 'ICMPv6', 'NDP', 'DHCPv6', 'ESP', 'ISAKMP', 'PPPoE', 'DHCP', 'DNS', 'HTTP', 'TELNET', 'SSH', 'FTP', 'TFTP', 'SYSLOG', 'RADIUS', 'TACACS', 'SNMP', 'SMTP', 'SCCP', 'GRE']), cur: null };
 
 // ====================================================================
 //  PALITRA (Packet Tracer pastki paneli): kategoriya → kichik guruh → modellar
@@ -98,7 +107,7 @@ function renderTopo() {
   for (const [l, g] of linkEl) if (!net.links.includes(l)) { g.remove(); linkEl.delete(l); }
   for (const l of net.links) {
     if (linkEl.has(l)) continue;
-    const col = { console: '#38bdf8', fiber: '#ea580c', coax: '#1d4ed8', phone: '#111827', dce: '#dc2626', dte: '#dc2626', wireless: '#6b7280' }[l.cable] || '#1f2937';
+    const col = { console: '#38bdf8', octal: '#0284c7', usb: '#7c3aed', fiber: '#ea580c', coax: '#1d4ed8', phone: '#111827', dce: '#dc2626', dte: '#dc2626', iot: '#0d9488', wireless: '#6b7280' }[l.cable] || '#1f2937';
     const g = S('g', { class: 'lnk' + (l.cable === 'wireless' ? ' wl' : '') }, S('line', { class: 'hit' }), S('line', { class: 'ln', stroke: col, 'stroke-width': 2.2, 'stroke-dasharray': l.cable === 'cross' ? '7 5' : l.cable === 'phone' ? '2 3' : l.cable === 'wireless' ? '3 5' : '', 'stroke-width': l.cable === 'wireless' ? 1.4 : 2.2 }), S('path', { class: 'led', 'stroke-width': .8 }), S('path', { class: 'led', 'stroke-width': .8 }), S('text', { class: 'plbl' }), S('text', { class: 'plbl' }));
     g.addEventListener('pointerdown', e => { if (tool === 'delete') { e.stopPropagation(); net.unlink(l); sfx.click(); } });
     g.append(S('title', {}, document.createTextNode(`${l.a.dev.label} ${l.a.name} ↔ ${l.b.dev.label} ${l.b.name}\nKabel: ${CABLE_NAME[l.cable]}${net.cableOk(l) ? '' : ' — NOTO\'G\'RI! Kerak: ' + CABLE_NAME[net.correctCable(l.a, l.b)]}`)));
@@ -136,6 +145,39 @@ function drawPackets() {
     gP.append(S('use', { href: '#ic-env', x: x - 14, y: y - 9, width: 28, height: 19, style: `color:${PCOL[ty]}`, class: 'pkt' }));
   }
 }
+// ---- real vaqtda ham ping paketlari ko'rinadi: har bir sakrash 0.45 s, so'rov (echo) va javob (reply) ketma-ket ----
+const rtSeen = new WeakSet(), rtVis = [], rtEnd = new Map();
+function drawRtPackets(nowMs) {
+  for (const f of net.inflight) {
+    if (rtSeen.has(f)) continue; rtSeen.add(f);
+    const ip0 = f.frame && (f.frame.ip || f.frame.ip6), ip = ip0 && (ip0.esp ? ip0.esp.in : ip0.gre || ip0); if (!ip || !ip.icmp) continue;
+    const key = ip.icmp.id + ':' + ip.icmp.seq, st = Math.max(nowMs, rtEnd.get(key) || 0);
+    rtEnd.set(key, st + 450); rtVis.push({ A: f.from.dev, B: f.to.dev, st, reply: ip.icmp.type !== 'echo' });
+  }
+  gP.innerHTML = '';
+  for (let i = rtVis.length - 1; i >= 0; i--) {
+    const v = rtVis[i], k = (nowMs - v.st) / 450; if (k > 1) { rtVis.splice(i, 1); continue; } if (k < 0) continue;
+    const x = v.A.x + (v.B.x - v.A.x) * k, y = v.A.y + (v.B.y - v.A.y) * k;
+    gP.append(S('use', { href: '#ic-env', x: x - 14, y: y - 9, width: 28, height: 19, style: `color:${v.reply ? '#16a34a' : PCOL.ICMP}`, class: 'pkt' }));
+  }
+  if (rtEnd.size > 200) rtEnd.clear();
+}
+// ---- natija belgisi: ping/PDU tugaganda manba va qabul qiluvchi ustida ✓ (yetib bordi) yoki ✗ (bormadi) ----
+const badges = new Map();
+function showBadge(dev, ok, label) {
+  const old = badges.get(dev); if (old) { clearTimeout(old.t); old.g.remove(); }
+  const g = S('g', { class: 'res-badge' + (ok ? ' ok' : ' bad'), transform: `translate(${dev.x + 22},${dev.y - 30})` });
+  g.append(S('circle', { r: 13 }), S('text', { y: 5, 'text-anchor': 'middle' }, ok ? '✓' : '✗'));
+  if (label) { const tx = S('text', { class: 'lbl', x: 18, y: 4 }, label); g.append(tx); }
+  gP.parentNode.append(g); const t = setTimeout(() => { g.remove(); badges.delete(dev); }, 6000); badges.set(dev, { g, t });
+}
+net.on((t, d) => {
+  if (t === 'pingdone') {
+    const tgt = net.devices.find(x => x.ownsIp && x.ownsIp(d.to));
+    const delay = net.mode === 'real' ? Math.max(0, ...[...rtEnd.values()].map(e => e - performance.now())) + 80 : 0;
+    setTimeout(() => { showBadge(d.from, d.ok, d.ok ? (d.all ? 'yetib bordi' : 'qisman') : 'bormadi'); if (tgt) showBadge(tgt, d.ok, d.ok ? 'javob berdi' : null); }, delay);
+  }
+});
 net.on((t, d) => {
   if (t === 'topo') { renderTopo(); refreshWins(); }
   if (t === 'events') scheduleSide();
@@ -194,8 +236,8 @@ function portMenu(d, e, want, cb) {
   const isCon = p => p.name === 'Console' || p.name === 'RS 232';
   const pop = el('div', { class: 'portpop' }, el('div', { class: 'ttl' }, d.label + ' — portni tanlang'));
   for (const p of ports) {
-    const k = portKind(p); if (k === 'radio' || k === 'wireless') continue;
-    const ok = !p.link && (want === 'console' ? isCon(p) : want === 'auto' ? true : want === 'eth' ? k === 'eth' : !isCon(p) && CABLE_KIND[want] === k);
+    const k = portKind(p); if (k === 'radio' || k === 'wireless' || k === 'dot11') continue;
+    const ok = !p.link && (want === 'console' ? isCon(p) : want === 'auto' ? true : want === 'eth' ? k === 'eth' : want === 'octal' ? k === 'async' || p.name === 'Console' : !isCon(p) && CABLE_KIND[want] === k);
     pop.append(el('button', { disabled: ok ? null : '', onclick: () => { closePop(); cb(p); } }, el('span', {}, p.name), el('span', {}, p.link ? '●' : '')));
   }
   document.body.append(pop);
@@ -239,15 +281,17 @@ function pduClick(d) {
 //  QURILMA OYNALARI
 // ====================================================================
 const wins = new Map(); let winZ = 50, winN = 0;
-const TABN = { GUI: 'GUI', Fizik: 'Physical', Konfiguratsiya: 'Config', CLI: 'CLI', Desktop: 'Desktop', Programming: 'Programming', Xizmatlar: 'Services', Attributes: 'Attributes' };
+const TABN = { GUI: 'GUI', Fizik: 'Physical', Konfiguratsiya: 'Config', CLI: 'CLI', Desktop: 'Desktop', Programming: 'Programming', Xizmatlar: 'Services', Attributes: 'Attributes', Guide: "Qo'llanma" };
 function openWin(d) {
   closePop();
   let w = wins.get(d); if (w) { w.el.style.zIndex = ++winZ; return; }
-  const tabs = d.iot ? ['Fizik', 'Konfiguratsiya', 'GUI', 'Attributes'] : d.home ? ['Fizik', 'GUI', 'Attributes'] : d.type === 'ipphone' ? ['Fizik', 'Konfiguratsiya', 'GUI', 'Attributes'] : d.type === 'sniffer' ? ['Fizik', 'GUI', 'Attributes'] : d.type === 'ap' ? ['Fizik', 'Konfiguratsiya', 'Attributes'] : d.type === 'router' || d.type === 'switch' ? ['Fizik', 'Konfiguratsiya', 'CLI', 'Attributes'] : d.type === 'hub' ? ['Fizik', 'Attributes'] : d.noDesktop ? ['Fizik', 'Konfiguratsiya', 'Attributes'] : d.type === 'server' ? ['Fizik', 'Konfiguratsiya', 'Xizmatlar', 'Desktop', 'Programming', 'Attributes'] : ['Fizik', 'Konfiguratsiya', 'Desktop', 'Programming', 'Attributes'];
+  const spec = d.type === 'mcu' ? [['Fizik', 'Programming', 'Attributes'], 'Programming'] : d.type === 'thing' || d.sku === 'TV' || d.sku === 'Phone' ? [['Fizik', 'GUI', 'Attributes'], 'GUI'] : d.cloud ? [['Fizik', 'Konfiguratsiya', 'Attributes'], 'Konfiguratsiya'] : null;
+  const tabs = spec ? spec[0] : d.iot ? ['Fizik', 'Konfiguratsiya', 'GUI', 'Attributes'] : d.home ? ['Fizik', 'GUI', 'Attributes'] : d.type === 'ipphone' ? ['Fizik', 'Konfiguratsiya', 'GUI', 'Attributes'] : d.type === 'sniffer' ? ['Fizik', 'GUI', 'Attributes'] : d.type === 'ap' ? ['Fizik', 'Konfiguratsiya', 'Attributes'] : d.type === 'router' || d.type === 'switch' ? ['Fizik', 'Konfiguratsiya', 'CLI', 'Attributes'] : d.type === 'hub' ? ['Fizik', 'Attributes'] : d.noDesktop ? ['Fizik', 'Konfiguratsiya', 'Attributes'] : d.type === 'server' ? ['Fizik', 'Konfiguratsiya', 'Xizmatlar', 'Desktop', 'Programming', 'Attributes'] : ['Fizik', 'Konfiguratsiya', 'Desktop', 'Programming', 'Attributes'];
+  tabs.push('Guide');
   const head = el('div', { class: 'dwin-head' }), body = el('div', { class: 'dwin-body' }), tb = el('div', { class: 'dwin-tabs' });
   const s = tileIcon(devImg(d), symOf(null, d.type), 'wico'); head.append(s, el('span', { class: 'wt' }, d.label), el('button', { class: 'x', title: 'Yopish', 'aria-label': 'Yopish', onclick: () => closeWin(w) }, '✕'));
   const box = el('div', { class: 'dwin', style: `left:${80 + (winN % 5) * 34}px;top:${70 + (winN % 5) * 30}px;z-index:${++winZ}` }, head, tb, body); winN++;
-  w = { dev: d, el: box, body, tab: d.iot || d.home || d.type === 'ipphone' || d.type === 'sniffer' ? 'GUI' : d.type === 'ap' ? 'Konfiguratsiya' : d.type === 'router' || d.type === 'switch' ? 'CLI' : d.type === 'hub' ? 'Fizik' : d.noDesktop ? 'Konfiguratsiya' : 'Desktop', app: null };
+  w = { dev: d, el: box, body, tab: spec ? spec[1] : d.iot || d.home || d.type === 'ipphone' || d.type === 'sniffer' ? 'GUI' : d.type === 'ap' ? 'Konfiguratsiya' : d.type === 'router' || d.type === 'switch' ? 'CLI' : d.type === 'hub' ? 'Fizik' : d.noDesktop ? 'Konfiguratsiya' : 'Desktop', app: null };
   tabs.forEach(t => tb.append(el('button', { class: t === w.tab ? 'on' : '', 'data-k': t, onclick: () => { w.tab = t; w.app = null; tb.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === t)); renderWin(w); } }, TABN[t] || t)));
   box.addEventListener('pointerdown', () => { box.style.zIndex = ++winZ; });
   head.addEventListener('pointerdown', e => { if (e.target.closest('.x')) return; const x0 = e.clientX - box.offsetLeft, y0 = e.clientY - box.offsetTop; const mv = ev => { box.style.left = Math.max(0, ev.clientX - x0) + 'px'; box.style.top = Math.max(0, ev.clientY - y0) + 'px'; }; const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); }; window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); });
@@ -255,12 +299,20 @@ function openWin(d) {
 }
 function closeWin(w) { w.el.remove(); wins.delete(w.dev); }
 const physSig = d => [isOn(d), d.adapter, (d.mods || []).join(), d.hostNic, d.iot && JSON.stringify(d.iot.state), d.console && !!d.console.link, ...[...d.ifaces.values()].map(p => p.link ? net.portLed(p) : '-')].join('|');
+net.on((t, d) => {
+  if (t === 'prog') for (const w of wins.values()) if (w.usbDev === d && w.usbOut && w.usbOut.isConnected) { w.usbOut.textContent = d.prog.out; w.usbOut.scrollTop = w.usbOut.scrollHeight; }
+  if (['svc', 'ppp', 'vpn', 'dhcp6'].includes(t)) { for (const w of wins.values()) if (w.dev === d && ['netflow', 'vpn', 'pppoe', 'dialup', 'bt', 'ip'].includes(w.app) && !w.el.contains(document.activeElement)) renderWin(w); if (t !== 'svc') return; }
+  if (t === 'prog') { const w = wins.get(d); if (w && w.tab === 'Programming' && w.progOut) { w.progOut.textContent = d.prog.out; w.progOut.scrollTop = w.progOut.scrollHeight; } return; }
+  if (t === 'thing' || t === 'wlc' || t === 'svc') { const w = wins.get(d); if (w && !w.el.contains(document.activeElement) && ['GUI', 'Konfiguratsiya', 'Xizmatlar'].includes(w.tab)) renderWin(w); const g = t === 'thing' && devEl.get(d); if (g) g.classList.toggle('lit', d.thing.value > 0); }
+});
 function refreshWins() { for (const w of wins.values()) { w.el.querySelector('.wt').textContent = w.dev.label; if ((w.tab === 'Fizik' && physSig(w.dev) !== w.psig) || ((w.tab === 'Konfiguratsiya' || w.tab === 'GUI') && !w.el.contains(document.activeElement))) renderWin(w); } }
 function renderWin(w) {
   const b = w.body; b.innerHTML = ''; const d = w.dev;
   if (w.tab === 'Fizik') { w.psig = physSig(d); return physTab(d, b, w); }
   if (w.tab === 'Attributes') return attrTab(w, b);
+  if (w.tab === 'Guide') return guideTab(w, b);
   if (w.tab === 'GUI') return guiTab(w, b);
+  if (w.tab === 'Konfiguratsiya') { if (d.wlc) return UI.wlcCfg(d, b, w); if (d.cloud) return UI.cloudCfg(d, b, w); if (d.ex.lap || d.ex.mer) return UI.lapCfg(d, b, w); if (d.sku === 'VoIP Device') return UI.voipCfg(d, b, w); }
   if (w.tab === 'Konfiguratsiya' && d.type === 'ap') return apCfg(d, b, w);
   if (w.tab === 'Programming') return progTab(w, b);
   if (w.tab === 'CLI') return termIOS(d, b);
@@ -281,7 +333,7 @@ function physPanel(d, b) {
 }
 
 function physTab(d, b, w) {
-  const inst = Object.keys(MODULES).filter(n => MODULES[n].fits(d)), mods = [...inst.map(n => [n, MOD_DESC[n] || '']), ...modulesOf(d).filter(x => !inst.includes(x[0]))]; w.pz = w.pz || 1;
+  const inst = Object.keys(MODULES).filter(n => MODULES[n].fits(d)), txt = Object.fromEntries(modulesOf(d)), mods = inst.map(n => [n, txt[n] || MOD_DESC[n] || '']); w.pz = w.pz || 1;
   const list = el('div', { class: 'pv-mods' }, el('div', { class: 'pv-h' }, 'MODULES'), ...mods.map(([n, t]) => el('button', { class: w.mod === n ? 'on' : '', onclick: () => { w.mod = n; renderWin(w); } }, n)));
   if (!mods.length) list.append(el('div', { class: 'small muted', style: 'padding:6px' }, "Bu modelda qo'shimcha modul yo'q"));
   const view = el('div', { class: 'pv-view' });
@@ -297,15 +349,22 @@ function physTab(d, b, w) {
       d.hostNic ? el('span', { class: 'small muted' }, `Karta: ${d.hostNic}`) : ''));
   b.append(el('div', { class: 'pv' }, list, el('div', { class: 'pv-main' }, el('div', { class: 'pv-t' }, 'Physical Device View'), el('div', { class: 'pv-zoom' }, zb('Zoom In', z => z * 1.25), zb('Original Size', () => 1), zb('Zoom Out', z => z / 1.25)), view, desc)));
 }
+// --- qo'llanma: kabel, qadamlar, sinovdan o'tgan buyruqlar ---
+function guideTab(w, b) {
+  const d = w.dev, g = guideOf(d, LANG); if (!g) return; const net2 = d.type === 'router' || (d.type === 'switch' && !d.home);
+  const copy = t => navigator.clipboard ? navigator.clipboard.writeText(t).then(() => toast('Nusxa olindi', 'ok', 1200), () => toast("Clipboard'ga yozib bo'lmadi", 'warn')) : toast("Clipboard yo'q", 'warn');
+  const put = code => { const c = iosOf(d); if (c.dialog) c.exec('no'); c.locked = false; if (c.mode !== 'user' && c.mode !== 'priv') c.end(); for (const l of ('enable\n' + code.replace(/^enable\n/, '')).split('\n')) { if (!l.trim() && !c.asking) continue; d.cliLog += c.prompt() + (c.pw ? '' : l) + '\n'; c.exec(l); } w.tab = 'CLI'; w.el.querySelectorAll('.dwin-tabs button').forEach(x => x.classList.toggle('on', x.dataset.k === 'CLI')); renderWin(w); };
+  const list = (t, L) => L.length ? [el('h4', {}, t), el('ul', { class: 'gd-l notr' }, ...L.map(x => el('li', {}, x)))] : [];
+  const ON = { router: 'Routerda yoziladi', serial: 'Routerda yoziladi (HWIC-2T moduli bilan)', switch: 'Switchda yoziladi', pc: 'Kompyuterda: Command Prompt', pcx: 'Kompyuterda: Command Prompt', js: 'Programming → JavaScript' };
+  b.append(el('div', { class: 'gd' }, el('p', { class: 'gd-w notr' }, g.what), ...list('Ulanish', g.cable), ...list('Qadamlar', g.steps), ...(g.cmds.length ? [el('h4', {}, 'Buyruqlar')] : []),
+    ...g.cmds.map(c => el('div', { class: 'gd-c' }, el('div', { class: 'gd-h' }, el('b', { class: 'notr' }, c.t), c.on !== 'self' ? el('span', { class: 'small muted' }, ON[c.on]) : null, el('span', { style: 'flex:1' }), el('button', { class: 'btn ghost sm', onclick: () => copy(c.code) }, 'Nusxa'), c.on === 'self' && net2 ? el('button', { class: 'btn sm', onclick: () => put(c.code) }, 'CLI da bajarish') : null, c.on === 'js' && d.prog ? el('button', { class: 'btn sm', onclick: () => { d.prog.lang = 'js'; d.prog.code = c.code; w.tab = 'Programming'; w.el.querySelectorAll('.dwin-tabs button').forEach(x => x.classList.toggle('on', x.dataset.k === 'Programming')); renderWin(w); } }, "Dasturga qo'yish") : null), el('pre', {}, c.code)))));
+}
 function attrTab(w, b) {
   const { A, P } = attrsOf(w.dev, net), tbl = (h, rows) => el('table', { class: 'attr' }, el('tr', {}, el('th', {}, h[0]), el('th', {}, h[1])), ...rows.map(([k, v]) => el('tr', {}, el('td', {}, k), el('td', {}, String(v)))));
   b.append(el('div', { class: 'small b' }, 'Attributes:'), tbl(['Name', 'Attribute'], A), el('div', { class: 'small b', style: 'margin-top:10px' }, 'Properties:'), tbl(['Property', 'Value'], P),
     el('div', { style: 'text-align:right;margin-top:8px' }, el('button', { class: 'btn ghost sm', onclick: () => renderWin(w) }, 'Refresh')));
 }
-function progTab(w, b) {
-  b.append(el('div', { class: 'prog' }, el('div', { class: 'prog-l' }, el('b', {}, 'Projects'), el('div', { class: 'small muted' }, "(bo'sh)"), el('div', { style: 'display:flex;gap:4px;flex-wrap:wrap;margin-top:auto' }, ...['New', 'Delete', 'Run', 'Stop'].map(t => el('button', { class: 'btn ghost sm', disabled: '' }, t)))),
-    el('div', { class: 'prog-r' }, el('p', {}, el('b', {}, 'Programming'), " — Packet Tracer'da IoT qurilmalari uchun Python/JavaScript dasturlash muhiti."), el('p', { class: 'small muted' }, "Bu simulyatorda hali yo'q. Tarmoqni CLI (IOS buyruqlari) va Desktop → Command Prompt orqali boshqaring."))));
-}
+const progTab = (w, b) => UI.progTab(w.dev, b, w);
 // ====================================================================
 //  QURILMALARNING MAXSUS OYNALARI: IP telefon, Sniffer, Access Point, uy routeri, Email, IP Communicator
 // ====================================================================
@@ -313,7 +372,11 @@ const visPorts = d => [...d.ifaces.values()].filter(p => p.kind !== 'radio');
 const F = (lbl, inp) => el('div', { class: 'row' }, el('label', {}, lbl), inp);
 const inpT = (v, on, ph) => { const x = el('input', { type: 'text', value: v ?? '', placeholder: ph || '' }); if (on) x.onchange = () => on(x.value.trim()); return x; };
 const selT = (opts, v, on) => { const s = el('select', {}, ...opts.map(([k, t]) => el('option', { value: k }, t))); s.value = v; s.onchange = () => on(s.value); return s; };
-const AUTH = [['none', 'Disabled'], ['wpa2', 'WPA2-PSK']];
+const KITX = {};
+const AUTH = AUTHS, UI = devUI(Object.assign(KITX, { F: (...a) => F(...a), inpT: (...a) => inpT(...a), selT: (...a) => selT(...a), net, renderWin: w => renderWin(w), phoneUI: (...a) => phoneUI(...a), phoneRegister }));
+const AU = appUI(KITX); KITX.tel = AU.tel; UI.SVC.DHCPv6 = AU.dhcp6;
+
+document.head.append(el('style', {}, DEV_CSS + APP_CSS));
 // --- quvvat (Physical bo'limi) ---
 function powerToggle(d) {
   if (d.type === 'ipphone') { d.adapter = !d.adapter; toast(d.adapter ? 'Quvvat adapteri ulandi' : 'Quvvat adapteri uzildi', 'info', 1400); net.emit('topo'); return; }
@@ -352,9 +415,9 @@ function phoneUI(d, b, w, soft) {
 // --- Sniffer ---
 function snifferUI(d, b, w) {
   const cap = d.cap || [], flt = w.flt || 'ALL';
-  const types = ['ALL', 'ARP', 'ICMP', 'DHCP', 'DNS', 'HTTP', 'IP'];
+  const types = ['ALL', ...Object.keys(PCOL)];
   const list = cap.filter(c => flt === 'ALL' || protoOf(c.f) === flt).slice(-120);
-  const info = f => f.arp ? (f.arp.op === 'req' ? `Who has ${f.arp.tip}? Tell ${f.arp.sip}` : `${f.arp.sip} is at ${f.arp.smac}`) : f.ip ? `${f.ip.src} → ${f.ip.dst}${f.ip.icmp ? ' ICMP ' + f.ip.icmp.type : f.ip.app ? ' ' + f.ip.app.toUpperCase() : ''} TTL=${f.ip.ttl}` : '';
+  const info = f => f.ip6 || (f.pppoe && !f.ip) ? info6(f) : f.arp ? (f.arp.op === 'req' ? `Who has ${f.arp.tip}? Tell ${f.arp.sip}` : `${f.arp.sip} is at ${f.arp.smac}`) : f.ip ? `${f.ip.src} → ${f.ip.dst}${f.ip.icmp ? ' ICMP ' + f.ip.icmp.type : f.ip.app ? ' ' + f.ip.app.toUpperCase() : ''} TTL=${f.ip.ttl}` : '';
   const tbl = el('table', { class: 'pp-tbl snf' }, el('tr', {}, ...['Vaqt', 'Port', 'Manba MAC', 'Qabul MAC', 'VLAN', 'Protokol', "Ma'lumot"].map(t => el('th', {}, t))),
     ...list.map(c => el('tr', { class: w.sel === c ? 'cur' : '', onclick: () => { w.sel = c; renderWin(w); } }, el('td', {}, c.t.toFixed(3)), el('td', {}, shortIf(c.port)), el('td', {}, c.f.src), el('td', {}, c.f.dst), el('td', {}, c.f.vlan ?? ''), el('td', {}, protoOf(c.f)), el('td', {}, info(c.f)))));
   b.append(el('div', { class: 'snf-bar' }, el('b', {}, `Ushlangan kadrlar: ${cap.length}`), selT(types.map(t => [t, t === 'ALL' ? 'Hammasi' : t]), flt, v => { w.flt = v; renderWin(w); }),
@@ -362,27 +425,28 @@ function snifferUI(d, b, w) {
     el('div', { class: 'snf-wrap' }, tbl), w.sel ? el('pre', { class: 'insp' }, JSON.stringify(w.sel.f, (k, v) => k === 'id' ? undefined : v, 1)) : '');
 }
 // --- Access Point ---
+const info6 = f => { const p = f.ip6; if (!p) return `PPPoE ${(f.pppoe.op || '').toUpperCase()}${f.pppoe.sid ? ' session ' + f.pppoe.sid : ''}`; const n = p.nd; return `${p.src} → ${p.dst}${n ? ` ${{ ns: 'Neighbor Solicitation', na: 'Neighbor Advertisement', rs: 'Router Solicitation', ra: 'Router Advertisement' }[n.op]}${n.target ? ' ' + n.target : ''}` : p.icmp ? ' ICMPv6 ' + p.icmp.type : p.app ? ' ' + p.app.toUpperCase() : ''} HL=${p.ttl}`; };
 function apCfg(d, b, w) {
   const A = d.ap, port = visPorts(d)[0], cl = [...d.ifaces.values()].filter(p => p.kind === 'radio' && p.link).map(p => (p.link.a === p ? p.link.b : p.link.a).dev.name);
   const on = el('input', { type: 'checkbox' }); on.checked = A.on !== false; on.onchange = () => { A.on = on.checked; net.emit('topo'); };
   b.append(el('div', { class: 'gs' }, el('div', { class: 'gs-t' }, 'Wireless (Port 1)'), F('Port Status', el('label', {}, on, ' On')), F('SSID', inpT(A.ssid, v => { A.ssid = v || 'Default'; net.emit('topo'); })),
     F('Channel', selT([1, 6, 11].map(c => [c, String(c)]), A.ch || 1, v => { A.ch = +v; })), F('Authentication', selT(AUTH, A.auth, v => { A.auth = v; net.emit('topo'); renderWin(w); })),
-    A.auth !== 'none' ? F('PSK Pass Phrase', inpT(A.key, v => { if (v.length < 8) return toast("WPA2 kaliti kamida 8 belgi bo'lishi kerak", 'warn'); A.key = v; net.emit('topo'); })) : '',
+    A.auth !== 'none' ? F('PSK Pass Phrase', inpT(A.key, v => { if (A.auth !== 'wep' && v.length < 8) return toast("Kalit kamida 8 belgi bo'lishi kerak", 'warn'); A.key = v; net.emit('topo'); })) : '',
     F('Ulangan mijozlar', el('span', {}, cl.length ? cl.join(', ') : "yo'q")), F('Ethernet port', el('span', {}, `${port ? port.name : ''}${port && port.link ? ' — ulangan' : ' — ulanmagan'}`))));
 }
 // --- uy routeri (WRT300N, Home Router, Home Gateway) ---
 function homeGui(d, b, w) {
   const wan = d.ifaces.get('Internet'), lan = d.svis.get(1), pool = d.pools.get('LAN'), A = d.ap, oct = ip => +String(ip).split('.')[3];
   const sec = (t, ...rows) => el('div', { class: 'gs', style: 'margin-bottom:8px' }, el('div', { class: 'gs-t' }, t), ...rows);
-  const wanMode = wan.dhcpClient ? 'dhcp' : 'static';
+  const ppp = wan.x.ppp && wan.x.ppp.on, wanMode = ppp ? 'pppoe' : wan.dhcpClient ? 'dhcp' : 'static';
   const apply = () => { d.arp.clear(); net._dyn = null; net.emit('topo'); renderWin(w); };
-  const setWan = (k, v) => { if (k === 'mode') { wan.dhcpClient = v === 'dhcp'; wan.ip = ''; wan.mask = ''; wan.dhcpT = -99; d.routes = d.routes.filter(r => !r.dhcp && r.net !== '0.0.0.0'); } else if (k === 'gw') { d.routes = d.routes.filter(r => r.net !== '0.0.0.0'); if (validIp(v)) d.routes.push({ net: '0.0.0.0', mask: '0.0.0.0', nh: v }); } else wan[k] = v; apply(); };
+  const setWan = (k, v) => { if (k === 'mode') { if (v === 'pppoe') wan.x.ppp = { u: '', p: '', ...(wan.x.ppp || {}), on: true }; else if (wan.x.ppp) { wan.x.ppp.on = false; wan.pppc = null; } wan.dhcpClient = v === 'dhcp'; wan.ip = ''; wan.mask = ''; wan.dhcpT = -99; d.routes = d.routes.filter(r => !r.dhcp && r.net !== '0.0.0.0'); } else if (k === 'gw') { d.routes = d.routes.filter(r => r.net !== '0.0.0.0'); if (validIp(v)) d.routes.push({ net: '0.0.0.0', mask: '0.0.0.0', nh: v }); } else wan[k] = v; apply(); };
   const dhcpOn = el('input', { type: 'checkbox' }); dhcpOn.checked = !!pool; dhcpOn.onchange = () => { if (dhcpOn.checked) d.pools.set('LAN', { network: n2ip(netOfIp(lan.ip, lan.mask)), mask: lan.mask, gw: lan.ip, dns: (pool || {}).dns || '' }); else d.pools.delete('LAN'); apply(); };
   const gwNow = (d.routes.find(r => r.net === '0.0.0.0') || {}).nh || '';
   b.append(el('div', { class: 'home-gui' },
     el('div', { class: 'home-h' }, el('b', {}, d.model), el('span', {}, 'Setup · Wireless · Status')),
-    sec('Internet Setup', F('Internet Connection type', selT([['dhcp', 'Automatic Configuration - DHCP'], ['static', 'Static IP']], wanMode, v => setWan('mode', v))),
-      ...(wanMode === 'static' ? [F('Internet IP Address', inpT(wan.ip, v => setWan('ip', v))), F('Subnet Mask', inpT(wan.mask, v => setWan('mask', v))), F('Default Gateway', inpT(gwNow, v => setWan('gw', v)))] : [F('Olingan IP', el('span', {}, wan.ip ? `${wan.ip} / ${wan.mask}  gw ${gwNow || '—'}` : 'kutilmoqda…'))])),
+    sec('Internet Setup', F('Internet Connection type', selT([['dhcp', 'Automatic Configuration - DHCP'], ['static', 'Static IP'], ['pppoe', 'PPPoE']], wanMode, v => setWan('mode', v))),
+      ...(ppp ? [F('Username', inpT(wan.x.ppp.u, v => { wan.x.ppp.u = v; wan.pppc = null; wan.pppT = -99; })), F('Password', inpT(wan.x.ppp.p, v => { wan.x.ppp.p = v; wan.pppc = null; wan.pppT = -99; })), F('Holat', el('span', {}, pppUp(wan) ? `Ulangan: ${wan.ip}` : 'kutilmoqda…'))] : wanMode === 'static' ? [F('Internet IP Address', inpT(wan.ip, v => setWan('ip', v))), F('Subnet Mask', inpT(wan.mask, v => setWan('mask', v))), F('Default Gateway', inpT(gwNow, v => setWan('gw', v)))] : [F('Olingan IP', el('span', {}, wan.ip ? `${wan.ip} / ${wan.mask}  gw ${gwNow || '—'}` : 'kutilmoqda…'))])),
     sec('Network Setup', F('Router IP', inpT(lan.ip, v => { if (!validIp(v)) return toast("IP noto'g'ri", 'warn'); lan.ip = v; if (pool) { pool.gw = v; pool.network = n2ip(netOfIp(v, lan.mask)); } apply(); })), F('Subnet Mask', inpT(lan.mask, v => { if (!validMask(v)) return toast("Maska noto'g'ri", 'warn'); lan.mask = v; if (pool) { pool.mask = v; pool.network = n2ip(netOfIp(lan.ip, v)); } apply(); })),
       F('DHCP Server', el('label', {}, dhcpOn, ' Enabled')),
       ...(pool ? [F('Start IP Address', inpT(oct(d.excluded[0] ? d.excluded[0][1] : '0.0.0.99') + 1, v => { const n = +v; if (!(n > 1 && n < 255)) return; const base = lan.ip.split('.').slice(0, 3).join('.'); d.excluded = [[base + '.1', base + '.' + (n - 1)]]; apply(); })), F('DNS (klientlarga)', inpT(pool.dns, v => { pool.dns = v; }))] : [])),
@@ -396,10 +460,10 @@ function wifiApp(d, b, back) {
   const W = d.wifi || (d.wifi = { ssid: 'Default', auth: 'none', key: '' }), n = nic(d);
   if (!n || n.kind !== 'wireless') { b.append(back, el('h4', {}, 'PC Wireless'), el('p', {}, "Bu qurilmada simsiz karta yo'q. Physical bo'limida qurilmani o'chirib, WMP300N (PC) yoki WPC300N (Laptop) modulini o'rnating.")); return; }
   const ap = n.link && (n.link.a === n ? n.link.b : n.link.a).dev;
-  const aps = net.devices.filter(x => x.ap && isOn(x) && x.ap.on !== false);
-  b.append(back, el('h4', { style: 'margin:4px 0' }, 'PC Wireless'), el('div', { class: 'gs' }, el('div', { class: 'gs-t' }, 'Link Information'), F('Holat', el('b', {}, ap ? `Ulangan: ${ap.ap.ssid} (${ap.name})` : 'Ulanmagan')), F('IP', el('span', {}, n.ip || '—'))),
+  const aps = net.devices.filter(x => x.ap && isOn(x)).flatMap(x => bssOf(x).map(y => ({ ap: y, name: x.name })));
+  b.append(back, el('h4', { style: 'margin:4px 0' }, 'PC Wireless'), el('div', { class: 'gs' }, el('div', { class: 'gs-t' }, 'Link Information'), F('Holat', el('b', {}, ap ? `Ulangan: ${W.ssid} (${ap.name})` : 'Ulanmagan')), F('IP', el('span', {}, n.ip || '—'))),
     el('div', { class: 'gs', style: 'margin-top:8px' }, el('div', { class: 'gs-t' }, 'Connect — mavjud tarmoqlar'),
-      el('table', { class: 'mini' }, el('tr', {}, el('th', {}, 'SSID'), el('th', {}, 'Xavfsizlik'), el('th', {}, '')), ...aps.map(a => { const k = el('input', { type: 'password', placeholder: 'kalit', style: 'width:120px' }); return el('tr', {}, el('td', {}, a.ap.ssid), el('td', {}, a.ap.auth === 'none' ? 'Ochiq' : 'WPA2-PSK'), el('td', {}, a.ap.auth !== 'none' ? k : '', el('button', { class: 'btn sm', onclick: () => { Object.assign(W, { ssid: a.ap.ssid, auth: a.ap.auth, key: k.value }); d.dhcp = d.dhcp || !n.ip; net.emit('topo'); setTimeout(() => net.emit('topo'), 600); toast(`«${a.ap.ssid}» ga ulanilmoqda…`, 'info', 1500); } }, 'Connect'))); }))));
+      el('table', { class: 'mini' }, el('tr', {}, el('th', {}, 'SSID'), el('th', {}, 'Xavfsizlik'), el('th', {}, '')), ...aps.map(a => { const k = el('input', { type: 'password', placeholder: 'kalit', style: 'width:120px' }); return el('tr', {}, el('td', {}, a.ap.ssid), el('td', {}, a.ap.auth === 'none' || !a.ap.auth ? 'Ochiq' : (AUTH.find(x => x[0] === a.ap.auth) || ['', a.ap.auth])[1]), el('td', {}, a.ap.auth !== 'none' ? k : '', el('button', { class: 'btn sm', onclick: () => { Object.assign(W, { ssid: a.ap.ssid, auth: a.ap.auth, key: k.value }); d.dhcp = d.dhcp || !n.ip; net.emit('topo'); setTimeout(() => net.emit('topo'), 600); toast(`«${a.ap.ssid}» ga ulanilmoqda…`, 'info', 1500); } }, 'Connect'))); }))));
 }
 // --- Email ilovasi ---
 function mailApp(d, b, back, w) {
@@ -429,10 +493,11 @@ function emailService(S2, main, w) {
 }
 function guiTab(w, b) {
   const d = w.dev;
+  if (d.type === 'thing') return UI.thingGui(d, b, w); if (d.sku === 'TV') return UI.tvGui(d, b, w); if (d.sku === 'Phone') return UI.analogGui(d, b, w);
   if (d.type === 'ipphone') return phoneUI(d, b, w);
   if (d.iot) return iotGui(d, b, w);
   if (d.type === 'sniffer') return snifferUI(d, b, w);
-  if (d.home) return homeGui(d, b, w);
+  if (d.home) { homeGui(d, b, w); return UI.homeExtra(d, b, w); }
 }
 
 // ====================================================================
@@ -537,7 +602,7 @@ function makeTerm(b, o) {
   });
   t.addEventListener('mouseup', () => { if (!getSelection().toString()) inp.focus(); });
   // bir necha qatorli konfiguratsiyani joylash — har bir qator alohida buyruq
-  inp.addEventListener('paste', e => { const txt = (e.clipboardData || window.clipboardData).getData('text'); if (!/\n/.test(txt)) return; e.preventDefault(); for (const L of txt.replace(/\r/g, '').split('\n')) { if (!L.trim()) continue; hist.push(L); o.exec(L); } draw(); });
+  inp.addEventListener('paste', e => { const txt = (e.clipboardData || window.clipboardData).getData('text'); if (!/\n/.test(txt)) return; e.preventDefault(); for (const L of txt.replace(/\r/g, '').split('\n')) { if (!L.trim()) continue; if (L.trim()[0] !== '!') hist.push(L); o.exec(L); } draw(); });
   const rec = { draw, key: o.key, el: t }; terms.add(rec);
   new MutationObserver(() => { if (!t.isConnected) terms.delete(rec); }).observe(b, { childList: true });
   draw(); setTimeout(() => inp.focus(), 0);
@@ -551,12 +616,12 @@ function iosOf(d) {
 function termIOS(d, b) {
   const c = iosOf(d), box = el('div', { class: 'cli-box' }), bar = el('div', { class: 'cli-bar' });
   b.append(el('div', { class: 'cli-t' }, 'IOS Command Line Interface'), box, bar);
-  const runLines = txt => { for (const L of txt.replace(/\r/g, '').split('\n')) { if (!L.trim() && !c.dialog) continue; d.cliLog += c.prompt() + (c.pw ? '' : L) + '\n'; c.exec(L); } refreshTerms(); };
+  const runLines = txt => { for (const L of txt.replace(/\r/g, '').split('\n')) { if (!L.trim() && !c.dialog && !c.asking) continue; d.cliLog += c.prompt() + (c.pw ? '' : L) + '\n'; c.exec(L); } refreshTerms(); };
   bar.append(el('span', { class: 'small muted' }, 'Ctrl+F6 to exit CLI focus'), el('span', { style: 'flex:1' }),
     el('button', { class: 'btn ghost sm', onclick: () => { const t = getSelection().toString() || d.cliLog; navigator.clipboard ? navigator.clipboard.writeText(t).then(() => toast('Nusxa olindi', 'ok', 1200), () => toast("Clipboard'ga yozib bo'lmadi", 'warn')) : toast("Clipboard yo'q", 'warn'); } }, 'Copy'),
     el('button', { class: 'btn ghost sm', onclick: async () => { try { runLines(await navigator.clipboard.readText()); } catch { toast("Clipboard'ni o'qib bo'lmadi — terminalga Ctrl+V bilan joylang", 'warn', 2600); } } }, 'Paste'));
   makeTerm(box, { key: d, hist: d.cliHist, log: () => d.cliLog, prompt: () => c.prompt(), password: () => !!c.pw, complete: v => c.complete(v),
-    exec: v => { d.cliLog += c.prompt() + (c.pw ? '' : v) + '\n'; c.exec(v); }, ctrlZ: () => { if (!['user', 'priv'].includes(c.mode)) { d.cliLog += c.prompt() + '^Z\n'; c.end(); } } });
+    exec: v => { if (!c.remote) d.cliLog += c.prompt() + (c.pw ? '' : v) + '\n'; c.exec(v); }, ctrlZ: () => { if (!c.remote && !['user', 'priv'].includes(c.mode)) { d.cliLog += c.prompt() + '^Z\n'; c.end(); } } });
 }
 
 // ---- Router / switch konfiguratsiya (GUI + ekvivalent IOS buyruqlari) ----
@@ -567,7 +632,7 @@ function cfgNet(w, b) {
   nav.append(el('div', { class: 'grp' }, 'GLOBAL')); item('Settings', 'Settings'); item('Algo', 'Algorithm Settings');
   if (d.type === 'router' || d.l3cap) { nav.append(el('div', { class: 'grp' }, 'ROUTING')); item('Static', 'Static'); item('RIP', 'RIP'); }
   if (d.type === 'switch') { nav.append(el('div', { class: 'grp' }, 'SWITCHING')); item('VLAN', 'VLAN Database'); }
-  nav.append(el('div', { class: 'grp' }, 'INTERFACE')); for (const p of d.ifaces.values()) item(p.name, p.name);
+  nav.append(el('div', { class: 'grp' }, 'INTERFACE')); for (const p of d.ifaces.values()) if (!['radio', 'async'].includes(p.kind)) item(p.name, p.name);
   const eq = el('pre'); eq.textContent = w.eqLog || '';
   const run = lines => { const tmp = new IOS(d, t => { w.eqLog = (w.eqLog || '') + t; }); tmp.mode = 'config'; for (const L of lines) { w.eqLog = (w.eqLog || '') + d.hostname + '(config' + ({ config: '', vlan: '-vlan', router: '-router', dhcp: '-dhcp' }[tmp.mode] ?? '-if') + ')#' + L + '\n'; tmp.exec(L); } net.emit('topo'); };
   const row = (lbl, inp) => el('div', { class: 'row' }, el('label', {}, lbl), inp);
@@ -606,11 +671,13 @@ function cfgNet(w, b) {
     const p = d.ifaces.get(sel), ifn = `interface ${p.name}`;
     const on = el('input', { type: 'checkbox' }); on.checked = p.adminUp; on.onchange = () => run([ifn, on.checked ? 'no shutdown' : 'shutdown', 'exit']);
     main.append(el('h4', { style: 'margin-top:0' }, p.name), row('Port holati', el('label', {}, on, ' Yoqilgan')), row('MAC manzil', el('input', { type: 'text', value: p.mac, disabled: '' })));
-    if (d.type === 'router' || p.routed) {
+    if ((d.type === 'router' && !p.esw) || p.routed) {
       const ip = el('input', { type: 'text', value: p.ip }), mk = el('input', { type: 'text', value: p.mask });
       const ap = () => { if (validIp(ip.value) && validMask(mk.value)) run([ifn, `ip address ${ip.value} ${mk.value}`, 'exit']); };
       ip.onchange = () => { if (!mk.value && validIp(ip.value)) mk.value = +ip.value.split('.')[0] < 128 ? '255.0.0.0' : +ip.value.split('.')[0] < 192 ? '255.255.0.0' : '255.255.255.0'; ap(); }; mk.onchange = ap;
-      main.append(row('IP manzil', ip), row('Subnet maska', mk));
+      const V = v6of(p), i6 = el('input', { type: 'text', value: V.a[0] ? `${V.a[0].ip}/${V.a[0].len}` : '', placeholder: '2001:db8:1::1/64' });
+      i6.onchange = () => { run([ifn, ...V.a.map(a => `no ipv6 address ${a.ip}/${a.len}`), ...(i6.value.trim() ? [`ipv6 address ${i6.value.trim()}`] : []), 'exit']); renderWin(w); };
+      main.append(row('IP manzil', ip), row('Subnet maska', mk), ...(d.fw ? [] : [row('IPv6 manzil', i6), row('Link Local', el('input', { type: 'text', value: ll6(p), disabled: '' }))]));
     } else {
       const mode = el('select', {}, el('option', { value: 'access' }, 'Access'), el('option', { value: 'trunk' }, 'Trunk')); mode.value = p.mode;
       const vl = el('select', {}, ...[...d.vlans].filter(([v]) => v < 1002).map(([v, n]) => el('option', { value: v }, `${v}: ${n}`))); vl.value = p.accessVlan;
@@ -663,9 +730,9 @@ function cfgHost(w, b) {
   } else {
     const on = el('input', { type: 'checkbox' }); on.checked = i.adminUp; on.onchange = () => { i.adminUp = on.checked; net.touchLink && net.touchLink(i.link); net.emit('topo'); };
     const wl = i.kind === 'wireless', W = d.wifi || (d.wifi = { ssid: 'Default', auth: 'none', key: '' });
-    if (wl) main.append(el('div', { class: 'gs', style: 'margin-bottom:8px' }, el('div', { class: 'gs-t' }, 'Wireless0'), row('SSID', inpT(W.ssid, v => { W.ssid = v || 'Default'; net.emit('topo'); })), row('Authentication', selT(AUTH, W.auth || 'none', v => { W.auth = v; net.emit('topo'); renderWin(w); })), W.auth === 'wpa2' ? row('PSK Pass Phrase', inpT(W.key, v => { W.key = v; net.emit('topo'); })) : '', row('Holat', el('span', {}, i.link ? 'AP ga ulangan' : 'Ulanmagan'))));
+    if (wl) main.append(el('div', { class: 'gs', style: 'margin-bottom:8px' }, el('div', { class: 'gs-t' }, 'Wireless0'), row('SSID', inpT(W.ssid, v => { W.ssid = v || 'Default'; net.emit('topo'); })), row('Authentication', selT(AUTH, W.auth || 'none', v => { W.auth = v; net.emit('topo'); renderWin(w); })), W.auth && W.auth !== 'none' ? row('PSK Pass Phrase', inpT(W.key, v => { W.key = v; net.emit('topo'); })) : '', row('Holat', el('span', {}, i.link ? 'AP ga ulangan' : 'Ulanmagan'))));
     main.append(el('div', { class: 'gs' }, el('div', { class: 'gs-t' }, i.name), row('Port Status', el('label', {}, on, ' On')), row('Bandwidth', el('input', { type: 'text', value: wl ? '54 Mbps (802.11g)' : /Gigabit/.test(i.name) ? '1000 Mbps (Auto)' : '100 Mbps (Auto)', disabled: '' })), row('Duplex', el('input', { type: 'text', value: 'Full Duplex (Auto)', disabled: '' })),
-      el('fieldset', { class: 'gs-f' }, el('legend', {}, 'IP Configuration'), ipForm(d, () => renderWin(w)))));
+      el('fieldset', { class: 'gs-f' }, el('legend', {}, 'IP Configuration'), ipForm(d, () => renderWin(w))), ['pc', 'laptop', 'server'].includes(d.type) ? el('fieldset', { class: 'gs-f' }, el('legend', {}, 'IPv6'), AU.form6(d, () => renderWin(w))) : ''));
   }
   b.append(el('div', { class: 'cfg' }, nav, main));
 }
@@ -678,15 +745,18 @@ function desktop(w, b) {
     return;
   }
   const back = el('button', { class: 'btn ghost sm app-back', onclick: () => { w.app = null; renderWin(w); } }, '← Desktop');
-  if (w.app === 'ip') { b.append(back, el('h4', { style: 'margin:4px 0' }, 'IP Configuration'), ipForm(d)); return; }
+  if (w.app === 'ip') { b.append(back, el('h4', { style: 'margin:4px 0' }, 'IP Configuration'), ipForm(d), AU.form6(d, () => renderWin(w))); return; }
   if (w.app === 'cmd') { const box = el('div', { style: 'position:absolute;inset:40px 0 0 0' }); b.append(back, box); termCmd(d, box); return; }
   if (w.app === 'web') return browser(d, b, back);
   if (w.app === 'wifi') return wifiApp(d, b, back);
   if (w.app === 'iot') return iotMonitorApp(d, b, back, w);
+  if (w.app === 'fw4') return UI.fwApp(d, b, back, w); if (w.app === 'mib') return UI.mibApp(d, b, back, w);
+  if (['vpn', 'pppoe', 'fw6', 'netflow', 'bt'].includes(w.app)) return AU[w.app](d, b, back, w); if (w.app === 'dialup') return AU.dialup(d, b, back, w);
   if (w.app === 'mail') return mailApp(d, b, back, w);
   if (w.app === 'phone') { b.append(back); return phoneUI(d, b, w, true); }
   if (w.app === 'traffic') { w.app = null; pduDialog(); return renderWin(w); }
   if (w.app === 'text') { const ta = el('textarea', { class: 'txted', spellcheck: 'false' }); ta.value = d.textFile || ''; ta.oninput = () => { d.textFile = ta.value; }; b.append(back, el('h4', { style: 'margin:4px 0' }, 'Text Editor'), ta); return; }
+  if (w.app === 'term' && !(d.rs232 && d.rs232.link)) { const k = b.children.length; b.append(back); if (AU.usbTerm(d, b, w)) return; while (b.children.length > k) b.lastChild.remove(); }
   if (w.app === 'term' && !d.rs232) { b.append(back, el('p', {}, "Bu qurilmada RS 232 (konsol) porti yo'q.")); return; }
   if (w.app === 'term') {
     const l = d.rs232.link, peer = l && (l.a === d.rs232 ? l.b : l.a);
@@ -696,21 +766,28 @@ function desktop(w, b) {
 }
 function termCmd(d, box) {
   if (d.cmdLog == null) { d.cmdLog = '\nCisco Packet Tracer PC Command Line 1.0\n'; d.cmdHist = []; }
-  let busy = false;
+  let busy = false, rem = null;
   const out = t => { d.cmdLog += t + '\n'; refreshTerms(); };
   const done = () => { busy = false; out(''); };
-  const term = makeTerm(box, { key: d, hist: d.cmdHist, log: () => d.cmdLog, prompt: () => 'C:\\>', busy: () => busy, exec: v => {
+  const term = makeTerm(box, { key: d, hist: d.cmdHist, log: () => d.cmdLog, prompt: () => rem ? rem.prompt() : 'C:\\>', busy: () => busy, password: () => !!rem && rem.hidden(), exec: v => {
+    if (rem) return rem.line(v);
     d.cmdLog += 'C:\\>' + v + '\n';
     const a = v.trim().split(/\s+/), c = (a[0] || '').toLowerCase(), i = nic(d);
     if (!c) return;
     if (c === 'cls') { d.cmdLog = ''; return; }
-    if (c === 'help' || c === '?') return out('Mavjud buyruqlar:\n  arp -a          ARP jadvali\n  ipconfig [/all] [/renew] [/release]\n  nslookup NOM    DNS so\'rovi\n  ping MANZIL [-n soni]\n  tracert MANZIL  marshrutni kuzatish\n  cls             ekranni tozalash\n');
+    if (UI.cmd(d, a, out)) return;
+    if (c === 'help' || c === '?') return out('Mavjud buyruqlar:\n  arp -a | -d     ARP jadvali / tozalash\n  ssh -l LOGIN IP  SSH orqali ulanish\n  telnet IP       telnet orqali ulanish\n  ipconfig [/all] [/renew] [/release]\n  nslookup NOM    DNS so\'rovi\n  ping MANZIL [-n soni]\n  tracert MANZIL  marshrutni kuzatish\n  ftp IP          FTP serverga ulanish\n  ipconfig IP MASKA [SHLYUZ]\n  ipv6config [MANZIL/PREFIKS SHLYUZ]\n  netstat         ochiq ulanishlar\n  route print     marshrutlar\n  dir, type, delete, echo matn > fayl.txt\n  cls             ekranni tozalash\n');
     if (c === 'ipconfig') {
       if (a[1] === '/renew') { busy = true; dhcpRequest(d); d.dhcp = true; const off = net.on((t, x) => { if (t === 'dhcp' && x === d) { off(); out(d.dhcpState === 'ok' ? `\n   IP Address......................: ${i.ip}\n   Subnet Mask.....................: ${i.mask}\n   Default Gateway.................: ${d.gateway}\n   DNS Server......................: ${d.dns}` : '\nDHCP request failed.'); done(); } }); return; }
       if (a[1] === '/release') { Object.assign(i, { ip: '', mask: '' }); d.gateway = ''; return out('\n   IP Address......................: 0.0.0.0\n'); }
       const all = a[1] === '/all';
-      return out(`\nFastEthernet0 Connection:(default port)\n\n   Connection-specific DNS Suffix..: \n${all ? `   Physical Address................: ${i.mac.toUpperCase()}\n` : ''}   Link-local IPv6 Address.........: FE80::${i.mac.slice(2).replace(/\./g, ':').toUpperCase()}\n   IPv4 Address....................: ${i.ip || '0.0.0.0'}\n   Subnet Mask.....................: ${i.mask || '0.0.0.0'}\n   Default Gateway.................: ${d.gateway || '0.0.0.0'}\n${all ? `   DHCP Servers....................: ${d.dhcp ? 'yes' : '0.0.0.0'}\n   DNS Servers.....................: ${d.dns || '0.0.0.0'}\n` : ''}`);
+      const A6 = addrs6(i), G6 = gw6(d);
+      return out(`\n${i.name} Connection:(default port)\n\n   Connection-specific DNS Suffix..: \n${all ? `   Physical Address................: ${i.mac.toUpperCase()}\n` : ''}   Link-local IPv6 Address.........: ${ll6(i)}\n${A6.length ? A6.map(a => `   IPv6 Address....................: ${a.ip}`).join('\n') : '   IPv6 Address....................: ::'}\n   IPv4 Address....................: ${i.ip || '0.0.0.0'}\n   Subnet Mask.....................: ${i.mask || '0.0.0.0'}\n   Default Gateway.................: ${G6 ? G6 + '\n                                     ' : ''}${d.gateway || '0.0.0.0'}\n${d.vpnc && d.vpnc.st === 'up' ? `\nVPN Connection:\n   IPv4 Address....................: ${d.vpnc.ip}\n` : ''}${all ? `   DHCP Servers....................: ${d.dhcp ? 'yes' : '0.0.0.0'}\n   DNS Servers.....................: ${d.dns || '0.0.0.0'}${dns6(d) ? '\n                                     ' + dns6(d) : ''}\n` : ''}`);
     }
+    if (c === 'ipv6config') { const [x, gx] = [a[1] || '', a[2]]; if (x.includes('/')) { const m = x.match(/^(.+)\/(\d+)$/), n = m && norm6(m[1]); if (!n) return out('Invalid IPv6 address.\nUsage: ipv6config ADDRESS/PREFIX [GATEWAY]'); Object.assign(v6of(i), { a: [{ ip: n, len: +m[2] }], mode: '' }); if (gx) d.ex.gw6 = norm6(gx) || ''; net.emit('topo'); return out(''); } return out(`\n${i.name} Connection:(default port)\n\n   Link-local IPv6 Address.........: ${ll6(i)}\n${addrs6(i).map(q => `   IPv6 Address....................: ${q.ip}/${q.len}`).join('\n') || '   IPv6 Address....................: ::/0'}\n   Default Gateway.................: ${gw6(d) || '::'}\n   DNS Servers.....................: ${dns6(d) || '::'}\n`); }
+    if (c === 'ftp') { if (!validIp(a[1] || '')) return out('Usage: ftp target'); out(`Trying to connect...${a[1]}`); rem = openRemote(d, a[1], 'ftp', null, t => { d.cmdLog += t; refreshTerms(); }, () => { rem = null; refreshTerms(); }); if (rem && rem.dead) rem = null; return; }
+    if (c === 'arp' && a[1] === '-d') { d.arp.clear(); return; }
+    if (c === 'telnet' || c === 'ssh') { const u = c === 'ssh' && a[1] === '-l' ? a[2] : null, h0 = (c === 'ssh' ? a[3] : a[1]) || '', h = validIp(h0) ? h0 : norm6(h0), tp = c === 'telnet' && +a[2] || 0; if (!h || (c === 'ssh' && !u)) return out(c === 'ssh' ? 'Usage: ssh -l username target' : 'Usage: telnet target [port]'); rem = openRemote(d, h, c, u, t => { d.cmdLog += t; refreshTerms(); }, () => { rem = null; refreshTerms(); }, tp); if (rem && rem.dead) rem = null; return; }
     if (c === 'arp') { if (!d.arp.size) return out('No ARP Entries Found'); return out(`  Internet Address      Physical Address      Type\n${[...d.arp].map(([ip, e]) => `  ${ip.padEnd(22)}${e.mac.padEnd(22)}dynamic`).join('\n')}\n`); }
     if (c === 'ping' || c === 'tracert' || c === 'nslookup') {
       const tgt = a.find((x, k) => k > 0 && !x.startsWith('-') && a[k - 1] !== '-n'); if (!tgt) return out(c === 'ping' ? 'Cisco Packet Tracer PC Ping\n\nUsage: ping [-n count] target' : 'Usage: ' + c + ' target');
@@ -727,7 +804,7 @@ function termCmd(d, box) {
       };
       busy = true;
       if (c === 'nslookup') { out(`Server: [${d.dns || '0.0.0.0'}]\nAddress:  ${d.dns || '0.0.0.0'}\n`); dnsQuery(d, tgt, (ip, err) => { out(ip ? `Non-authoritative answer:\nName:   ${tgt}\nAddress:  ${ip}` : `*** UnKnown can't find ${tgt}: ${err || 'Non-existent domain'}`); done(); }); return; }
-      if (validIp(tgt)) go(tgt); else dnsQuery(d, tgt, (ip, err) => { if (ip) go(ip); else { out(`Ping request could not find host ${tgt}. Please check the name and try again.`); done(); } });
+      if (validIp(tgt)) go(tgt); else if (norm6(tgt)) go(norm6(tgt)); else dnsQuery(d, tgt, (ip, err) => { if (ip) go(ip); else { out(`Ping request could not find host ${tgt}. Please check the name and try again.`); done(); } }, a.includes('-6') ? 6 : a.includes('-4') ? 4 : undefined);
       return;
     }
     out(`Invalid Command.`);
@@ -742,7 +819,7 @@ function browser(d, b, back) {
     httpGet(d, url.value, (body, err) => {
       if (body == null) { page.innerHTML = ''; page.append(el('h3', {}, err || 'Request Timeout'), el('p', { class: 'muted' }, 'Server javob bermadi: IP manzil, DNS va serverdagi HTTP xizmatini tekshiring.')); return; }
       const doc = new DOMParser().parseFromString(body, 'text/html'); doc.querySelectorAll('script,iframe,object,embed,link,meta').forEach(n => n.remove()); doc.querySelectorAll('*').forEach(n => [...n.attributes].forEach(a => { if (/^on/i.test(a.name) || /javascript:/i.test(a.value)) n.removeAttribute(a.name); }));
-      page.innerHTML = doc.body.innerHTML; labSt.web.add(d.name + '>' + host.toLowerCase());
+      page.innerHTML = doc.body.innerHTML; page.querySelectorAll('a[href]').forEach(x => { const h = x.getAttribute('href'); x.onclick = ev => { ev.preventDefault(); if (/^#/.test(h)) return; url.value = /^https?:/.test(h) ? h : url.value.replace(/^(https?:\/\/)?([^/]+).*/, (m, p, q) => `${p || 'http://'}${q}/${h.replace(/^\//, '')}`); go(); }; }); labSt.web.add(d.name + '>' + host.toLowerCase());
     });
   };
   url.onkeydown = e => { if (e.key === 'Enter') go(); };
@@ -750,22 +827,10 @@ function browser(d, b, back) {
 }
 // ---- Server xizmatlari ----
 function services(w, b) {
-  const d = w.dev, S2 = d.services, sel = w.svc || 'HTTP';
+  const d = w.dev, S2 = d.services, sel = w.svc || (S2.meraki ? 'MERAKI' : 'HTTP');
   const nav = el('div', { class: 'cfg-nav' }), main = el('div', { class: 'cfg-main' });
-  for (const k of ['HTTP', 'DHCP', 'DNS', 'EMAIL', 'IoT']) nav.append(el('button', { class: sel === k ? 'on' : '', onclick: () => { w.svc = k; renderWin(w); } }, k));
-  const sw = (obj) => { const c = el('input', { type: 'checkbox' }); c.checked = obj.on; c.onchange = () => { obj.on = c.checked; }; return el('label', {}, c, ' Yoqilgan'); };
-  const row = (l, x) => el('div', { class: 'row' }, el('label', {}, l), x);
-  if (sel === 'HTTP') { const ta = el('textarea', { rows: 10, style: 'width:100%;font:12px Consolas,monospace' }); ta.value = S2.http.page; ta.onchange = () => { S2.http.page = ta.value; }; main.append(el('h4', { style: 'margin-top:0' }, 'HTTP'), row('Xizmat', sw(S2.http)), el('p', { class: 'small muted' }, 'index.html:'), ta); }
-  if (sel === 'DHCP') {
-    const f = k => { const x = el('input', { type: 'text', value: S2.dhcp[k] }); x.onchange = () => { S2.dhcp[k] = k === 'max' ? +x.value : x.value.trim(); }; return x; };
-    main.append(el('h4', { style: 'margin-top:0' }, 'DHCP'), row('Xizmat', sw(S2.dhcp)), row('Default gateway', f('gw')), row('DNS server', f('dns')), row('Boshlang\'ich IP', f('start')), row('Subnet maska', f('mask')), row('Maks. foydalanuvchi', f('max')));
-  }
-  if (sel === 'DNS') {
-    const n = el('input', { type: 'text', placeholder: 'www.tatu.uz' }), ip = el('input', { type: 'text', placeholder: '192.168.1.100' });
-    main.append(el('h4', { style: 'margin-top:0' }, 'DNS'), row('Xizmat', sw(S2.dns)), row('Nom', n), row('Manzil (A yozuvi)', ip),
-      el('button', { class: 'btn sm', onclick: () => { if (n.value.trim() && validIp(ip.value.trim())) { S2.dns.records.push({ name: n.value.trim(), ip: ip.value.trim() }); renderWin(w); } else toast('Nom va to\'g\'ri IP kiriting', 'warn'); } }, "Qo'shish"),
-      el('table', { class: 'mini' }, ...S2.dns.records.map((r, k) => el('tr', {}, el('td', {}, r.name), el('td', {}, 'A'), el('td', {}, r.ip), el('td', {}, el('button', { class: 'btn ghost sm', onclick: () => { S2.dns.records.splice(k, 1); renderWin(w); } }, '×'))))));
-  }
+  for (const k of [...(S2.meraki ? ['MERAKI'] : []), 'HTTP', 'DHCP', 'DHCPv6', 'TFTP', 'DNS', 'SYSLOG', 'AAA', 'NTP', 'EMAIL', 'FTP', 'IoT']) nav.append(el('button', { class: sel === k ? 'on' : '', onclick: () => { w.svc = k; renderWin(w); } }, k));
+  if (UI.SVC[sel]) UI.SVC[sel](S2, main, w);
   if (sel === 'EMAIL') emailService(S2, main, w);
   if (sel === 'IoT') iotService(S2, main, w);
   b.append(el('div', { class: 'cfg' }, nav, main));
@@ -789,7 +854,7 @@ function renderSide() {
         el('button', { class: 'icon-btn', title: 'Keyingi qadam (Capture/Forward)', onclick: stepSim }, '⏭'),
         el('label', { class: 'small', style: 'flex:1' }, 'Tezlik ', (() => { const r = el('input', { type: 'range', min: 0.25, max: 4, step: 0.25, value: sim.speed }); r.oninput = () => { sim.speed = +r.value; }; return r; })())),
       el('div', { class: 'small' }, `Vaqt: ${net.time.toFixed(2)} s · navbatda: ${net.queue.length}`),
-      el('div', { class: 'filters' }, ...['ARP', 'ICMP', 'DHCP', 'DNS', 'HTTP'].map(t => { const c = el('input', { type: 'checkbox' }); c.checked = sim.filter.has(t); c.onchange = () => { c.checked ? sim.filter.add(t) : sim.filter.delete(t); scheduleSide(); }; return el('label', {}, c, el('span', { class: 'tchip', style: `background:${PCOL[t]}` }), t); })));
+      el('div', { class: 'filters' }, ...Object.keys(PCOL).filter(t => t !== 'ETH').map(t => { const c = el('input', { type: 'checkbox' }); c.checked = sim.filter.has(t); c.onchange = () => { c.checked ? sim.filter.add(t) : sim.filter.delete(t); scheduleSide(); }; return el('label', {}, c, el('span', { class: 'tchip', style: `background:${PCOL[t]}` }), t); })));
     const ev = net.events.filter(e => sim.filter.has(e.type));
     s.append(el('h4', {}, `Hodisalar ro'yxati (${ev.length})`), el('div', { class: 'evwrap' }, el('table', { class: 'evlist' }, el('tr', {}, el('th', {}, 'Vaqt'), el('th', {}, 'Oldingi'), el('th', {}, 'Hozirgi'), el('th', {}, 'Tur')),
       ...ev.slice(-150).map(e => el('tr', { class: e === sim.cur ? 'cur' : '', onclick: () => { sim.cur = e; pduInfo(e); scheduleSide(); } }, el('td', {}, e.time.toFixed(3)), el('td', {}, e.last), el('td', {}, e.at), el('td', {}, el('span', { class: 'tchip', style: `background:${PCOL[e.type]}` }), e.type))))));
@@ -811,7 +876,7 @@ function renderSide() {
     }
   }
 }
-function labList() { return el('div', { class: 'lab-list' }, ...LABS.map((L, i) => el('button', { onclick: () => startLab(L.id) }, el('b', {}, `${i + 1}. ${L.title}`), el('span', {}, '★'.repeat(L.level) + ' · ' + L.goal.slice(0, 80) + '…')))); }
+function labList() { return el('div', { class: 'lab-list' }, ...LABS.map((L, i) => el('button', { onclick: () => startLab(L.id) }, el('b', {}, `${i + 1}. ${L.title}`), el('span', { style: 'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden' }, '★'.repeat(L.level) + ' · ', el('span', {}, L.goal))))); }
 function showLabs() { labId = null; $('#labTitle').textContent = 'Laboratoriya ishlari'; renderSide(); }
 function startLab(id) {
   const L = LABS.find(l => l.id === id); backup('laboratoriya ochishdan oldin', true);
@@ -822,10 +887,13 @@ function startLab(id) {
 }
 function pduInfo(e) {
   $$('.pdumodal').forEach(m => m.remove());
-  const f = e.frame, p = f.ip, a = f.arp;
+  const f = e.frame, p = f.ip, a = f.arp, p6 = f.ip6;
   const rows = [['Layer 1 (fizik)', `Port: ${e.from.dev.label} ${e.from.name} → ${e.to.dev.label} ${e.to.name}`], ['Layer 2 (Ethernet)', `Manba MAC: ${f.src}<br>Qabul MAC: ${f.dst}${f.dst === 'ffff.ffff.ffff' ? ' (broadcast)' : ''}${f.vlan != null ? `<br>802.1Q VLAN tegi: <b>${f.vlan}</b>` : ''}`]];
   if (a) rows.push(['ARP', `${a.op === 'req' ? 'So\'rov: ' + a.tip + ' kimniki?' : 'Javob: ' + a.sip + ' → ' + a.smac}<br>Yuboruvchi: ${a.sip} (${a.smac})`]);
-  if (p) { rows.push(['Layer 3 (IP)', `Manba IP: ${p.src}<br>Qabul IP: ${p.dst}<br>TTL: ${p.ttl}`]); if (p.icmp) rows.push(['ICMP', { echo: 'Echo request (8)', reply: 'Echo reply (0)', unreach: 'Destination unreachable (3)', ttl: 'Time exceeded (11)' }[p.icmp.type] + ` · seq ${p.icmp.seq}`]); if (p.app === 'dhcp') rows.push(['DHCP (UDP 67/68)', `${p.msg.op.toUpperCase()}${p.msg.yiaddr ? ' · taklif: ' + p.msg.yiaddr : ''}`]); if (p.app === 'dns') rows.push(['DNS (UDP 53)', p.msg.q ? `So'rov: ${p.msg.q}` : `Javob: ${p.msg.name} → ${p.msg.a || 'topilmadi'}`]); if (p.app === 'http') rows.push(['HTTP (TCP 80)', p.msg.get ? 'GET / HTTP/1.1' : 'HTTP/1.1 200 OK']); }
+  if (f.pppoe) rows.push(['PPPoE', `${(f.pppoe.op || 'Session').toUpperCase()}${f.pppoe.sid ? ' · session ' + f.pppoe.sid : ''}`]);
+  if (p6) rows.push(['Layer 3 (IPv6)', `Manba: ${p6.src}<br>Qabul: ${p6.dst}<br>Hop limit: ${p6.ttl}`], [p6.nd ? 'NDP (ICMPv6)' : p6.icmp ? 'ICMPv6' : (p6.app || '').toUpperCase(), info6(f).replace(/^.*? → \S+ ?/, '').replace(/</g, '&lt;')]);
+  if (p && p.esp) rows.push(['IPsec ESP', `SPI 0x${p.esp.spi.toString(16).toUpperCase()}<br>Ichidagi paket shifrlangan`]); if (p && p.app === 'isakmp') rows.push(['ISAKMP (UDP 500)', { mm: 'Main Mode: policy va kalit', mmr: 'Main Mode javobi', qm: 'Quick Mode: transform-set va ACL', qmr: 'Quick Mode javobi', del: 'Delete SA', ra: 'VPN mijoz so\'rovi', raok: 'VPN mijozga IP berildi', rano: 'VPN rad etildi' }[p.msg.op] || p.msg.op]);
+  if (p) { rows.push(['Layer 3 (IP)', `Manba IP: ${p.src}<br>Qabul IP: ${p.dst}<br>TTL: ${p.ttl}${p.dscp ? `<br>DSCP: ${p.dscp}` : ''}`]); if (p.icmp) rows.push(['ICMP', { echo: 'Echo request (8)', reply: 'Echo reply (0)', unreach: 'Destination unreachable (3)', ttl: 'Time exceeded (11)' }[p.icmp.type] + ` · seq ${p.icmp.seq}`]); if (p.app === 'dhcp') rows.push(['DHCP (UDP 67/68)', `${p.msg.op.toUpperCase()}${p.msg.yiaddr ? ' · taklif: ' + p.msg.yiaddr : ''}`]); if (p.app === 'dns') rows.push(['DNS (UDP 53)', p.msg.q ? `So'rov: ${p.msg.q}` : `Javob: ${p.msg.name} → ${p.msg.a || 'topilmadi'}`]); if (p.app === 'http') rows.push(['HTTP (TCP 80)', p.msg.get ? 'GET / HTTP/1.1' : 'HTTP/1.1 200 OK']); }
   const m = el('div', { class: 'pdumodal' }, el('div', { style: 'display:flex;justify-content:space-between;align-items:center' }, el('h3', { style: 'margin:0' }, `PDU: ${e.type} · ${e.at} da`), el('button', { class: 'xbtn', title: 'Yopish', 'aria-label': 'Yopish', onclick: () => m.remove() }, '✕')),
     el('p', { class: 'small muted' }, `Vaqt ${e.time.toFixed(3)} s · ${e.last} → ${e.at}`), el('table', { class: 'osi' }, ...rows.map(([k, v]) => el('tr', {}, el('td', {}, k), el('td', { html: v })))));
   document.body.append(m);
@@ -1026,7 +1094,7 @@ function autoPort(d, peer, kind = 'eth') {
   if (kind === 'eth' && d.type === 'switch') return free.find(p => !gig(p)) || free[0];
   return free[0];
 }
-function autoPair(A, B) { for (const k of ['eth', 'fiber', 'serial', 'coax', 'phone']) { const a = autoPort(A, B, k), b = autoPort(B, A, k); if (a && b) return [a, b]; } return [null, null]; }
+function autoPair(A, B) { for (const k of ['eth', 'fiber', 'serial', 'coax', 'phone', 'iot']) { const a = autoPort(A, B, k), b = autoPort(B, A, k); if (a && b) return [a, b]; } return [null, null]; }
 // ====================================================================
 //  PDU RO'YXATI (Packet Tracer "Scenario" paneli): qayta yuborish, tahrirlash, o'chirish, davriy
 // ====================================================================
@@ -1034,7 +1102,7 @@ const PDU_COL = ['#d946ef', '#22c55e', '#f59e0b', '#3b82f6', '#ef4444', '#14b8a6
 let pduSeq = 0, pduOpen = true, pduShow = false;
 // Scenario: har biri o'z PDU ro'yxati (faol ssenariy — pdus massivida)
 const scenStore = { list: [[]], cur: 0 };
-const serPdu = p => ({ src: p.src.name, ip: p.ip, dst: p.dst, count: p.count, periodic: p.periodic, interval: p.interval });
+const serPdu = p => ({ src: p.src.name, ip: p.ip, dst: p.dst, count: p.count, periodic: p.periodic, interval: p.interval, size: p.size, dscp: p.dscp });
 function switchScen(i) { scenStore.list[scenStore.cur] = pdus.splice(0); scenStore.cur = i; pdus.push(...(scenStore.list[i] || [])); scenStore.list[i] = []; renderPdus(); }
 function newScen() { scenStore.list.push([]); switchScen(scenStore.list.length - 1); }
 function delScen() { pdus.length = 0; if (scenStore.list.length > 1) { scenStore.list.splice(scenStore.cur, 1); scenStore.cur = Math.max(0, scenStore.cur - 1); pdus.push(...scenStore.list[scenStore.cur]); scenStore.list[scenStore.cur] = []; } renderPdus(); }
@@ -1043,13 +1111,13 @@ function addPdu(src, ip, dst, opt = {}, fire = true) {
   pdus.push(row); if (fire) { pduOpen = true; firePdu(row); } else renderPdus(); return row;
 }
 function mkPdu(src, ip, dst, opt = {}) {
-  return { n: ++pduSeq, src, ip, dst: dst || ip, type: 'ICMP', color: PDU_COL[(pduSeq - 1) % PDU_COL.length], status: '—', ok: null, count: opt.count || 1, periodic: !!opt.periodic, interval: opt.interval || 5, next: 0, fired: 0, t: null, busy: false };
+  return { n: ++pduSeq, src, ip, dst: dst || ip, type: 'ICMP', color: PDU_COL[(pduSeq - 1) % PDU_COL.length], status: '—', ok: null, size: opt.size || 0, dscp: opt.dscp || 0, count: opt.count || 1, periodic: !!opt.periodic, interval: opt.interval || 5, next: 0, fired: 0, t: null, busy: false };
 }
 function firePdu(row) {
   if (!net.devices.includes(row.src)) { row.status = "Manba yo'q"; row.ok = false; renderPdus(); return; }
-  if (!row.src.l3().length) { row.status = "Manbada IP yo'q"; row.ok = false; renderPdus(); return; }
+  if (!row.src.l3().length && !ifs6(row.src).some(i => addrs6(i).length)) { row.status = "Manbada IP yo'q"; row.ok = false; renderPdus(); return; }
   row.busy = true; row.status = 'Yuborilmoqda…'; row.ok = null; row.fired++; row.t = net.time; row.next = net.time + row.interval;
-  ping(row.src, row.ip, { count: row.count, onDone: res => { const k = res.filter(r => r.type === 'reply').length; row.busy = false; row.ok = k === res.length; row.status = row.ok ? 'Muvaffaqiyatli' : k ? `Qisman ${k}/${res.length}` : 'Muvaffaqiyatsiz'; renderPdus(); } });
+  ping(row.src, row.ip, { count: row.count, size: row.size, dscp: row.dscp, onDone: res => { const k = res.filter(r => r.type === 'reply').length; row.busy = false; row.ok = k === res.length; row.status = row.ok ? 'Muvaffaqiyatli' : k ? `Qisman ${k}/${res.length}` : 'Muvaffaqiyatsiz'; renderPdus(); } });
   renderPdus();
 }
 function delPdu(row) { const i = pdus.indexOf(row); if (i >= 0) pdus.splice(i, 1); renderPdus(); }
@@ -1080,18 +1148,18 @@ function pduDialog(row) {
   if (!hosts.length) { toast("Avval qurilmalarga IP manzil bering — PDU manbasi IP ga ega bo'lishi kerak", 'warn', 3000); return; }
   const src = el('select', {}, ...hosts.map(d => el('option', { value: d.name }, `${d.name} (${d.l3()[0].ip})`)));
   const dst = el('select', {}, el('option', { value: '' }, '— IP ni qo\'lda kiritish —'), ...net.devices.filter(d => d.l3().length).map(d => el('option', { value: d.l3()[0].ip }, `${d.name} (${d.l3()[0].ip})`)));
-  const ip = el('input', { placeholder: 'masalan 192.168.1.11' }), cnt = el('input', { type: 'number', min: 1, max: 20, value: row ? row.count : 1, style: 'width:70px' });
+  const ip = el('input', { placeholder: 'masalan 192.168.1.11' }), sz = el('input', { type: 'number', min: 0, max: 15000, value: row ? row.size || 32 : 32, style: 'width:80px' }), ds = selT([['0', '0 (default)'], ['46', 'EF (46)'], ['34', 'AF41 (34)'], ['26', 'AF31 (26)'], ['18', 'AF21 (18)'], ['8', 'CS1 (8)']], String(row ? row.dscp || 0 : 0), () => { }), cnt = el('input', { type: 'number', min: 1, max: 20, value: row ? row.count : 1, style: 'width:70px' });
   const per = el('input', { type: 'checkbox' }), itv = el('input', { type: 'number', min: 1, max: 600, value: row ? row.interval : 5, style: 'width:70px' });
   if (row) { src.value = row.src.name; dst.value = [...dst.options].some(o => o.value === row.ip) ? row.ip : ''; ip.value = row.ip; per.checked = row.periodic; }
   dst.onchange = () => { if (dst.value) ip.value = dst.value; };
   if (!row && dst.options.length > 1) { dst.selectedIndex = Math.min(2, dst.options.length - 1); ip.value = dst.value; }
   const m = el('div', { class: 'pdumodal pdu-dlg' }, el('div', { style: 'display:flex;justify-content:space-between;align-items:center' }, el('h3', { style: 'margin:0' }, row ? `PDU #${row.n} ni tahrirlash` : 'Complex PDU yaratish'), el('button', { class: 'xbtn', title: 'Yopish', 'aria-label': 'Yopish', onclick: () => m.remove() }, '✕')),
-    el('div', { class: 'pd-grid' }, el('span', {}, 'Manba qurilma'), src, el('span', {}, 'Qabul qiluvchi'), dst, el('span', {}, 'Qabul IP'), ip, el('span', {}, 'Paketlar soni'), cnt,
+    el('div', { class: 'pd-grid' }, el('span', {}, 'Manba qurilma'), src, el('span', {}, 'Qabul qiluvchi'), dst, el('span', {}, 'Qabul IP'), ip, el('span', {}, 'Paketlar soni'), cnt, el('span', {}, 'Hajmi (bayt)'), sz, el('span', {}, 'DSCP'), ds,
       el('span', {}, 'Davriy yuborish'), el('label', {}, per, ' har ', itv, ' soniyada (o\'chirmaguningizcha)')),
     el('div', { style: 'display:flex;gap:8px;justify-content:flex-end;margin-top:10px' }, el('button', { class: 'btn ghost sm', onclick: () => m.remove() }, 'Bekor'),
       el('button', { class: 'btn sm', onclick: () => {
-        const v = ip.value.trim(); if (!validIp(v)) { toast("To'g'ri IP manzil kiriting", 'warn'); return; }
-        const S0 = net.byName(src.value), dn = (net.devices.find(d => d.ownsIp(v)) || {}).name || v, opt = { count: Math.max(1, Math.min(20, +cnt.value || 1)), periodic: per.checked, interval: Math.max(1, +itv.value || 5) };
+        const v = validIp(ip.value.trim()) ? ip.value.trim() : norm6(ip.value); if (!v) { toast("To'g'ri IP manzil kiriting", 'warn'); return; }
+        const S0 = net.byName(src.value), dn = (net.devices.find(d => d.ownsIp(v)) || {}).name || v, opt = { size: Math.max(0, Math.min(15000, +sz.value || 0)), dscp: +ds.value || 0, count: Math.max(1, Math.min(20, +cnt.value || 1)), periodic: per.checked, interval: Math.max(1, +itv.value || 5) };
         if (row) { Object.assign(row, { src: S0, ip: v, dst: dn, ...opt }); firePdu(row); } else addPdu(S0, v, dn, opt);
         m.remove();
       } }, row ? 'Saqlash va yuborish' : 'Yaratish va yuborish')));
@@ -1103,10 +1171,12 @@ function inspect(d, e) {
   const run = cmd => { let o = ''; const c = new IOS(d, t => { o += t; }); c.booted = true; c.mode = 'priv'; c.exec(cmd); return o.trim(); };
   const pre = t => el('pre', { class: 'insp' }, t);
   const pop = el('div', { class: 'portpop inspop' }, el('div', { class: 'ttl' }, `${d.name} (${d.model})`));
-  if (d.type === 'router') pop.append(el('b', {}, 'Routing Table'), pre(run('show ip route')), el('b', {}, 'ARP Table'), pre(run('show arp')));
+  if (d.type === 'router') pop.append(el('b', {}, 'Routing Table'), pre(run('show ip route')), el('b', {}, 'ARP Table'), pre(run('show arp')), ...(ifs6(d).length ? [el('b', {}, 'IPv6'), pre(run('show ipv6 route')), pre(run('show ipv6 neighbors'))] : []));
   else if (d.type === 'switch') pop.append(el('b', {}, 'MAC Table'), pre(run('show mac address-table')), el('b', {}, 'VLAN'), pre(run('show vlan brief')));
+  else if (d.type === 'hub' && d.macTable) pop.append(el('b', {}, 'MAC Table'), pre(d.macTable.map(x => `${x.mac}  ${x.port.name}`).join('\n') || "(bo'sh)"));
+  else if (d.cloud) pop.append(pre('Bulut: Config bo\'limida DSL, Cable va Frame Relay ulanishlari sozlanadi.')); else if (d.type === 'mcu' || d.type === 'thing') pop.append(pre([...d.ifaces.values()].filter(p => p.link).map(p => `${p.name} → ${(p.link.a === p ? p.link.b : p.link.a).dev.name}`).join('\n') || "(ulanmagan)"));
   else if (d.type === 'hub') pop.append(pre("Hub 1-qatlam qurilmasi: jadvali yo'q, kelgan signalni barcha portlarga takrorlaydi."));
-  else { const i = nic(d); pop.append(el('b', {}, 'IP'), pre(`IP: ${i.ip || '—'}  Mask: ${i.mask || '—'}\nGateway: ${d.gateway || '—'}  DNS: ${d.dns || '—'}\nMAC: ${i.mac}`), el('b', {}, 'ARP Table'), pre([...d.arp].map(([ip, v]) => `${ip.padEnd(16)} ${(v && v.mac) || v}`).join('\n') || '(bo\'sh)')); }
+  else { const i = nic(d); pop.append(el('b', {}, 'IP'), pre(`IP: ${i.ip || '—'}  Mask: ${i.mask || '—'}\nGateway: ${d.gateway || '—'}  DNS: ${d.dns || '—'}\nMAC: ${i.mac}${addrs6(i).length ? `\nIPv6: ${addrs6(i).map(a => `${a.ip}/${a.len}`).join(', ')}\nIPv6 gateway: ${gw6(d) || '—'}` : ''}`), el('b', {}, 'ARP Table'), pre([...d.arp].map(([ip, v]) => `${ip.padEnd(16)} ${(v && v.mac) || v}`).join('\n') || '(bo\'sh)')); }
   document.body.append(pop);
   const r = pop.getBoundingClientRect(); pop.style.left = Math.min(innerWidth - r.width - 8, e.clientX + 8) + 'px'; pop.style.top = Math.max(8, Math.min(innerHeight - r.height - 8, e.clientY + 8)) + 'px';
   setTimeout(() => document.addEventListener('pointerdown', closeOut, { once: true }), 0);
@@ -1237,7 +1307,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (net.mode === 'real') net.tick(dt); else if (sim.playing) { net.tick(dt * sim.speed); }
   for (const r of pdus) if (r.periodic && !r.busy && r.t != null && net.time >= r.next) firePdu(r);
-  if (net.mode === 'sim' && view === 'logic') drawPackets();
+  if (net.mode === 'sim' && view === 'logic') drawPackets(); else if (view === 'logic') drawRtPackets(now);
   if (view === 'phys') phys.frame(dt);
   if ((ledT += dt) > 0.25) { ledT = 0; const pp = $('#pcPlay'); if (pp) pp.textContent = sim.playing ? '⏸' : '▶'; updateLinks(); $('#simTime').textContent = hms(net.time); $('#clock b').textContent = new Date().toTimeString().slice(0, 8); for (const w of wins.values()) if (w.tab === 'Fizik' && physSig(w.dev) !== w.psig && !w.el.matches(':active')) renderWin(w); }
   if ((scoreT += dt) > 0.7) { scoreT = 0; if (net.mode !== 'sim' && labId) renderSide(); else if (net.mode === 'sim' && sim.playing) scheduleSide(); }
@@ -1255,3 +1325,26 @@ if (!labId) toggleSide(false);
 $('#ws').append(el('button', { class: 'side-open', title: 'Laboratoriya panelini ochish', onclick: () => { toggleSide(true); renderSide(); } }, '◀ Laboratoriya'));
 requestAnimationFrame(frame);
 window.__lab = { pnav, scenStore, setZoom, fitView, get pan() { return pan; }, drawing, pdus, addPdu, firePdu, pduDialog, phys, setView, inv, net, openWin, startLab, setMode, stepSim, sim, labSt, wins, LABS };
+
+
+// ---------- xona: do'st bilan bitta tarmoqda ishlash ----------
+mountAuth();
+{
+  let lastSnap = '', lastCur = 0, curRaf = 0; const remote = new Map(), ws = $('#ws');
+  const drawCur = () => { const r = ws.getBoundingClientRect(), sr = svg.getBoundingClientRect(); for (const [nick, c] of remote) { c.el.style.left = (sr.left - r.left + pan.x + c.x * zoom) + 'px'; c.el.style.top = (sr.top - r.top + pan.y + c.y * zoom) + 'px'; c.el.style.display = performance.now() - c.t > 6000 || !netRooms.cursorVisible(nick) ? 'none' : ''; } curRaf = remote.size ? requestAnimationFrame(drawCur) : 0; };
+  const netRooms = initRooms({
+    lab: 'net', title: 'Tarmoq laboratoriyasi',
+    getState: () => JSON.parse(snapshot()),
+    applyState: j => { try { applySnap(j); } finally { lastSnap = snapshot(); } },
+    onEvent: (ev, p, from) => {
+      if (ev !== 'cur') return; let c = remote.get(from);
+      if (!c) { const e = el('div', { class: 'remote-cursor', style: `--c:${colorOf(from)}` }, el('i'), el('span', {}, from)); ws.append(e); c = { el: e, x: 0, y: 0, t: 0 }; remote.set(from, c); }
+      c.x = p.x; c.y = p.y; c.t = performance.now(); if (!curRaf) curRaf = requestAnimationFrame(drawCur);
+    },
+    onPeers: list => { const names = new Set(list.map(m => m.nick)); for (const [n, c] of remote) if (!names.has(n)) { c.el.remove(); remote.delete(n); } },
+    onLeave: () => { for (const c of remote.values()) c.el.remove(); remote.clear(); }
+  });
+  window.__rooms = netRooms;
+  setInterval(() => { if (!netRooms.inRoom) return; const sn = snapshot(); if (sn !== lastSnap) { lastSnap = sn; netRooms.notify(); } }, 700);
+  svg.addEventListener('pointermove', e => { if (!netRooms.inRoom) return; const now = performance.now(); if (now - lastCur < 70) return; lastCur = now; const p = svgPt(e); netRooms.send('cur', { x: p.x, y: p.y }); });
+}

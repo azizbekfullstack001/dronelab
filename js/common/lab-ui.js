@@ -84,6 +84,17 @@ function setupCircuit() {
   sc.insertBefore(mkb('btnPal', 'Qismlar', 'show-pal'), first); sc.insertBefore(mkb('btnInsp', 'Xususiyat', 'show-insp'), first);
   const close = () => document.body.classList.remove('show-pal', 'show-insp');
   $('#board').addEventListener('pointerdown', close);
+  // pastki asboblar paneli (faqat telefonda): barmoq uchun katta tugmalar
+  const bar2 = document.createElement('nav'); bar2.id = 'mbar'; bar2.setAttribute('aria-label', 'Asboblar');
+  const mb = (txt, fn, id) => { const b = mk('mb', txt); if (id) b.id = id; b.onclick = fn; return b; };
+  const bPal = mb('Qismlar', () => { const on = !document.body.classList.contains('show-pal'); close(); document.body.classList.toggle('show-pal', on); });
+  const bInsp = mb('Xususiyat', () => { const on = !document.body.classList.contains('show-insp'); close(); document.body.classList.toggle('show-insp', on); });
+  const bWire = mb('Sim ulash', () => { const on = !bWire.classList.contains('on'); bWire.classList.toggle('on', on); document.dispatchEvent(new CustomEvent('circ-mode', { detail: on ? 'wire' : 'move' })); close(); });
+  const bCode = mb('Kod', () => { close(); const b = $('#btnCode'); b && b.click(); });
+  bar2.append(bPal, bInsp, bWire, bCode);
+  document.body.append(bar2);
+  for (const sel of ['.auth-chip', '.room-btn']) { const n = sc.querySelector(sel) || document.querySelector(sel); if (n) bar2.append(n); }
+  new MutationObserver(() => { for (const sel of ['.auth-chip', '.room-btn']) { const n = document.querySelector(sel); if (n && n.parentElement !== bar2) bar2.append(n); } }).observe(document.body, { childList: true, subtree: true });
   $('#palette').addEventListener('pointerup', e => { if (MOB.matches && e.target.closest('.pal-item')) setTimeout(close, 120); });
 }
 

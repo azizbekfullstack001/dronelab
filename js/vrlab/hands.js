@@ -71,6 +71,14 @@ export class Hand {
     return new THREE.Vector3();
   }
   world(key) { return this.local(key).applyQuaternion(this.root.quaternion).add(this.root.position); }
+  // mushtdagi ushlash nuqtasi va o'qlar (dunyo): finger — bilakdan barmoqlar tomon, axis — jimjiloqdan ko'rsatkich tomon, palm — kaft normali
+  gripFrame() {
+    const P = (fi, k) => _v.setFromMatrixPosition(this.chains[fi][k].cur).applyMatrix4(this.inner.matrix).clone().applyQuaternion(this.root.quaternion).add(this.root.position);
+    const W = this.root.position.clone(), M = P(2, 1), I = P(1, 1), K = P(4, 1), T = P(0, 2);
+    const finger = M.clone().sub(W).normalize(), axis = I.clone().sub(K); axis.addScaledVector(finger, -axis.dot(finger)).normalize();
+    const palm = new THREE.Vector3().crossVectors(finger, axis).normalize(); if (T.clone().sub(I.clone().add(K).multiplyScalar(0.5)).dot(palm) < 0) palm.negate();
+    return { pos: this.world('grip'), finger, axis, palm };
+  }
   // dt — kadr vaqti; restPos/restQuat — kamera yonidagi dam olish holati
   update(dt, restPos, restQuat, shoulder) {
     if (!this.ready) return;

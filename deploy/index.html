@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="fonts/archivo.css">
 <link rel="stylesheet" href="css/home.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
+<script>try{var __t=localStorage.getItem("lab.theme");if(__t==="dark"||(__t===null&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
+<link rel="stylesheet" href="css/theme.css">
 </head>
 <body>
 <a class="skip" href="#robot">Laboratoriyalarga o'tish</a>
@@ -17,6 +19,7 @@
   <nav class="nav" id="nav" aria-label="Bo'limlar">
     <a href="#hero">Dron</a><a href="#robot">Robototexnika</a><a href="#elec">Elektronika</a><a href="#net">Tarmoqlar</a><a href="#plan">Darslar</a>
   </nav>
+  <span id="authSlot" class="home-auth"></span>
   <button class="snd" id="snd" aria-pressed="false" title="Qurilmalar ovozi"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9h4l5-4v14l-5-4H4z"/><path class="w1" d="M16 9a4 4 0 0 1 0 6"/><path class="w2" d="M18.5 6.5a8 8 0 0 1 0 11"/></svg><span>Ovozni yoqish</span></button>
   <button class="nav-btn" id="navBtn" aria-expanded="false" aria-controls="nav">Bo'limlar</button>
 </header>
@@ -64,8 +67,7 @@
       <p class="lead">Simni oling va uchini LED oldidagi teshikka olib boring. Zanjir yopilsa LED yonadi: 5 V, 220 Ω rezistor, LED va GND.</p>
       <p class="read" id="wireSt">Zanjir ochiq. LED o'chiq.</p>
       <ul class="labs">
-        <li><a href="circuit.html"><b>Sxema laboratoriyasi</b><span>Arduino, breadboard va 37 komponent, 30 ta tayyor loyiha</span></a></li>
-        <li><a href="electrical.html"><b>Elektromontaj laboratoriyasi</b><span>Birinchi shaxs: devorni belgilash, shtroba, kabel tortish, shchitni yig'ish va sinash. Uzbek, rus, ingliz tillarida</span></a></li>
+        <li><a href="circuit.html"><b>Sxema laboratoriyasi</b><span>Arduino, breadboard va 88 komponent, 31 ta tayyor loyiha</span></a></li>
         <li><a href="vrlab.html"><b>VR Laboratoriya</b><span>Stol oldiga borib sxema va robotni qo'lingiz bilan yig'asiz</span></a></li>
       </ul>
     </div>
@@ -97,9 +99,10 @@
 
 <footer class="foot">
   <span class="foot-brand">Muhandislik laboratoriyasi</span>
-  <span class="foot-dev">Ishlab chiqaruvchi: <b>Azizbek Rajabov</b> <a href="tel:+998502218773">+998 50 221 87 73</a> <a href="https://devplov.uz" rel="noopener">devplov.uz</a></span>
+  <span class="foot-dev">3D inson modeli: <a href="https://sketchfab.com/3d-models/rigged-t-pose-human-male-w-50-face-blendshapes-cc7e4596bcd145208a6992c757854c07" rel="noopener">Mike Alger</a> (CC BY 4.0) &nbsp;·&nbsp; Qurilma panellari: <a href="https://github.com/netbox-community/devicetype-library" rel="noopener">NetBox</a> (CC0) &nbsp;·&nbsp; Asboblar: <a href="https://polyhaven.com" rel="noopener">Poly Haven</a> (CC0) &nbsp;·&nbsp; Ishlab chiqaruvchi: <b>Azizbek Rajabov</b> <a href="tel:+998502218773">+998 50 221 87 73</a> <a href="https://devplov.uz" rel="noopener">devplov.uz</a></span>
 </footer>
 
 <script type="module" src="js/home.js"></script>
+<script type="module" src="js/common/social.js"></script>
 </body>
 </html>

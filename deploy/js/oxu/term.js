@@ -1,7 +1,7 @@
 // Kompyuter ichidagi dasturlar: Windows Command Prompt (ipconfig, netsh, ping, tracert, arp …)
 // va PuTTY (COM1) — konsol kabeli orqali router/kommutatorning Cisco IOS CLI si.
 import { nic, ping, tracert, validIp, validMask, dhcpRequest, dnsQuery } from '../net/engine.js';
-import { IOS } from '../net/ios.js';
+import { IOS, openRemote } from '../net/ios.js';
 
 const pad = (s, n) => String(s).padEnd(n);
 export const USER = d => d.type === 'server' ? 'Administrator' : d.name === 'Oqituvchi-PC' ? 'Oqituvchi' : 'Talaba';
@@ -13,16 +13,18 @@ export class CmdShell {
   get store() { const ex = this.net.extra.logs || (this.net.extra.logs = {}); if (ex[this.dev.name] == null) ex[this.dev.name] = `Microsoft Windows [Version 10.0.19045.3803]\n(c) Microsoft Corporation. All rights reserved.\n\n`; return ex; }
   get log() { return this.store[this.dev.name]; }
   set log(v) { this.store[this.dev.name] = v.length > 40000 ? v.slice(-30000) : v; this.hooks.change && this.hooks.change(); }
-  prompt() { return this.busy ? '' : `C:\\Users\\${USER(this.dev)}>`; }
+  password() { return !!this.rem && this.rem.hidden(); }
+  prompt() { return this.rem ? this.rem.prompt() : this.busy ? '' : `C:\\Users\\${USER(this.dev)}>`; }
   out(t) { this.log += t + '\n'; }
   title() { return (this.dev.type === 'server' ? 'Administrator: ' : '') + 'Command Prompt'; }
-  complete(v) { const c = ['ipconfig', 'ping', 'tracert', 'netsh', 'arp', 'cls', 'hostname', 'help', 'nslookup', 'exit', 'ver', 'whoami'].filter(x => x.startsWith(v.toLowerCase())); return c.length === 1 ? c[0] + ' ' : v; }
+  complete(v) { const c = ['ipconfig', 'ping', 'tracert', 'netsh', 'arp', 'telnet', 'ssh', 'cls', 'hostname', 'help', 'nslookup', 'exit', 'ver', 'whoami'].filter(x => x.startsWith(v.toLowerCase())); return c.length === 1 ? c[0] + ' ' : v; }
   adapter() {
     const i = nic(this.dev), d = this.dev, up = i.link && this.net.linkUp(i.link);
     if (!up) return `\nEthernet adapter Ethernet:\n\n   Media State . . . . . . . . . . . : Media disconnected\n   Connection-specific DNS Suffix  . :\n`;
     return `\nEthernet adapter Ethernet:\n\n   Connection-specific DNS Suffix  . :\n   Link-local IPv6 Address . . . . . : fe80::${i.mac.replace(/\./g, '').slice(4).match(/.{1,4}/g).join(':')}%12\n   IPv4 Address. . . . . . . . . . . : ${i.ip || '169.254.12.' + (d.id % 200 + 20)}\n   Subnet Mask . . . . . . . . . . . : ${i.mask || '255.255.0.0'}\n   Default Gateway . . . . . . . . . : ${d.gateway || ''}\n`;
   }
   exec(line) {
+    if (this.rem) return this.rem.line(line);
     this.run(line);
     if (!this.busy && this.log && !this.log.endsWith('\n\n')) this.log += '\n';
   }
@@ -67,6 +69,13 @@ export class CmdShell {
       d.dhcp = false; Object.assign(i, { ip, mask }); d.gateway = gw || ''; d.arp.clear(); this.net.emit('topo'); this.hooks.config && this.hooks.config(d);
       return this.out('');
     }
+    if (c === 'ftp') { if (!validIp(a[1] || '')) return this.out('Usage: ftp IP'); this.rem = openRemote(d, a[1], 'ftp', null, t => { this.log += t; }, () => { this.rem = null; this.out(''); }); if (this.rem && this.rem.dead) this.rem = null; return; }
+    if (c === 'telnet' || c === 'ssh') {
+      const u = c === 'ssh' ? (a[1] === '-l' ? a[2] : (a[1] || '').includes('@') ? a[1].split('@')[0] : null) : null, h = c === 'telnet' ? a[1] : a[1] === '-l' ? a[3] : (a[1] || '').split('@')[1];
+      if (!validIp(h || '') || (c === 'ssh' && !u)) return this.out(c === 'ssh' ? 'usage: ssh login@IP   yoki   ssh -l login IP' : 'telnet IP');
+      this.rem = openRemote(d, h, c, u, t => { this.log += t; }, () => { this.rem = null; this.out(''); }); if (this.rem && this.rem.dead) this.rem = null; return;
+    }
+    if (c === 'arp' && (a[1] || '').toLowerCase() === '-d') { d.arp.clear(); return; }
     if (c === 'arp') {
       if ((a[1] || '').toLowerCase() !== '-a') return this.out('\nDisplays and modifies the IP-to-Physical address translation tables.\n\nARP -a      Displays current ARP entries.\n');
       if (!d.arp.size) return this.out('No ARP Entries Found.');
@@ -118,8 +127,8 @@ export class ConShell {
   prompt() { return this.cli.prompt(); }
   password() { return !!this.cli.pw; }
   complete(v) { return this.cli.complete(v); }
-  exec(line) { this.dev.cliLog += this.prompt() + (this.cli.pw ? '' : line) + '\n'; this.cli.exec(line); this.hooks.config && this.hooks.config(this.dev); this.hooks.change && this.hooks.change(); }
-  ctrlZ() { if (!['user', 'priv'].includes(this.cli.mode)) { this.dev.cliLog += this.prompt() + '^Z\n'; this.cli.end(); } }
+  exec(line) { if (!this.cli.remote) this.dev.cliLog += this.prompt() + (this.cli.pw ? '' : line) + '\n'; this.cli.exec(line); this.hooks.config && this.hooks.config(this.dev); this.hooks.change && this.hooks.change(); }
+  ctrlZ() { if (!this.cli.remote && !['user', 'priv'].includes(this.cli.mode)) { this.dev.cliLog += this.prompt() + '^Z\n'; this.cli.end(); } }
 }
 
 // ---- monitordagi tasvir (3D ekranda ko'rinadi) ----

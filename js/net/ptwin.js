@@ -28,13 +28,15 @@ const cache = {};
 export const deskIcon = k => cache[k] || (cache[k] = enc(ICONS[k] || ICONS.term));
 // Packet Tracer PC Desktop ilovalari (on — bu simulyatorda ishlaydi)
 export const DESK_APPS = [
-  ['ip', 'IP Configuration', true], ['dialup', 'Dial-up'], ['term', 'Terminal', true], ['cmd', 'Command Prompt', true], ['web', 'Web Browser', true],
-  ['wifi', 'PC Wireless', true], ['vpn', 'VPN'], ['traffic', 'Traffic Generator', true], ['mib', 'MIB Browser'], ['phone', 'Cisco IP Communicator', true],
-  ['mail', 'Email', true], ['pppoe', 'PPPoE Dialer'], ['text', 'Text Editor', true], ['fw4', 'Firewall'], ['fw6', 'IPv6 Firewall'], ['netflow', 'Netflow Collector'], ['iot', 'IoT Monitor', true], ['bt', 'Bluetooth']
+  ['ip', 'IP Configuration', true], ['dialup', 'Dial-up', true], ['term', 'Terminal', true], ['cmd', 'Command Prompt', true], ['web', 'Web Browser', true],
+  ['wifi', 'PC Wireless', true], ['vpn', 'VPN', true], ['traffic', 'Traffic Generator', true], ['mib', 'MIB Browser', true], ['phone', 'Cisco IP Communicator', true],
+  ['mail', 'Email', true], ['pppoe', 'PPPoE Dialer', true], ['text', 'Text Editor', true], ['fw4', 'Firewall', true], ['fw6', 'IPv6 Firewall', true], ['netflow', 'Netflow Collector', true], ['iot', 'IoT Monitor', true], ['bt', 'Bluetooth', true]
 ];
 // Physical bo'limidagi modullar (PT dagi nomlar) — tavsif bilan
 const M = (n, t) => [n, t];
 export const MOD_DESC = {
+  'GLC-LH-SMD': 'Gigabit optik SFP modul (1000BASE-LX): uplink portni optik (fiber) qiladi.', 'GLC-T': 'Gigabit mis SFP modul (1000BASE-T): uplink portni mis (RJ45) qiladi.',
+  'NM-1FE-TX': '1 ta mis FastEthernet portli tarmoq moduli (2620XM, 2621XM, 2811).',
   'HWIC-2T': "2 portli Serial WAN moduli (Serial0/x/0-1). Routerlarni serial kabel (DCE/DTE) bilan ulash uchun.", 'WIC-2T': '2 portli Serial WAN kartasi (1841/2811/2620).', 'NIM-2T': 'ISR 4000 uchun 2 portli Serial moduli.',
   'HWIC-1GE-SFP': '1 ta Gigabit SFP (optik) port — fiber kabel uchun.', 'PT-ROUTER-NM-1CFE': "Router-PT uchun mis FastEthernet porti.", 'PT-ROUTER-NM-1FFE': 'Router-PT uchun optik FastEthernet porti.', 'PT-ROUTER-NM-1S': 'Router-PT uchun Serial porti.',
   'PT-SWITCH-NM-1CFE': "Switch-PT uchun mis FastEthernet porti.", 'PT-SWITCH-NM-1FFE': 'Switch-PT uchun optik FastEthernet porti.',
@@ -46,17 +48,17 @@ export function modulesOf(d) {
     M('WMP300N', "2.4 GHz simsiz tarmoq kartasi (Wi-Fi). Simsiz ulanish uchun."), M('PT-HOST-NM-1AM', 'Analog modem moduli — telefon liniyasi orqali ulanish.'),
     M('PT-HOST-NM-1CE', 'Mis Ethernet (10 Mbit/s) port.'), M('PT-HOST-NM-1CFE', 'Mis FastEthernet (100 Mbit/s) port — standart tarmoq kartasi.'), M('PT-HOST-NM-1CGE', 'Mis GigabitEthernet (1 Gbit/s) port.'),
     M('PT-HOST-NM-1FFE', 'Optik FastEthernet port.'), M('PT-HOST-NM-1FGE', 'Optik GigabitEthernet port.'), M('PT-HOST-NM-1W', 'Simsiz (802.11b/g) karta.'), M('PT-HOST-NM-1W-A', 'Simsiz (802.11a) karta.'),
-    M('PT-HOST-NM-1W-AC', 'Simsiz (802.11ac) karta.'), M('PT-HOST-NM-3G/4G', 'Uyali aloqa (3G/4G) moduli.'), M('PT-HOST-NM-COVER', "Bo'sh slot qopqog'i."), M('PT-HEADPHONE', 'Quloqchin.'), M('PT-MICROPHONE', 'Mikrofon.')];
+    M('PT-HOST-NM-1W-AC', 'Simsiz (802.11ac) karta.'), M('PT-HEADPHONE', 'Quloqchin.'), M('PT-MICROPHONE', 'Mikrofon.')];
   if (d.type === 'router') return [
-    M('HWIC-2T', "2 ta Serial port (WAN) — routerlarni serial kabel bilan ulash."), M('HWIC-4ESW', '4 portli Ethernet switch moduli.'), M('HWIC-8A', '8 ta asinxron serial port.'),
-    M('HWIC-AP-AG-B', 'Ichki simsiz access point moduli.'), M('HWIC-1GE-SFP', '1 ta Gigabit SFP (optik) port.'), M('GLC-LH-SMD', 'Gigabit optik SFP modul (1000BASE-LX).'), M('GLC-T', 'Gigabit mis SFP modul (1000BASE-T).'), M('PVDM3-16', 'Ovoz (DSP) moduli.')];
+    M('HWIC-2T', "2 ta Serial port (WAN) — routerlarni serial kabel bilan ulash."), M('HWIC-4ESW', '4 portli Ethernet switch moduli: routerda VLAN, trunk va interface vlan.'), M('HWIC-8A', '8 ta asinxron port — konsol-server: Octal kabel bilan qurilmalarning Console portiga ulanadi (telnet IP 2002…).'), M('WIC-1AM', 'Analog modem (Modem0/x/0) — telefon liniyasi orqali Dial-up qabul qilish.'),
+    M('HWIC-AP-AG-B', 'Ichki simsiz access point moduli (Dot11Radio0/x/0): dot11 ssid, ssid, no shutdown.'), M('HWIC-1GE-SFP', '1 ta Gigabit SFP (optik) port.'), M('GLC-LH-SMD', 'Gigabit optik SFP modul (1000BASE-LX).'), M('GLC-T', 'Gigabit mis SFP modul (1000BASE-T).'), M('PVDM3-16', 'Ovoz (DSP) moduli.')];
   if (d.type === 'switch') return d.l3cap ? [M('GLC-LH-SMD', 'Gigabit optik SFP modul (1000BASE-LX).'), M('GLC-T', 'Gigabit mis SFP modul (1000BASE-T).')] : [];
   return [];
 }
 export function attrsOf(d, net) {
   const ports = [...d.ifaces.values()], up = ports.filter(p => p.link && net.linkUp(p.link)).length;
   const vendor = /PT|Printer/.test(d.model) ? 'Generic' : 'Cisco';
-  const A = [['Model', d.model], ['Ishlab chiqaruvchi', vendor], ['Turi', { router: 'Router', switch: d.l3cap ? 'Multilayer Switch' : 'Switch', hub: 'Hub', pc: 'End Device', laptop: 'End Device', server: 'Server' }[d.type] || d.type],
+  const A = [['Model', d.model], ['Ishlab chiqaruvchi', vendor], ['Turi', { router: 'Router', switch: d.l3cap ? 'Multilayer Switch' : 'Switch', hub: 'Hub', pc: 'End Device', laptop: 'End Device', server: 'Server', mcu: 'Mikrokontroller (MCU)', thing: 'Komponent', ap: d.wlc ? 'Wireless LAN Controller' : 'Access Point' }[d.type] || d.type],
     ['Portlar', `${ports.length}${d.console ? ' + Console' : ''}${d.rs232 ? ' + RS 232' : ''}`], ...(d.ios ? [['IOS', d.ios]] : [])];
   const P = [['Display Name', d.name], ...(d.hostname ? [['Hostname', d.hostname]] : []), ['Ulangan portlar', `${up} / ${ports.length}`],
     ['IP manzillar', d.l3().map(i => `${i.ip}/${i.mask ? i.mask.split('.').map(Number).reduce((a, b) => a + (b >>> 0).toString(2).split('1').length - 1, 0) : ''}`).join(', ') || '—'],

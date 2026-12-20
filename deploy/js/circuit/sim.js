@@ -4,6 +4,7 @@ import { buildNetlist, Solver } from './engine.js';
 import { PARTS, unoPinName } from './parts.js';
 import { Board, Runner, explainError } from '../car/arduino.js';
 import { sfx } from '../common/audio.js';
+import { fillProps } from './editor.js';
 
 const SUB = 6;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -12,11 +13,11 @@ export class CircuitSim {
   constructor(hooks) { this.hooks = hooks; this.running = false; }
 
   start(circuit, code) {
-    this.circuit = circuit;
+    this.circuit = fillProps(circuit);
     this.nl = buildNetlist(circuit, PARTS);
     this.solver = new Solver(this.nl.count);
     this.st = {}; for (const p of circuit.parts) this.st[p.id] = {};
-    this.unos = circuit.parts.filter(p => p.type === 'uno'); this.uno = this.unos[0];
+    this.unos = circuit.parts.filter(p => p.type === 'uno' || p.type === 'nano'); this.uno = this.unos[0];
     this.t = 0; this.alerted = new Set(); this.lastServo = -1; this.floatA = {};
     this.avgV = new Float64Array(this.nl.count); this.avgI = new Map();
     this.board = null; this.runner = null;
@@ -26,6 +27,9 @@ export class CircuitSim {
         trigPin: () => this.trigPin,
         pulseIn: (pin, state, timeout) => this.pulseIn(pin, state, timeout),
         digitalRead: p => this.dRead(p),
+        onWrite: (pin, v) => this.hookEach('onWrite', pin, v),
+        onNeo: (pin, colors) => this.hookEach('onNeo', pin, colors),
+        dhtRead: pin => this.dhtRead(pin),
         analogRead: p => this.aRead(p),
         onLcd() {}
       };
@@ -71,6 +75,8 @@ export class CircuitSim {
         R: (a, b, r, k) => els.push({ t: 'R', a: net(a), b: net(b), r, key: id + k }),
         V: (a, b, e, r, k) => els.push({ t: 'V', a: net(a), b: net(b), e, r, key: id + k }),
         D: (a, b, von, rs, k) => els.push({ t: 'D', a: net(a), b: net(b), von, rs, key: id + k }),
+        OA: (o, pp, mm, hi, lo, A, r, k) => els.push({ t: 'OA', a: net(o), p: net(pp), m: net(mm), hi, lo, A, r, key: id + k }),
+        I: (a, b, i, k) => els.push({ t: 'I', a: net(a), b: net(b), e: i, key: id + k }),
         SW: (a, b, r, fn, k) => els.push({ t: 'S', a: net(a), b: net(b), r, key: id + k, fn: V => fn(pin => V(net(pin))) }),
         vp: pin => this.vPrev(net(pin))
       };
@@ -112,7 +118,7 @@ export class CircuitSim {
   subUpdate() {
     for (const p of this.circuit.parts) {
       const def = PARTS[p.type]; if (!def.sub) continue;
-      def.sub(pin => { const n = this.nl.netOf(p.id + ':' + pin); return n <= 0 ? 0 : this.vPrev(n); }, p, this.st[p.id]);
+      def.sub(pin => { const n = this.nl.netOf(p.id + ':' + pin); return n <= 0 ? 0 : this.vPrev(n); }, p, this.st[p.id], this.subDt || 1 / 360);
     }
   }
   // qism uchun o'qish interfeysi (after() va inspektor uchun)
@@ -130,6 +136,28 @@ export class CircuitSim {
       servoSound: () => { if (this.t - this.lastServo > 0.3) { this.lastServo = this.t; sfx.servo(0.25); } },
       sound() {}, motor() {}
     };
+  }
+
+  // ---- qismlar uchun Arduino hodisalari ----
+  hookCtx(p) {
+    const nl = this.nl, id = p.id + ':';
+    return {
+      net: n => nl.netOf(id + n), pinNet: pin => this.unoNet(pin),
+      level: (net, floatVal = 0) => {
+        if (net < 0) return floatVal;
+        for (let k = 0; k < 20; k++) if (this.unoNet(k) === net && this.board.mode[k] === 1) return this.board.val[k] ? 1 : 0;
+        const v = this.solver.volt(net); return isFinite(v) ? (v > 2.5 ? 1 : 0) : floatVal;
+      }
+    };
+  }
+  hookEach(name, a, b) {
+    if (!this.running || !this.circuit) return;
+    for (const p of this.circuit.parts) { const def = PARTS[p.type]; if (def && def[name]) def[name](this.hookCtx(p), p, this.st[p.id], a, b); }
+  }
+  dhtRead(pin) {
+    const net = this.unoNet(pin); if (net < 0) return null;
+    const d = this.circuit.parts.find(p => p.type === 'dht' && this.st[p.id].pw && this.nl.netOf(p.id + ':DATA') === net); if (!d) return null;
+    const q = d.props, r = q.kind === 11 ? 1 : 10; return { t: Math.round(q.temp * r) / r, h: Math.round(q.hum * r) / r };
   }
 
   // ---- Arduino ↔ zanjir ----

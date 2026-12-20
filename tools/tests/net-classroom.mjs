@@ -1,0 +1,20 @@
+// 3D xona (OXU) tarmog'i: birinchi ochilishdagi holat, saqlash/yuklash, to'liq sozlash. node tools/tests/net-classroom.mjs
+import { registerHooks } from 'node:module';
+import { pathToFileURL } from 'node:url';
+const three = pathToFileURL(process.argv[3] || 'vendor/three/three.module.js').href;
+registerHooks({ resolve: (s, c, n) => s === 'three' ? { url: three, shortCircuit: true } : n(s, c) });
+const mem = new Map(); globalThis.localStorage = { getItem: k => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };
+globalThis.document ??= { createElement: () => ({ getContext: () => null, style: {} }), addEventListener() { } }; globalThis.window ??= globalThis;
+const H = await import('./helper.mjs'), { createNet, saveNet } = await import('../../js/oxu/devices.js'), { LESSONS } = await import('../../js/oxu/lessons.js');
+const { S, T, D, conf, run, can, wire, nic, show, http, done } = H;
+T('Birinchi ochilish', ck => { S.net = createNet(); run(1); ck('7 ta ulanish: ' + S.net.links.length, S.net.links.length === 7); for (const n of ['PC3', 'PC4', 'Oqituvchi-PC']) ck('PC2 → ' + n, can('PC2', nic(D(n)).ip)); });
+T('Saqlash va qayta ochish', ck => { S.net = createNet(); saveNet(S.net, {}); S.net = createNet(); run(1); ck('ulanishlar saqlandi', S.net.links.length === 7); ck('ping', can('PC2', '192.168.10.13')); mem.clear(); });
+T("To'liq sozlash", ck => { S.net = createNet(); wire('PC1', undefined, 'SW1', 'f0/1'); wire('Server0', undefined, 'SW2', 'f0/1'); Object.assign(nic(D('PC1')), { ip: '192.168.10.11', mask: '255.255.255.0' }); D('PC1').gateway = '192.168.10.1'; Object.assign(nic(D('Server0')), { ip: '192.168.20.10', mask: '255.255.255.0' }); D('Server0').gateway = '192.168.20.1';
+  conf('SW2', 'vlan 20; exit; int f0/1; switchport mode access; switchport access vlan 20; int g0/1; switchport mode trunk'); conf('R2', 'int g0/0/0; no shut; int g0/0/0.1; encapsulation dot1q 1 native; ip address 192.168.10.1 255.255.255.0; int g0/0/0.20; encapsulation dot1q 20; ip address 192.168.20.1 255.255.255.0'); run(2);
+  ck('PC1 → shlyuz', can('PC1', '192.168.10.1')); ck('PC1 → Server0 (boshqa VLAN)', can('PC1', '192.168.20.10')); ck('HTTP', !!http('PC1', '192.168.20.10')); });
+const at = id => { S.net = createNet(); LESSONS.find(l => l.id === id).setup(S.net); run(2); };
+for (const L of LESSONS) T('Dars ' + L.id, ck => { at(L.id); ck('birinchi qadam oldindan bajarilmagan', !L.steps[0].ck(S.net, null)); });
+T('L1 yechimi', ck => { at('L1'); wire('PC1', undefined, 'PC2', undefined, 'cross'); for (const [n, a] of [['PC1', '11'], ['PC2', '12']]) Object.assign(nic(D(n)), { ip: '192.168.10.' + a, mask: '255.255.255.0' }); run(1); ck('ping', can('PC1', '192.168.10.12')); });
+T('L5 yechimi', ck => { at('L5'); ck('avval PC1 → PC3', can('PC1', '192.168.10.13')); conf('SW1', 'vlan 10; name LAB; vlan 20; name MEHMON; interface range FastEthernet0/1 - 2; switchport mode access; switchport access vlan 10; interface range FastEthernet0/3 - 4; switchport mode access; switchport access vlan 20'); run(1); ck('bir VLAN', can('PC1', '192.168.10.12')); ck('boshqa VLAN yopiq', !can('PC1', '192.168.10.13')); });
+T('L6 yechimi', ck => { at('L6'); conf('SW1', 'interface GigabitEthernet0/1; switchport mode trunk'); conf('SW2', 'vlan 10; name LAB; exit; interface range FastEthernet0/2 - 3; switchport mode access; switchport access vlan 10; interface GigabitEthernet0/2; switchport mode trunk'); Object.assign(nic(D('Admin-PC')), { ip: '192.168.10.50', mask: '255.255.255.0' }); run(2); ck('Admin-PC → PC1 trunk orqali', can('Admin-PC', '192.168.10.11')); });
+done();

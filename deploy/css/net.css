@@ -480,3 +480,9 @@ body.ptbody .btn.ghost { background: #f3f4f6; border-color: #adb5bd; } body.ptbo
   .pdumodal, .crimp { max-height: 92dvh; }
   .pt-ddl { top: 30px !important; max-height: calc(100dvh - 36px); }
 }
+
+/* ping / PDU natijasi */
+.res-badge { pointer-events: none; animation: rb-in .25s ease-out; } .res-badge circle { stroke: #fff; stroke-width: 2.5; } .res-badge.ok circle { fill: #16a34a; } .res-badge.bad circle { fill: #dc2626; }
+.res-badge text { fill: #fff; font: 800 16px Arial, sans-serif; } .res-badge text.lbl { font: 700 11px Arial, sans-serif; paint-order: stroke; stroke: #fff; stroke-width: 3px; } .res-badge.ok text.lbl { fill: #15803d; } .res-badge.bad text.lbl { fill: #b91c1c; }
+@keyframes rb-in { from { opacity: 0; } to { opacity: 1; } }
+.dev.lit image { filter: drop-shadow(0 0 7px #f5b700); }
