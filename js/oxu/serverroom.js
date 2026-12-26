@@ -1,6 +1,7 @@
 // 215-xona jihozi va bezagi: skanerlangan modellar (Poly Haven, CC0), pol belgilari, shkaf yoritgichi,
 // shuningdek "keyingi qadam" yo'riqnomasi (ekrandagi panel + 3D ko'rsatkich).
 import * as THREE from 'three';
+import { hqCanvas, HQ, ANISO } from './quality.js';
 import { loadGLBScene } from '../vrlab/glb.js';
 import { el } from '../common/ui.js';
 import { t, addRaw } from '../common/i18n.js';
@@ -20,9 +21,9 @@ export function place(scene, name, { pos, ry = 0, s = 1, fallback }) {
   model(name).then(m => { if (fallback) g.remove(fallback); g.add(m); }).catch(() => { /* model yuklanmasa oddiy shakl qoladi */ });
   return g;
 }
-const canvasTex = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const draw = () => { const g = c.getContext('2d'); g.clearRect(0, 0, w, h); f(g, w, h); tx.needsUpdate = true; }; const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; draw(); return { tx, draw }; };
+const canvasTex = (w, h, f) => { const { c, g } = hqCanvas(w, h); const draw = () => { g.clearRect(0, 0, w, h); f(g, w, h); tx.needsUpdate = true; }; const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = ANISO; draw(); return { tx, draw }; };
 const NAVY = '#16224a', AMBER = '#f5b71f', F = 'Archivo, "Segoe UI", sans-serif';
-export const STATIONS = { tools: { n: 1, p: V(6.95, 0, 2.95), name: 'Asboblar' }, shop: { n: 2, p: V(5.0, 0, 2.85), name: "Do'kon" }, rack: { n: 3, p: V(6.95, 0, 2.05), name: 'Shkaf' }, cable: { n: 4, p: V(4.15, 0, -1.5), name: 'Kabel' } };
+export const STATIONS = { tools: { n: 1, p: V(6.95, 0, 2.95), name: 'Asboblar' }, shop: { n: 2, p: V(5.0, 0, 2.85), name: "Do'kon" }, rack: { n: 3, p: V(6.95, 0, 2.05), name: 'Shkaf' }, cable: { n: 4, p: V(4.15, 0, -1.5), name: 'Kabel' }, bench: { n: 5, p: V(8.0, 0, -2.95), name: "Yig'ish" } };
 
 export function dressServerRoom(scene, world, rackX, rackZ) {
   // pol: ish zonasi chegarasi va bekat raqamlari
@@ -33,13 +34,12 @@ export function dressServerRoom(scene, world, rackX, rackZ) {
   flat(1.0, 1.5, zone.tx, rackX - 0.62, rackZ);
   for (const s of Object.values(STATIONS)) {
     const c = canvasTex(512, 192, (g, w, h) => { g.fillStyle = NAVY; g.beginPath(); g.roundRect(0, 0, w, h, 30); g.fill(); g.fillStyle = AMBER; g.beginPath(); g.arc(96, 96, 62, 0, 7); g.fill(); g.fillStyle = NAVY; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 88px ${F}`; g.fillText(String(s.n), 96, 102); g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = `800 58px ${F}`; g.fillText(t(s.name), 182, 100, w - 200); });
-    flat(0.62, 0.2325, c.tx, s.p.x, s.p.z + (s === STATIONS.cable ? 0 : 0.18), s === STATIONS.rack ? -Math.PI / 2 : s === STATIONS.cable ? Math.PI / 2 : Math.PI);
+    flat(0.62, 0.2325, c.tx, s.p.x, s.p.z + (s === STATIONS.cable ? 0 : s === STATIONS.bench ? -0.18 : 0.18), s === STATIONS.rack ? -Math.PI / 2 : s === STATIONS.cable ? Math.PI / 2 : s === STATIONS.bench ? 0 : Math.PI);
   }
   // shkaf ustidagi lavha
   const top = canvasTex(1400, 260, (g, w, h) => { g.fillStyle = NAVY; g.fillRect(0, 0, w, h); g.fillStyle = AMBER; g.fillRect(0, h - 14, w, 14); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.font = `900 92px ${F}`; g.fillText(t('Server xonasini noldan quring'), 60, 96, w - 120); g.fillStyle = '#b9c7f2'; g.font = `600 46px ${F}`; g.fillText(t("Tanlang · o'rnating · ulang · sozlang"), 60, 186, w - 120); });
   const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.483), new THREE.MeshBasicMaterial({ map: top.tx })); sg.position.set(8.87, 2.52, rackZ + 0.15); sg.rotation.y = -Math.PI / 2; scene.add(sg);
   // kuzatuv kamerasi
-  place(scene, 'security_camera_01', { pos: V(8.6, 2.35, -4.15), ry: -Math.PI * 0.8 });
 }
 
 // shkaf ichidagi LED yo'laklar
@@ -47,7 +47,7 @@ export function rackLights(frame, H) { const m = new THREE.MeshBasicMaterial({ c
 
 // do'kon monitoridagi ekran: katalogning haqiqiy panellari
 export function shopScreen(srcs) {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 576; const g = c.getContext('2d'), tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
+  const { c, g } = hqCanvas(1024, 576), tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = ANISO;
   g.fillStyle = '#eef1f6'; g.fillRect(0, 0, 1024, 576); g.fillStyle = NAVY; g.fillRect(0, 0, 1024, 92); g.fillStyle = '#fff'; g.font = `900 44px ${F}`; g.fillText(t("Do'kon"), 36, 61); g.fillStyle = AMBER; g.font = `700 26px ${F}`; g.textAlign = 'right'; g.fillText(t('Server xonasi jihozlari'), 988, 58); g.textAlign = 'left'; tx.needsUpdate = true;
   srcs.forEach((s, i) => { const im = new Image(); im.onload = () => { const y = 124 + i * 112, w = 944, h = Math.min(84, w * im.height / im.width); g.drawImage(im, 40, y, h * im.width / im.height, h); g.fillStyle = '#c9d2de'; g.fillRect(40, y + 98, 944, 2); tx.needsUpdate = true; }; im.src = s; });
   return new THREE.MeshBasicMaterial({ map: tx, toneMapped: false });

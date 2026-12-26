@@ -14,6 +14,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 socketserver.TCPServer.allow_reuse_address = True
+socketserver.TCPServer.request_queue_size = 128     # sahifa bir vaqtda o'nlab fayl so'raydi: navbat kichik bo'lsa ulanish rad etiladi
 with socketserver.ThreadingTCPServer(('', PORT), Handler) as httpd:
     print(f'Muhandislik Lab: http://localhost:{PORT}  (to\'xtatish: Ctrl+C)')
     httpd.serve_forever()

@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>Talaba modeli</title><style>body{margin:0;background:#cfd6df}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js"}}</script>
+<script type="module">
+// Modelni har tomondan ko'rish (faqat ishlab chiqish uchun): /tools/model/korish.html
+import * as THREE from 'three';
+import { AvatarStudent } from '/js/vrlab/avatar.js';
+import { loadGLBScene } from '/js/vrlab/glb.js';
+const q = new URLSearchParams(location.search), R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.append(R.domElement); R.setSize(innerWidth, innerHeight); R.setPixelRatio(1); R.toneMapping = THREE.ACESFilmicToneMapping; R.outputColorSpace = THREE.SRGBColorSpace; R.shadowMap.enabled = true;
+const S = new THREE.Scene(); S.background = new THREE.Color(0xcfd6df); S.add(new THREE.HemisphereLight(0xffffff, 0x9a9386, 1.5)); const sun = new THREE.DirectionalLight(0xfff4e2, 2.4); sun.position.set(2, 4, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.left = sun.shadow.camera.bottom = -2; sun.shadow.camera.right = sun.shadow.camera.top = 2; sun.shadow.normalBias = 0.01; S.add(sun, sun.target);
+const fl = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb9bec6 })); fl.receiveShadow = true; S.add(fl); S.add(new THREE.GridHelper(40, 80, 0x8890a0, 0xa4aab4));
+const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
+async function human() { try { return await (await import('/js/common/human3d.js')).loadHuman({ url: '/models/talaba.glb' }); } catch (e) { return loadGLBScene('/models/talaba.glb'); } }
+const av = new AvatarStudent(S); if (q.has('bind')) { const m = await human(); S.add(m.root); window.bind = m; } else { av.loadFrom(await human()); av.walk.plant = true; }
+// shot(ustun, [ {pos, look, fov} ... ]) — bitta kadrda bir nechta ko'rinish
+window.K = { THREE, R, S, cam, av, sun, view(list, cols = list.length) { const W = R.domElement.width, H = R.domElement.height, rows = Math.ceil(list.length / cols), w = W / cols, h = H / rows; R.setScissorTest(true); list.forEach((v, i) => { v.pre && v.pre(); const x = (i % cols) * w, y = H - (Math.floor(i / cols) + 1) * h; R.setViewport(x, y, w, h); R.setScissor(x, y, w, h); cam.aspect = w / h; cam.fov = v.fov || 30; cam.updateProjectionMatrix(); cam.position.set(...v.p); cam.lookAt(...v.l); R.render(S, cam); }); R.setScissorTest(false); return 'ok'; } };
+document.title = 'tayyor';
+</script>

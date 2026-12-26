@@ -93,8 +93,12 @@ function setupCircuit() {
   const bCode = mb('Kod', () => { close(); const b = $('#btnCode'); b && b.click(); });
   bar2.append(bPal, bInsp, bWire, bCode);
   document.body.append(bar2);
-  for (const sel of ['.auth-chip', '.room-btn']) { const n = sc.querySelector(sel) || document.querySelector(sel); if (n) bar2.append(n); }
-  new MutationObserver(() => { for (const sel of ['.auth-chip', '.room-btn']) { const n = document.querySelector(sel); if (n && n.parentElement !== bar2) bar2.append(n); } }).observe(document.body, { childList: true, subtree: true });
+  // hisob, xona, til: ish maydonining o'ng yuqori burchagida
+  const acc = document.createElement('div'); acc.id = 'cAcc'; document.body.append(acc);
+  const place = () => { for (const sel of ['.auth-chip', '.room-btn']) { const n = document.querySelector(sel); if (n && n.parentElement !== acc) acc.append(n); } };
+  const fixAcc = () => { acc.style.right = Math.max(12, innerWidth - $('#board').getBoundingClientRect().right + 12) + 'px'; };
+  place(); fixAcc(); addEventListener('resize', fixAcc); new ResizeObserver(fixAcc).observe($('#board'));
+  new MutationObserver(place).observe(document.body, { childList: true, subtree: true });
   $('#palette').addEventListener('pointerup', e => { if (MOB.matches && e.target.closest('.pal-item')) setTimeout(close, 120); });
 }
 

@@ -27,8 +27,8 @@ function setMode(key) {
   current.enter();
 }
 $$('#stepper .tab').forEach(t => t.onclick = () => setMode(t.dataset.mode));
-ctx.markDone = key => { const t = $(`#stepper .tab[data-mode="${key}"]`); t && t.classList.add('done'); };
-if (JSON.parse(localStorage.getItem('dronelab.build') || '{}').done) ctx.markDone('build');
+ctx.markDone = (key, was) => { if (!was) dispatchEvent(new CustomEvent('lab:done', { detail: { lab: 'drone', ids: [key] } })); const t = $(`#stepper .tab[data-mode="${key}"]`); t && t.classList.add('done'); };
+if (JSON.parse(localStorage.getItem('dronelab.build') || '{}').done) ctx.markDone('build', true);
 
 setMode(['build', 'design', 'fly'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'build');
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (modes[h]) setMode(h); });

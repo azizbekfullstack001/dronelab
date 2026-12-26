@@ -1,11 +1,14 @@
 // Xonalardagi qurilmalar: tarmoq dvigateli (js/net/engine.js) bilan bog'langan 3D obyektlar.
 // Old panellar Physical bo'limidagi real tasvirdan (devart.js) olinadi — port chiroqlari jonli.
 import * as THREE from 'three';
+import { hqCanvas, HQ, ANISO } from './quality.js';
 import { Network, port, isOn } from '../net/engine.js';
 import { deviceArt } from '../net/devart.js';
 import { panelOf, panelSrc, faceSize, loadPanel, PANELS } from '../net/panels.js';
-import { makePC, PC_LOCAL } from './pcmodel.js';
+import { makePCBatch, PC_LOCAL } from './pcmodel.js';
 import { makeRJ45 } from './rj45.js';
+import { FLOOR_PCS } from './floors.js';
+import { bakeStatic } from './bake.js';
 
 const SAVE = typeof location !== 'undefined' && /[?&]test\b/.test(location.search) ? 'netlab.oxu.test' : 'netlab.oxu', VER = 3;   // ?test — sinov xotirasi, talabaning ishiga tegmaydi
 // qurilmalar ro'yxati: nom, katalog SKU, mantiqiy (Logical) koordinata
@@ -27,8 +30,9 @@ export function createNet() {
   const net = new Network();
   let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVE)); } catch { }
   if (saved && saved.net) migrate(saved.net);
-  if (saved && saved.v === VER && saved.net && saved.net.devices && saved.net.devices.length >= DEVS.length) { try { net.load(saved.net); } catch { net.devices = []; net.links = []; } }
-  if (net.devices.length < DEVS.length) {
+  // saqlangan ish: 2-qavatdagi asosiy qurilmalar bo'lsa yuklanadi (keyin qo'shilgan qavatlar qurilmalari yetishmasa — pastda qo'shiladi)
+  if (saved && saved.v === VER && saved.net && saved.net.devices && DEVS.every(([n]) => saved.net.devices.some(d => d.name === n))) { try { net.load(saved.net); } catch { net.devices = []; net.links = []; } }
+  if (!DEVS.every(([n]) => net.byName(n))) {
     net.devices = []; net.links = [];
     for (const [n, t, sku, x, y] of DEVS) net.add(t, x, y, n, sku);
     // shkaf ichidagi tayyor patch-kabel: SW2 Gig0/1 ↔ R2 Gig0/0/0
@@ -40,6 +44,9 @@ export function createNet() {
     L('SW1', 'GigabitEthernet0/1', 'SW2', 'GigabitEthernet0/2', 'cross'); L('Admin-PC', 'FastEthernet0', 'SW2', 'FastEthernet0/3', 'straight');
     for (const [n, ip] of [['PC2', '192.168.10.12'], ['PC3', '192.168.10.13'], ['PC4', '192.168.10.14'], ['Oqituvchi-PC', '192.168.10.100']]) { const d = net.byName(n), i = d.ifaces.get('FastEthernet0'); Object.assign(i, { ip, mask: '255.255.255.0' }); d.gateway = '192.168.10.1'; }
   }
+  // 1 va 3-qavat xonalari: kompyuterlar ulanmagan va IP siz (talaba o'zi quradi)
+  if (!net.byName('PP215')) net.add('hub', 780, -160, 'PP215', 'Wall Patch');       // rozetkalar liniyalari keladigan patch-panel
+  FLOOR_PCS.forEach(([n, L], i) => { if (!net.byName(n)) net.add('pc', 120 + (i % 9) * 95, L < 0 ? 470 : L > 0 ? -60 : 400, n, 'PC'); });
   for (const d of net.devices) { d.hostname = d.type === 'router' || d.type === 'switch' ? d.hostname : d.name; }
   net.extra = saved && saved.extra || {};
   return net;
@@ -70,11 +77,11 @@ function portMap(svg) {
 const sigOf = (d, net) => [isOn(d), d.console && !!d.console.link, ...[...d.ifaces.values()].map(p => p.link ? net.portLed(p) : '-')].join('|');
 
 // panel fotosurati + jonli qatlam (chiroqlar, ulangan portlar) → canvas
-async function panelCanvas(svg, src, W = 2048) {
+async function panelCanvas(svg, src, W = HQ > 1 ? 3072 : 2048) {
   const [im, ov] = await Promise.all([loadPanel(src), svgToCanvas((() => { const s = svg.cloneNode(true); s.querySelectorAll('image').forEach(n => n.remove()); return s; })(), W / 1000)]);
   const c = document.createElement('canvas'); c.width = W; c.height = Math.round(W * im.height / im.width); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); if (ov) g.drawImage(ov, 0, 0, c.width, c.height); return c;
 }
-const texOf = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; };
+const texOf = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; return t; };
 let ventT = null;
 function ventTex() { if (ventT) return ventT; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#4a4f55'; for (let y = 8; y < 128; y += 16) for (let x = 8 + ((y / 16 | 0) % 2) * 8; x < 136; x += 16) { g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill(); } ventT = new THREE.CanvasTexture(c); ventT.wrapS = ventT.wrapT = THREE.RepeatWrapping; ventT.repeat.set(14, 10); ventT.colorSpace = THREE.SRGBColorSpace; return ventT; }
 // haqiqiy o'lchamli korpus: 19" quloqli jihozda korpus torroq (444 mm), quloqsizida shkaf tokchasi qo'shiladi
@@ -87,13 +94,20 @@ export function chassis(g, P, h, depth, tray = true) {
     for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.02, h, 0.002), m); e.position.set(s * 0.2313, 0, -0.001); g.add(e); const w = new THREE.Mesh(new THREE.BoxGeometry(0.002, h * 0.6, 0.28), m); w.position.set(s * 0.221, -h * 0.2, -0.14); g.add(w); }
   }
 }
+// devordagi Wi-Fi nuqtasining oq korpusi: dumaloq (cAP ax) yoki burchagi yumaloq kvadrat (Aironet)
+export function apBody(g, P, h) {
+  const m = new THREE.MeshStandardMaterial({ color: 0xe9ebee, roughness: 0.55, metalness: 0.02 }), r = P.w / 2, D = P.deep; let geo;
+  if (P.ap === 'round') { geo = new THREE.CylinderGeometry(r * 0.985, r * 0.93, D, 48); geo.rotateX(Math.PI / 2); }
+  else { const s = new THREE.Shape(), k = r * 0.985, c = r * 0.29; s.moveTo(-k + c, -k); s.lineTo(k - c, -k); s.quadraticCurveTo(k, -k, k, -k + c); s.lineTo(k, k - c); s.quadraticCurveTo(k, k, k - c, k); s.lineTo(-k + c, k); s.quadraticCurveTo(-k, k, -k, k - c); s.lineTo(-k, -k + c); s.quadraticCurveTo(-k, -k, -k + c, -k); geo = new THREE.ExtrudeGeometry(s, { depth: D, bevelEnabled: false, curveSegments: 8 }); geo.translate(0, 0, -D / 2); }
+  const b = new THREE.Mesh(geo, m); b.position.z = -D / 2 - 0.0005; b.castShadow = true; g.add(b);
+}
 // rackka o'rnatiladigan qurilma: haqiqiy paneli bor modellar fotosurat bilan, qolganlari chizilgan tasvir bilan
 function mountUnit(parent, dev, net, width, depth, bodyColor) {
   const P = panelOf(dev), g = new THREE.Group(); parent.add(g);
   const svg = P ? deviceArt(dev, net, P.rack) : deviceArt(dev, net), vb = svg.getAttribute('viewBox').split(' ').map(Number);
   if (P) { width = P.w; depth = P.deep || depth; }
   const h = width * vb[3] / vb[2];
-  if (P) chassis(g, P, h, depth); else { const body = new THREE.Mesh(new THREE.BoxGeometry(width, h, depth), new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.5, roughness: 0.45 })); body.position.z = -depth / 2; body.castShadow = true; g.add(body); }
+  if (P && P.ap) apBody(g, P, h); else if (P) chassis(g, P, h, depth); else { const body = new THREE.Mesh(new THREE.BoxGeometry(width, h, depth), new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.5, roughness: 0.45 })); body.position.z = -depth / 2; body.castShadow = true; g.add(body); }
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0.1, transparent: true });
   const face = new THREE.Mesh(new THREE.PlaneGeometry(width, h), mat); face.position.z = 0.002; g.add(face); if (P) face.visible = false;
   const u = { dev, group: g, h, width, map: portMap(svg), sig: '', busy: false };
@@ -123,10 +137,12 @@ export function buildDevices(scene, world, net) {
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   // ---- 214-xona: o'quvchi kompyuterlari va o'qituvchi kompyuteri ----
   const pcSpots = [['PC1', -4, -2.6, 0], ['PC2', -4, 0.4, 0], ['PC3', -7, -2.6, 0], ['PC4', -7, 0.4, 0], ['Oqituvchi-PC', -10.35, 0.8, Math.PI], ['Admin-PC', 5.5, -3.0, -Math.PI / 2]];
-  for (const [name, x, z, ry] of pcSpots) {
-    const dev = net.byName(name), canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 576;
-    const stex = new THREE.CanvasTexture(canvas); stex.flipY = false; stex.colorSpace = THREE.SRGBColorSpace; stex.anisotropy = 8;
-    const lift = name === 'Oqituvchi-PC' ? 0.12 : 0, g = makePC(stex); g.position.set(x, lift, z); g.rotation.y = ry; scene.add(g); g.updateMatrixWorld(true);
+  // bir xil stollar bitta chizishda (InstancedMesh): har bir kompyuterning o'z guruhi va ekrani saqlanadi
+  const scr = pcSpots.map(() => { const { c: real, g: rg } = hqCanvas(1024, 576, 1.5), canvas = { width: 1024, height: 576, getContext: () => rg }, stex = new THREE.CanvasTexture(real); stex.flipY = false; stex.colorSpace = THREE.SRGBColorSpace; stex.anisotropy = ANISO; return { canvas, stex }; });
+  const pcG = makePCBatch(scene, pcSpots.map(([name, x, z, ry], i) => ({ x, y: name === 'Oqituvchi-PC' ? 0.12 : 0, z, ry, tex: scr[i].stex })), { shadow: true });
+  for (const [i, [name, x, z, ry]] of pcSpots.entries()) {
+    const dev = net.byName(name), { canvas, stex } = scr[i];
+    const lift = name === 'Oqituvchi-PC' ? 0.12 : 0, g = pcG[i]; g.updateMatrixWorld(true);
     const B = PC_LOCAL.box, c = Math.cos(ry), s = Math.sin(ry);
     const corners = [[B.x0, B.z0], [B.x1, B.z0], [B.x0, B.z1], [B.x1, B.z1]].map(([a, b]) => [x + a * c + b * s, z - a * s + b * c]);
     world.colliders.push({ x0: Math.min(...corners.map(p => p[0])), x1: Math.max(...corners.map(p => p[0])), z0: Math.min(...corners.map(p => p[1])), z1: Math.max(...corners.map(p => p[1])) });
@@ -168,7 +184,7 @@ export function buildDevices(scene, world, net) {
   const kb = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.12), new THREE.MeshStandardMaterial({ color: 0x111318 })); kb.rotation.x = -Math.PI / 2; kb.position.set(0, 0.019, 0.02); lap.add(kb);
   const lid = new THREE.Group(); lid.position.set(0, 0.018, -0.12); lid.rotation.x = -0.32; lap.add(lid);
   const lc = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.012), lbM); lc.position.y = 0.11; lid.add(lc);
-  const lcv = document.createElement('canvas'); lcv.width = 320; lcv.height = 200; { const g = lcv.getContext('2d'); g.fillStyle = '#0c0c0c'; g.fillRect(0, 0, 320, 200); g.fillStyle = '#fff'; g.fillRect(0, 0, 320, 18); g.fillStyle = '#111'; g.font = '11px Segoe UI'; g.fillText('COM1 - PuTTY', 6, 13); g.fillStyle = '#d1d5db'; g.font = '13px Consolas'; ['Switch>enable', 'Switch#show vlan brief', '', 'VLAN Name     Status', '1    default  active', '', 'Switch#_'].forEach((t, i) => g.fillText(t, 8, 38 + i * 20)); }
+  const { c: lcv, g: lg0 } = hqCanvas(320, 200, 4); { const g = lg0; g.fillStyle = '#0c0c0c'; g.fillRect(0, 0, 320, 200); g.fillStyle = '#fff'; g.fillRect(0, 0, 320, 18); g.fillStyle = '#111'; g.font = '11px Segoe UI'; g.fillText('COM1 - PuTTY', 6, 13); g.fillStyle = '#d1d5db'; g.font = '13px Consolas'; ['Switch>enable', 'Switch#show vlan brief', '', 'VLAN Name     Status', '1    default  active', '', 'Switch#_'].forEach((t, i) => g.fillText(t, 8, 38 + i * 20)); }
   const lt = new THREE.CanvasTexture(lcv); lt.colorSpace = THREE.SRGBColorSpace; const ls = new THREE.Mesh(new THREE.PlaneGeometry(0.31, 0.19), new THREE.MeshBasicMaterial({ map: lt, toneMapped: false })); ls.position.set(0, 0.11, 0.007); lid.add(ls);
   { const p0 = swu.portWorld('Console'), p1 = lap.localToWorld(V(-0.17, 0.01, -0.05)), mid = p0.clone().lerp(p1, 0.5); mid.y = 0.79; mid.z += 0.12;
     const cc = new THREE.CatmullRomCurve3([p0, p0.clone().add(V(0, 0, 0.06)), mid, p1]); const cm = new THREE.Mesh(new THREE.TubeGeometry(cc, 40, 0.004, 6), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.5 })); scene.add(cm); }
@@ -182,14 +198,14 @@ export function buildDevices(scene, world, net) {
   const flangeM = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6 });
   for (const [nm, col, z] of REELS) {
     const reel = new THREE.Group(); reel.position.set(0, 0.8 + 0.115, z); reel.rotation.z = Math.PI / 2; cab.add(reel);   // o'q: x (xona tomonga)
-    const wc = document.createElement('canvas'); wc.width = 256; wc.height = 128; const wg = wc.getContext('2d'); const cc = '#' + col.toString(16).padStart(6, '0');
+    const { c: wc, g: wg } = hqCanvas(256, 128, 4); const cc = '#' + col.toString(16).padStart(6, '0');
     wg.fillStyle = cc; wg.fillRect(0, 0, 256, 128); for (let i = 0; i < 128; i += 6) { wg.fillStyle = 'rgba(0,0,0,.22)'; wg.fillRect(0, i + 4, 256, 2); wg.fillStyle = 'rgba(255,255,255,.18)'; wg.fillRect(0, i, 256, 1.5); }
     const wt = new THREE.CanvasTexture(wc); wt.colorSpace = THREE.SRGBColorSpace; wt.wrapS = wt.wrapT = THREE.RepeatWrapping; wt.repeat.set(3, 1);
     const core = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.13, 32), new THREE.MeshStandardMaterial({ map: wt, roughness: 0.5 })); reel.add(core);
     for (const y of [-0.07, 0.07]) { const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.012, 32), flangeM); fl.position.y = y; fl.castShadow = true; reel.add(fl); }
     const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.145, 16), new THREE.MeshStandardMaterial({ color: 0x0b0f14 })); reel.add(hole);
     // yorliq (baraban yonida)
-    const lc = document.createElement('canvas'); lc.width = 256; lc.height = 256; const lg = lc.getContext('2d'); lg.fillStyle = '#f8fafc'; lg.beginPath(); lg.arc(128, 128, 126, 0, 7); lg.fill(); lg.fillStyle = cc; lg.beginPath(); lg.arc(128, 128, 126, 0, 7); lg.arc(128, 128, 104, 0, 7, true); lg.fill();
+    const { c: lc, g: lg } = hqCanvas(256, 256, 4); lg.fillStyle = '#f8fafc'; lg.beginPath(); lg.arc(128, 128, 126, 0, 7); lg.fill(); lg.fillStyle = cc; lg.beginPath(); lg.arc(128, 128, 126, 0, 7); lg.arc(128, 128, 104, 0, 7, true); lg.fill();
     lg.fillStyle = '#111827'; lg.font = '800 64px Segoe UI, Arial'; lg.textAlign = 'center'; lg.fillText(nm, 128, 110); lg.font = '600 26px Segoe UI, Arial'; lg.fillText('U/UTP · 305 m', 128, 158); lg.fillStyle = '#6b7280'; lg.fillText('RJ45 · 8P8C', 128, 192);
     const lt = new THREE.CanvasTexture(lc); lt.colorSpace = THREE.SRGBColorSpace;
     const lb = new THREE.Mesh(new THREE.CircleGeometry(0.1, 32), new THREE.MeshBasicMaterial({ map: lt, toneMapped: false })); lb.position.y = 0.0765; lb.rotation.set(-Math.PI / 2, 0, -Math.PI / 2); reel.add(lb);
@@ -199,6 +215,7 @@ export function buildDevices(scene, world, net) {
     const rj = makeRJ45(col); rj.scale.setScalar(1.25); rj.position.copy(pts[3]).add(V(0, -0.025, 0)); rj.lookAt(rj.position.clone().add(V(0, 1, 0))); cab.add(rj);
   }
   const lbl = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.2), world.signM([['KABEL STENDI — E: kabel olish', 30, 700]], 1.1, 0.2, { bg: '#f8fafc', fg: '#1f2937' })); lbl.position.set(-0.31, 0.64, 0); lbl.rotation.y = -Math.PI / 2; cab.add(lbl);
+  bakeStatic(cab);                // 118 bo'lak → material soniga qadar (tezlik)
   items.push({ id: 'cablebox', kind: 'cablebox', label: 'Kabel stendi (CAT6 · CAT6e · CAT7 · CAT8)', stand: V(-1.35, 0, -0.7), center: V(-0.55, 0.85, -0.7) });
   const cab2 = cab.clone(true); cab2.position.set(3.45, 0, -1.5); cab2.rotation.y = Math.PI; scene.add(cab2);
   world.colliders.push({ x0: 3.1, x1: 3.78, z0: -2.1, z1: -0.9 });
@@ -216,10 +233,10 @@ export function buildDevices(scene, world, net) {
   const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.03, H2 - 0.08, 0.03), cabM); doorFrame.position.set(0, H2 / 2, W2 - 0.05); hinge.add(doorFrame);
   world.colliders.push({ x0: 7.8, x1: 8.88, z0: -0.15, z1: 0.55 });
   const U1 = 0.04445, u0 = 1.66, at = k => u0 - k * U1;                 // k — yuqoridan nechanchi U
-  for (const [n, k, dep] of [['R2', 2, 0.3], ['SW2', 4, 0.26], ['Server0', 9, 0.72]]) { const u = mountUnit(rack2, net.byName(n), net, 0.48, dep, 0x2b333e); u.group.position.y = at(k); units.push(u); }
-  for (const [id, k] of [['patch24', 0], ['cable1u', 1], ['cable1u', 3], ['blank1u', 5], ['blank1u', 6], ['blank1u', 7], ['blank1u', 8], ['blank1u', 10], ['blank1u', 11]]) decorPanel(rack2, id, 0.06).group.position.y = at(k);
+  for (const [n, k, dep] of [['R2', 2, 0.3], ['SW2', 4, 0.26], ['Server0', 9, 0.72], ['PP215', 6.5, 0.1]]) { const u = mountUnit(rack2, net.byName(n), net, 0.48, dep, 0x2b333e); u.group.position.y = at(k); units.push(u); }
+  for (const [id, k] of [['patch24', 0], ['cable1u', 1], ['cable1u', 3], ['blank1u', 5], ['blank1u', 8], ['blank1u', 10], ['blank1u', 11]]) decorPanel(rack2, id, 0.06).group.position.y = at(k);
   decorPanel(rack2, 'ups1500').group.position.y = 0.2;
-  rackItem('rack2', 'Server shkafi (R2, SW2, Server0)', ['R2', 'SW2', 'Server0'], V(6.85, 0, 0.2), V(7.85, 1.35, 0.2));
+  rackItem('rack2', 'Server shkafi (R2, SW2, Server0)', ['R2', 'SW2', 'PP215', 'Server0'], V(6.85, 0, 0.2), V(7.85, 1.35, 0.2));
   const sItem = items.find(i => i.id === 'rack2'); sItem.console = 'Server0';
   return { items, units };
 }

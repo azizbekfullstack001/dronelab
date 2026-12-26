@@ -1,7 +1,10 @@
 // Server bilan aloqa: Supabase (RPC + Realtime). Sozlanmagan bo'lsa — demo rejim: ma'lumotlar localStorage da, real vaqt — BroadcastChannel orqali (bir brauzerdagi tablar o'rtasida).
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+import { gameDemo } from './demo-game.js';
 
-export const configured = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
+// Kompyuterda sinash uchun: localhost da ?demo=1 — shu tab haqiqiy serverga tegmaydi, alohida demo baza bilan ishlaydi (?demo=0 — o'chirish)
+export const sandbox = (() => { try { if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return false; const m = /[?&]demo=([01])/.exec(location.search); if (m) sessionStorage.setItem('lab.demo', m[1]); return sessionStorage.getItem('lab.demo') === '1'; } catch { return false; } })();
+export const configured = !!(SUPABASE_URL && SUPABASE_ANON_KEY) && !sandbox;
 let sb = null;
 async function client() {
   if (!configured) return null;
@@ -13,44 +16,47 @@ async function client() {
 export async function rpc(name, args = {}) {
   if (!configured) return demo[name](args);
   const c = await client(), { data, error } = await c.rpc(name, args);
-  if (error) throw new Error((error.message || 'server_error').replace(/^.*?(bad_nick|short_pass|nick_taken|bad_login|not_logged_in|no_such_user|no_room|self)\b.*$/, '$1'));
+  if (error && (error.code === 'PGRST202' || /could not find the function/i.test(error.message || ''))) throw new Error('no_function');      // SQL hali ishga tushirilmagan
+  if (error) throw new Error((error.message || 'server_error').replace(/^.*?\b(bad_nick|short_pass|nick_taken|bad_login|not_logged_in|no_such_user|no_room|self_admin|self|blocked|too_many|forbidden|no_perm|bad_pass|bad_items|coin_limit)\b.*$/, '$1'));
+  if (data && data.failed) throw new Error(data.message);
   return data;
 }
 
 // ---------- demo backend ----------
-const DB = 'demo.db';
+const DB = sandbox ? 'demo.sandbox' : 'demo.db';
 const load = () => { try { return JSON.parse(localStorage.getItem(DB)) || {}; } catch { return {}; } };
 const db = () => { const d = load(); return Object.assign({ users: {}, sessions: {}, rooms: {}, friends: {}, invites: [] }, d); };
 const save = d => localStorage.setItem(DB, JSON.stringify(d));
 const nickOf = (d, t) => d.sessions[t];
 const rnd = (n, al) => Array.from({ length: n }, () => al[Math.floor(Math.random() * al.length)]).join('');
 const hash = s => { let h = 5381; for (const c of s) h = ((h << 5) + h + c.charCodeAt(0)) | 0; return String(h); };
-const need = (d, t) => { const n = nickOf(d, t); if (!n) throw new Error('not_logged_in'); return n; };
+const need = (d, t) => { const n = nickOf(d, t); if (!n || !d.users[n] || G.blocked(d.users[n])) throw new Error('not_logged_in'); return n; };
 const demo = {
   nick_available: ({ p_nick }) => !db().users[String(p_nick).toLowerCase().trim()],
   app_register({ p_nick, p_pass }) {
     const d = db(), n = String(p_nick).toLowerCase().trim();
     if (!/^[a-z0-9_]{3,20}$/.test(n)) throw new Error('bad_nick'); if ((p_pass || '').length < 4) throw new Error('short_pass'); if (d.users[n]) throw new Error('nick_taken');
-    d.users[n] = { pass: hash(p_pass) }; const token = rnd(32, 'abcdef0123456789'); d.sessions[token] = n; save(d); return { nick: n, token };
+    d.users[n] = { pass: hash(p_pass), seen: Date.now() }; const token = rnd(32, 'abcdef0123456789'); d.sessions[token] = n; const me = G.meOf(d, n); save(d); return { ...me, token };
   },
   app_login({ p_nick, p_pass }) {
-    const d = db(), n = String(p_nick).toLowerCase().trim(); if (!d.users[n] || d.users[n].pass !== hash(p_pass)) throw new Error('bad_login');
-    const token = rnd(32, 'abcdef0123456789'); d.sessions[token] = n; save(d); return { nick: n, token };
+    const d = db(), n = String(p_nick).toLowerCase().trim(); if (!d.users[n] || d.users[n].pass !== hash(p_pass)) throw new Error('bad_login'); if (G.blocked(d.users[n])) throw new Error('blocked');
+    const token = rnd(32, 'abcdef0123456789'); d.sessions[token] = n; d.users[n].seen = Date.now(); const me = G.meOf(d, n); save(d); return { ...me, token };
   },
-  app_me({ p_token }) { const n = nickOf(db(), p_token); return n ? { nick: n } : null; },
+  app_me({ p_token }) { const d = db(), n = nickOf(d, p_token), u = n && d.users[n]; if (!u) return null; if (G.blocked(u)) return { nick: n, blocked: true, reason: u.reason, until: u.until }; u.seen = Date.now(); const me = G.meOf(d, n); save(d); return me; },
   app_logout({ p_token }) { const d = db(); delete d.sessions[p_token]; save(d); },
   room_create({ p_token, p_lab, p_title, p_state }) {
-    const d = db(), n = need(d, p_token); let c; do c = rnd(6, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'); while (d.rooms[c]);
+    const d = db(), n = need(d, p_token); if (['rooms', 'lab:' + p_lab].some(x => (d.users[n].deny || []).includes(x))) throw new Error('no_perm'); let c; do c = rnd(6, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'); while (d.rooms[c]);
     d.rooms[c] = { code: c, lab: p_lab, owner: n, title: p_title, state: p_state }; save(d); return c;
   },
   room_get({ p_token, p_code }) { const d = db(); need(d, p_token); const r = d.rooms[String(p_code).toUpperCase().trim()]; return r || null; },
   room_save({ p_token, p_code, p_state }) { const d = db(), n = need(d, p_token); const r = d.rooms[String(p_code).toUpperCase().trim()]; if (!r) return; const c = (r.state && r.state._ctl) || {}; if (n === r.owner) r.state = p_state; else if (!c.locked && (c.open || (c.editors || []).includes(n))) r.state = { ...p_state, _ctl: c }; save(d); },
-  friend_add({ p_token, p_nick }) { const d = db(), me = need(d, p_token), f = String(p_nick).toLowerCase().trim(); if (f === me) throw new Error('self'); if (!d.users[f]) throw new Error('no_such_user'); (d.friends[me] = d.friends[me] || []); (d.friends[f] = d.friends[f] || []); if (!d.friends[me].includes(f)) d.friends[me].push(f); if (!d.friends[f].includes(me)) d.friends[f].push(me); save(d); },
+  friend_add({ p_token, p_nick }) { const d = db(), me = need(d, p_token), f = String(p_nick).toLowerCase().trim(); if (f === me) throw new Error('self'); if (!d.users[f]) throw new Error('no_such_user'); if ([me, f].some(x => (d.users[x].deny || []).includes('friends'))) throw new Error('no_perm'); (d.friends[me] = d.friends[me] || []); (d.friends[f] = d.friends[f] || []); if (!d.friends[me].includes(f)) d.friends[me].push(f); if (!d.friends[f].includes(me)) d.friends[f].push(me); save(d); },
   friend_remove({ p_token, p_nick }) { const d = db(), me = need(d, p_token), f = String(p_nick).toLowerCase().trim(); d.friends[me] = (d.friends[me] || []).filter(x => x !== f); d.friends[f] = (d.friends[f] || []).filter(x => x !== me); save(d); },
   friends_list({ p_token }) { const d = db(), me = need(d, p_token); return (d.friends[me] || []).slice().sort(); },
   invite_send({ p_token, p_to, p_code }) { const d = db(), me = need(d, p_token), t = String(p_to).toLowerCase().trim(), r = d.rooms[String(p_code).toUpperCase().trim()]; if (!r) throw new Error('no_room'); if (!d.users[t]) throw new Error('no_such_user'); d.invites.push({ to: t, from: me, room: r.code, lab: r.lab, seen: false }); save(d); },
   invites_poll({ p_token }) { const d = db(), me = need(d, p_token); const mine = d.invites.filter(i => i.to === me && !i.seen); mine.forEach(i => { i.seen = true; }); save(d); return mine.map(i => ({ from: i.from, room: i.room, lab: i.lab })); }
 };
+const G = gameDemo({ db, save, need, hash }); Object.assign(demo, G.F);
 
 // ---------- Realtime kanal ----------
 // join(name, { nick, onEvent(event, payload, from), onPresence(list) }) → { send(event, payload), track(meta), leave() }

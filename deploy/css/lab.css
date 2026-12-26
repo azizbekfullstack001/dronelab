@@ -292,3 +292,18 @@ body.touch .stage:has(.sheet-dock:not(.min)) .vpad { display: none !important; }
 
 .board svg, .c3d, canvas.three { touch-action: none; }
 
+/* hisob tugmasida tanga ham bor: joy tor ekranda avval maslahat yozuvi qisqaradi, tugmalar kesilmaydi */
+.topbar > .btn { flex: none; white-space: nowrap; } .topbar #hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1500px) { .topbar #hint { display: none; } }
+/* oldin bosqich nomi, keyin logotipning ikkinchi so'zi joy bo'shatadi */
+@media (min-width: 861px) { .topbar > * { flex-shrink: 0; } .topbar > .title { flex-shrink: 1; } }
+@media (min-width: 861px) and (max-width: 1440px) { .topbar { gap: 9px; } .topbar .logo b { display: none; } }
+@media (min-width: 861px) and (max-width: 1340px) { .topbar > .title { display: none; } }
+@media (min-width: 861px) and (max-width: 1180px) {
+  .topbar .labname { font-size: 16px; } .topbar > a.btn.ghost:is([href="car.html"], [href="drone.html"], [href="sort.html"], [href="circuit.html"]) { display: none; }
+  .capp .topbar .labname { display: none; } .topbar { gap: 6px; padding-left: 10px; padding-right: 10px; } .topbar .btn.sm { padding-left: 8px; padding-right: 8px; }
+}
+@media (min-width: 861px) and (max-width: 1340px) { .capp .topbar { gap: 6px; } }
+@media (min-width: 861px) and (max-width: 1180px) { .capp .topbar .auth-chip .nm { display: none; } }
+#cAcc { position: fixed; z-index: 30; top: calc(var(--capp-top, 56px) + 10px); display: flex; align-items: center; gap: 8px; } #cAcc:empty { display: none; }
+.circ .view-seg { min-width: 0; flex: none; } .circ .view-seg button { white-space: nowrap; }

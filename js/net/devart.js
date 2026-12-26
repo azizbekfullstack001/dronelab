@@ -1,6 +1,6 @@
 // Physical bo'limi: qurilmalarning real ko'rinishdagi tasviri (SVG, kod bilan chiziladi).
 // Portlar haqiqiy holat chirog'i bilan; quvvat tugmasi tasvirning o'zida bosiladi (data-act="power").
-import { shortIf, nic, isOn, portKind } from './engine.js';
+import { shortIf, nic, isOn, portKind, passPeer } from './engine.js';
 import { iotIconURL } from './iconsiot.js';
 import { iotActive } from './iot.js';
 import { panelOf, panelSrc, faceSize, facePort } from './panels.js';
@@ -13,7 +13,7 @@ function mk(W, H) {
   const g = (n, stops, v = true) => { defs += `<linearGradient id="${id}${n}" x1="0" y1="0" x2="${v ? 0 : 1}" y2="${v ? 1 : 0}">${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient>`; return `url(#${id}${n})`; };
   return { s, id, g, add: x => { body += x; }, done: () => { s.innerHTML = `<defs>${defs}<filter id="${id}sh" x="-5%" y="-5%" width="110%" height="120%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity=".28"/></filter></defs>${body}`; return s; }, sh: `filter="url(#${id}sh)"` };
 }
-const T = (x, y, t, sz = 10, c = '#e5e7eb', w = 400, anchor = 'start', fam = 'Segoe UI, Arial') => `<text x="${x}" y="${y}" font-family="${fam}" font-size="${sz}" font-weight="${w}" fill="${c}" text-anchor="${anchor}">${t}</text>`;
+const T = (x, y, t, sz = 10, c = '#e5e7eb', w = 400, anchor = 'start', fam = 'Segoe UI, Arial') => `<text x="${x}" y="${y}" font-family="${fam}" font-size="${sz}" font-weight="${w}" fill="${c}" text-anchor="${anchor}">${String(t).replace(/</g, '&lt;')}</text>`;
 const screw = (x, y) => `<circle cx="${x}" cy="${y}" r="3.2" fill="#b8bec7" stroke="#5b6470" stroke-width=".8"/><path d="M${x - 2} ${y}h4M${x} ${y - 2}v4" stroke="#5b6470" stroke-width=".8"/>`;
 const vents = (x, y, w, h, gap = 6, r = 1.6, c = '#0b0f14') => { let o = ''; for (let yy = y + gap / 2; yy < y + h; yy += gap) for (let xx = x + gap / 2 + ((yy / gap) % 2 ? gap / 2 : 0); xx < x + w; xx += gap) o += `<circle cx="${xx.toFixed(1)}" cy="${yy.toFixed(1)}" r="${r}" fill="${c}"/>`; return o; };
 const slots = (x, y, w, h, n, c = '#0b0f14') => Array.from({ length: n }, (_, i) => `<rect x="${x + i * (w / n) + 1}" y="${y}" width="${w / n - 3}" height="${h}" rx="1.5" fill="${c}"/>`).join('');
@@ -229,7 +229,73 @@ function panelArt(d, net, P, face) {
   }
   return A.done();
 }
+// ---------------- 3D laboratoriya jihozlari (catalog.js, LAB_SKUS) ----------------
+// devor rozetkasi: oq ramka, ikkita RJ45 yonma-yon
+function outletArt(d, net) {
+  const A = mk(480, 330), P2 = [...d.ifaces.values()], [r, n] = (d.ex.line || '-1').split('-');
+  A.add(`<rect x="100" y="14" width="280" height="280" rx="26" fill="${A.g('b', [[0, '#ffffff'], [1, '#e4e7ec']])}" stroke="#c3c9d2" stroke-width="1.5" ${A.sh}/><rect x="138" y="52" width="204" height="204" rx="10" fill="${A.g('m', [[0, '#f7f8fa'], [1, '#eceff3']])}" stroke="#cfd5de" stroke-width="1.5"/><circle cx="240" cy="154" r="9" fill="#d8dde4" stroke="#a9b1bd"/><path d="M234 154h12M240 148v12" stroke="#8c95a3" stroke-width="2"/>`);
+  P2.forEach((p, i) => { const x = i ? 262 : 152, up = net.portLed(p) === 'green';
+    A.add(`<g class="dport"><title>${p.name}${p.link ? ' — ulangan' : " — bo'sh"}</title><rect x="${x}" y="122" width="66" height="58" rx="4" fill="#dfe3e9" stroke="#9aa3b0" stroke-width="1.5"/><path d="M${x + 8} 130h50v42h-14v6h-22v-6h-14z" fill="#10151c"/><path d="M${x + 15} 134h36" stroke="#d4af37" stroke-width="7" stroke-dasharray="2.4 2.2"/>${p.link ? `<rect x="${x + 16}" y="142" width="34" height="30" rx="2" fill="#dfe9f3" opacity=".9"/>` : ''}</g>`);
+    A.add(T(x + 33, 112, d.ex.line ? `${r}-${+n + i}` : i + 1, 17, '#4b5565', 700, 'middle') + `<circle cx="${x + 33}" cy="196" r="4" fill="${p.link ? (up ? LEDC.green : LEDC.red) : '#c3c9d2'}"/>`); });
+  A.add(T(240, 318, d.name, 15, '#5a6b7a', 600, 'middle')); return A.done();
+}
+// 48 portli patch-panel (2U): har port ostida qaysi xona rozetkasidan kelgani yozilgan
+function patchArt(d, net) {
+  const W = 1000, H = 184, A = mk(W, H), ps = [...d.ifaces.values()], has = p => !!passPeer(p);
+  A.add(`<rect width="${W}" height="${H}" rx="3" fill="${A.g('b', [[0, '#2a3038'], [1, '#171b21']])}"/><rect width="34" height="${H}" fill="#11151a"/><rect x="${W - 34}" width="34" height="${H}" fill="#11151a"/>${[24, H - 24].map(y => `<rect x="9" y="${y - 6}" width="17" height="12" rx="6" fill="#0a0d11" stroke="#4b5563"/><rect x="${W - 26}" y="${y - 6}" width="17" height="12" rx="6" fill="#0a0d11" stroke="#4b5563"/>`).join('')}`);
+  for (let i = 0; i < 48; i++) {
+    const row = i < 24 ? 0 : 1, x = 46 + (i % 24) * 38 + Math.floor((i % 24) / 6) * 1.5, y = 34 + row * 78, p = ps[i], on = p && has(p), st = p && p.link ? net.portLed(p) : 'none';
+    const o = `<rect x="${x}" y="${y}" width="30" height="27" rx="2" fill="${on ? '#c9ced6' : '#3a424d'}" stroke="#0a0d11"/><rect x="${x + 4}" y="${y + 4}" width="22" height="18" fill="#0b0f14"/><path d="M${x + 7} ${y + 7}h16" stroke="${on ? '#d4af37' : '#4b5563'}" stroke-width="3" stroke-dasharray="1.2 1"/>${p && p.link ? `<rect x="${x + 7}" y="${y + 9}" width="16" height="15" rx="1.5" fill="#dfe9f3" opacity=".9"/>` : ''}`;
+    if (!p) { A.add(o); continue; }
+    A.add(`<g class="dport"><title>${p.name}${p.link ? ' — ulangan' : " — bo'sh"}</title>${o}</g>` + T(x + 15, y + 40, p.name, 9.5, on ? '#e6ebf2' : '#5c6674', 600, 'middle') + (p.link ? `<rect x="${x + 11}" y="${y - 8}" width="8" height="4" rx="1" fill="${LEDC[st]}"/>` : ''));
+  }
+  return A.done();
+}
+// kichik quti: injektor, uzaytirgich, mediakonverter, 5 portli kommutator
+function smallArt(d, net) {
+  const ps = [...d.ifaces.values()], W = 420, H = 118, A = mk(W, H), on = isOn(d), dark = /SG105/.test(d.sku), sub = { 'PoE Injector': 'PoE injektor: ma\'lumot va quvvat bitta kabelda', 'PoE Extender': 'PoE uzaytirgich: 100 m ni qaytadan boshlaydi', 'Media Converter': 'Mis kabel va optik tola orasida', SG105E: '5 port, gigabit', SG105PP: '5 port, 4 tasi PoE+' }[d.sku];
+  A.add(`<rect x="4" y="6" width="${W - 8}" height="${H - 16}" rx="7" fill="${dark ? A.g('b', [[0, '#37414f'], [1, '#1b212a']]) : A.g('b', [[0, '#fbfcfd'], [1, '#d7dce3']])}" stroke="${dark ? '#0b0f14' : '#a9b1bd'}" stroke-width="1.5" ${A.sh}/>` + T(20, 32, d.model, 15, dark ? '#f1f5f9' : '#1d2530', 700) + T(20, 48, sub, 9.5, dark ? '#a9b6c6' : '#5a6675') + `<circle cx="${W - 22}" cy="26" r="4" fill="${on ? '#22c55e' : '#6b7480'}"/>`);
+  ps.forEach((p, i) => port(A, net, p, W - 26 - (ps.length - i) * 48, 66, p.name.replace('GigabitEthernet0/', '').replace('PoE ', ''), dark ? '#cbd5e1' : '#39434f', true)); return A.done();
+}
+function camArt(d, net) {
+  const A = mk(420, 200), on = isOn(d);
+  A.add(`<rect x="24" y="30" width="60" height="130" rx="10" fill="#dfe3e9" stroke="#aab2be"/><path d="M84 96h34" stroke="#c4cad3" stroke-width="16"/><rect x="112" y="48" width="196" height="88" rx="40" fill="${A.g('b', [[0, '#ffffff'], [1, '#d4d9e1']])}" stroke="#aab2be" stroke-width="1.5" ${A.sh}/><rect x="104" y="40" width="176" height="22" rx="8" fill="#eef1f5" stroke="#b8c0cb"/><circle cx="274" cy="92" r="36" fill="#0e1319"/><circle cx="274" cy="92" r="18" fill="#1f2c44"/><circle cx="268" cy="86" r="5" fill="#8fb4ff" opacity=".7"/><circle cx="274" cy="122" r="3.4" fill="${on ? '#22c55e' : '#4b5563'}"/>` + T(330, 70, d.model, 13, '#1f2937', 700));
+  port(A, net, nic(d), 336, 104, 'PoE', '#39434f', true); return A.done();
+}
+function nvrArt(d, net) {
+  const W = 1000, H = 126, A = mk(W, H), on = isOn(d);
+  A.add(`<rect x="2" y="2" width="${W - 4}" height="${H - 6}" rx="6" fill="${A.g('b', [[0, '#2c333d'], [1, '#12161b']])}" stroke="#05070a" stroke-width="2"/><rect x="2" y="${H - 34}" width="${W - 4}" height="3" fill="#0a0d11"/>` + T(34, 44, d.model, 24, '#eef2f7', 700) + T(34, 68, "8 kanal, 4K, 2 disk o'rni", 14, '#9aa6b5'));
+  [['#22c55e', 'PWR'], [d.ex.hdd ? '#22c55e' : '#6b7480', 'HDD'], [nic(d).link && net.portLed(nic(d)) === 'green' ? '#22c55e' : '#6b7480', 'LAN']].forEach(([c, t], i) => A.add(`<circle cx="${480 + i * 70}" cy="40" r="6" fill="${on ? c : '#3b434e'}"/>` + T(480 + i * 70, 66, t, 13, '#9aa6b5', 600, 'middle')));
+  A.add(`<rect x="700" y="26" width="58" height="24" rx="3" fill="#07090c" stroke="#4b5563"/>` + T(729, 68, 'USB', 12, '#9aa6b5', 600, 'middle')); port(A, net, nic(d), 846, 32, 'LAN', '#cbd5e1', false); return A.done();
+}
+// ---------------- 19 dyuymli shkafdagi old panel: surati yo'q modellar haqiqiy nisbatda chiziladi (ex.rk = [balandligi U, eni m]) ----------------
+const RK = {
+  1941: ['#3a4048', '#1c2025', 'CISCO', '1941'], 2901: ['#3a4048', '#1c2025', 'CISCO', '2901'], 2911: ['#3a4048', '#1c2025', 'CISCO', '2911'], 2811: ['#4d565f', '#2b3138', 'CISCO', '2811'],
+  3650: ['#4a5058', '#262a30', 'CISCO', 'Catalyst 3650-24PS'], '2950T': ['#5b6b72', '#36434a', 'CISCO', 'Catalyst 2950T-24'], IE2000: ['#5a6068', '#2d3238', 'CISCO', 'IE 2000'], 5506: ['#3b4047', '#1d2024', 'CISCO', 'ASA 5506-X'],
+  WRT300N: ['#23272e', '#0f1215', 'LINKSYS', 'WRT300N'], SG105E: ['#3b4656', '#20262f', 'tp-link', 'TL-SG105E'], SG105PP: ['#3b4656', '#20262f', 'tp-link', 'TL-SG105PP-M2'], 'PoE Injector': ['#f7f8fa', '#d9dde3', 'tp-link', 'PoE150S'],
+  'Media Converter': ['#e8ebef', '#c3c9d1', 'SNR', 'CVT-1000B'], NVR: ['#2c333d', '#12161b', 'HIKVISION', 'DS-7608NI-Q2']
+};
+function rackArt(d, net) {
+  const [u, w] = d.ex.rk, [c1, c2, brand, name] = RK[d.sku], ears = w > 0.44, W = Math.round(1000 * w / 0.4826), H = Math.round(92 * u), A = mk(W, H), on = isOn(d), light = /^#[def]/.test(c1), tc = light ? '#1d2530' : '#eef2f7', sc = light ? '#5a6675' : '#9aa6b5';
+  const ps = [...d.ifaces.values()].filter(p => p.kind !== 'radio'), x0 = ears ? 40 : 8, x1 = W - x0;
+  A.add(`<rect width="${W}" height="${H}" rx="3" fill="${A.g('b', [[0, c1], [1, c2]])}"/><rect width="${W}" height="2" fill="#fff" opacity=".18"/>`);
+  if (ears) A.add([0, W - 34].map(x => `<rect x="${x}" width="34" height="${H}" fill="#14181d"/>${[20, H - 20].map(y => `<rect x="${x + 8}" y="${y - 6}" width="18" height="12" rx="6" fill="#07090c" stroke="#4b5563"/>`).join('')}`).join(''));
+  if (d.sku === 'IE2000') {        // sanoat kommutatori: tor va baland, portlar ikki ustunda
+    A.add(T(W / 2, 24, brand, 14, tc, 700, 'middle') + T(W / 2, 40, name, 11, sc, 600, 'middle')); ps.forEach((p, i) => port(A, net, p, W / 2 - 34 + (i % 2) * 46, 66 + (i >> 1) * 38, null, sc, true)); if (d.console) port(A, net, d.console, 12, 66, null, sc, false); A.add(`<circle cx="${W - 16}" cy="20" r="4" fill="${on ? '#22c55e' : '#3b434e'}"/>`); return A.done();
+  }
+  const two = ps.length > 10, cols = two ? Math.ceil(24 / 2) : ps.length, step = two ? 27 : W < 340 ? Math.min(34, (x1 - x0 - 8) / ps.length) : 46, big = ears ? 330 : 0, extra = two ? ps.slice(24) : [], px = x1 - (cols * step + (two ? 8 : 0)) - (extra.length ? extra.length * 32 + 14 : 0) - (d.console && ears ? 44 : 0);
+  if (ears || W > 300) { A.add(T(x0 + 14, H / 2 - 4, brand, 19, tc, 700) + T(x0 + 14, H / 2 + 16, name, 13.5, sc, 600)); if (px - x0 > 300) A.add(slots(x0 + 210, H / 2 - 24, Math.min(150, px - x0 - 250), 48, 14, light ? '#aab2bd' : '#07090c')); }
+  else A.add(T(x0 + 4, 18, brand, 12, tc, 700) + T(x0 + 4, 31, name, 9, sc, 600));
+  A.add(`<circle cx="${ears ? x0 + 180 : W - 12}" cy="${ears ? H / 2 - 8 : 14}" r="4.5" fill="${on ? '#22c55e' : '#3b434e'}"/>`);
+  if (two) { ps.slice(0, 24).forEach((p, i) => port(A, net, p, px + (i >> 1) * step + (i >= 12 ? 8 : 0), i % 2 ? H / 2 + 11 : H / 2 - 25, null, sc, !(i % 2))); extra.forEach((p, i) => port(A, net, p, px + cols * step + 18 + i * 32, H / 2 - 6, null, sc, true)); }
+  else ps.forEach((p, i) => port(A, net, p, px + i * step, ears || W > 300 ? H / 2 - 6 : H - 34, ears ? shortIf(p.name) : null, sc, ears || W > 300 ? false : true));
+  if (d.console && ears) port(A, net, d.console, x1 - 32, H / 2 - 6, null, sc, false);
+  return A.done();
+}
+const LAB_ART = { 'Wall Outlet': outletArt, 'Wall Patch': patchArt, 'PoE Extender': smallArt, 'PoE Injector': smallArt, 'Media Converter': smallArt, SG105E: smallArt, SG105PP: smallArt, 'IP Camera': camArt, NVR: nvrArt };
 export function deviceArt(d, net, face) {
+  if (d.ex && d.ex.rk && RK[d.sku]) return rackArt(d, net);
+  if (LAB_ART[d.sku]) return LAB_ART[d.sku](d, net);
   const P = panelOf(d); if (P && (d.type !== 'server' || !d.iot)) return panelArt(d, net, P, face);
   if (d.iot) return iotArt(d, net);
   if (d.home) return homeArt(d, net);

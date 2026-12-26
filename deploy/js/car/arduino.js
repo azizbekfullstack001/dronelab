@@ -52,6 +52,29 @@ function matchParen(s, open) {
   return -1;
 }
 
+// Dastur boshqa odamdan kelgan bo'lishi mumkin (umumiy xona, fayl), u esa brauzerda bajariladi. Shuning uchun:
+//  1) JavaScript ichki mexanizmlariga olib boradigan so'zlar rad etiladi; 2) brauzer global nomlari (document, fetch, …) bo'sh qiymat bilan to'siladi (shadow);
+//  3) kvadrat qavs ichidagi indeks doim songa aylantiriladi, ya'ni matn orqali yashirin xossaga yetib bo'lmaydi.
+const SAFE = new Set(['Math', 'Array', 'Number', 'NaN', 'Infinity', 'undefined', 'isNaN', 'parseInt', 'parseFloat']);
+const BANNED = /\b(constructor|prototype|__proto__|__define\w+__|__lookup\w+__|eval|arguments|import|class|super|this|async|await|with|Function|__api)\b/;
+const deny = w => { throw new Error(`'${w}' Arduino dasturida ishlatilmaydi.`); };
+function guard(s) {
+  const m = s.match(BANNED); if (m) deny(m[1]);
+  const q = s.match(/[`\\"']|\?\.(?!\d)/); if (q) deny(q[0]);
+  if (/[{,]\s*__S\d+__\s*:/.test(s)) deny('{"…":}');
+  const st = []; let r = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === '[') {
+      const before = s.slice(0, i).trimEnd(), last = before.slice(-1), word = (before.match(/[\w$]+$/) || [''])[0];
+      if (last === '{') deny('{[');
+      const lit = !last || '=,([:;?&|+-*!<>'.includes(last) || /^(return|case|in|of|yield|typeof|else|do)$/.test(word);
+      st.push(lit); r += lit ? '[' : '[__i(';
+    } else if (c === ']') { const lit = st.pop() !== false; if (lit && /^\s*:/.test(s.slice(i + 1))) deny('[…]:'); r += lit ? ']' : ')]'; }
+    else r += c;
+  }
+  return r;
+}
 export function transpile(src) {
   let s = src.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' ')).replace(/\/\/[^\n]*/g, '');
   const strs = [];
@@ -138,10 +161,11 @@ export function transpile(src) {
     }
     return r + str.slice(k);
   };
-  s = wrap(s);
-  s = s.replace(/__S(\d+)__/g, (m, n) => strs[+n]);
-  const body = `"use strict";\nconst {${API.join(',')}} = __api;\nconst __int = v => (typeof v === 'number' || typeof v === 'boolean') ? Math.trunc(v) : v;\nconst __str = (v, b) => b === 16 || b === 'HEX' ? Math.trunc(v).toString(16).toUpperCase() : String(v);\n${s}\n;return function* __main(){ if (typeof setup === 'function') yield* setup(); if (typeof loop !== 'function') throw new Error('loop() funksiyasi topilmadi'); while (true) { yield* loop(); yield {d: 0.05}; } };`;
-  return { body, fnames };
+  s = guard(wrap(s));
+  const shadow = [...new Set(s.match(/[\w$]+/g) || [])].filter(n => !SAFE.has(n) && !API.includes(n) && /^[A-Za-z_$]/.test(n) && n in globalThis);
+  s = s.replace(/__S(\d+)__/g, (m, n) => strs[+n] ?? '""');
+  const body = `"use strict";\nconst {${API.join(',')}} = __api;\nconst __int = v => (typeof v === 'number' || typeof v === 'boolean') ? Math.trunc(v) : v;\nconst __str = (v, b) => b === 16 || b === 'HEX' ? Math.trunc(v).toString(16).toUpperCase() : String(v);\nconst __i = v => typeof v === 'number' ? v : Math.trunc(Number(v)) || 0;\n${s}\n;return function* __main(){ if (typeof setup === 'function') yield* setup(); if (typeof loop !== 'function') throw new Error('loop() funksiyasi topilmadi'); while (true) { yield* loop(); yield {d: 0.05}; } };`;
+  return { body: shadow.length ? `${body.slice(0, 13)}{ ${body.slice(13)} }` : body, fnames, shadow };
 }
 
 // Xatolarni o'zbekchaga tarjima qilish
@@ -311,8 +335,8 @@ export class Board {
 export class Runner {
   constructor(board) { this.board = board; this.gen = null; this.wake = 0; this.sendVal = undefined; this.error = null; this.done = false; }
   load(src) {
-    const { body } = transpile(src);
-    const factory = new Function('__api', body);
+    const { body, shadow } = transpile(src);
+    const factory = new Function('__api', ...shadow, body);
     const main = factory(this.board.api());
     this.gen = main(); this.wake = 0; this.sendVal = undefined; this.error = null; this.done = false;
   }

@@ -254,7 +254,7 @@ export class FlyMode {
   onLanded() {
     const d = this.p.distanceTo(this.env.pad.clone().setY(this.p.y));
     if (this.gateIdx >= this.env.gates.length && !this.missionDone && d < 2.2) {
-      this.missionDone = true; this.timerOn = false; sfx.success();
+      this.missionDone = true; this.timerOn = false; sfx.success(); dispatchEvent(new CustomEvent('lab:done', { detail: { lab: 'drone', ids: ['mission'] } }));
       this.setMsg('🏆 Missiya bajarildi!', `Vaqt: ${this.time.toFixed(1)} s · Sarflangan: ${this.mAhUsed.toFixed(0)} mAh<br><kbd>R</kbd> — yana urinish`);
     } else if (this.time > 1) sfx.place();
   }

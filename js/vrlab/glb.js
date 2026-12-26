@@ -5,17 +5,20 @@ import * as THREE from 'three';
 const COMP = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
 const GET = { 5120: 'Int8', 5121: 'Uint8', 5122: 'Int16', 5123: 'Uint16', 5125: 'Uint32', 5126: 'Float32' };
 const SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
-const ATTR = { POSITION: 'position', NORMAL: 'normal', TEXCOORD_0: 'uv', JOINTS_0: 'skinIndex', WEIGHTS_0: 'skinWeight' };
+const ATTR = { POSITION: 'position', NORMAL: 'normal', TEXCOORD_0: 'uv', COLOR_0: 'color', JOINTS_0: 'skinIndex', WEIGHTS_0: 'skinWeight' };
 
-async function readGLB(url, onProgress) {
-  const res = await fetch(url); if (!res.ok) throw new Error(url + ': ' + res.status);
+async function download(url, onProgress) {
+  const res = await fetch(url); if (!res.ok) throw Object.assign(new Error(url + ': ' + res.status), { final: res.status < 500 });
   const total = +res.headers.get('content-length') || 0;
+  if (!res.body) return res.arrayBuffer();
+  const rd = res.body.getReader(), parts = []; let got = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; globalThis.loadGuard?.beat(); if (onProgress && total) onProgress(Math.min(1, got / total)); }
+  const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; } return buf.buffer;
+}
+async function readGLB(url, onProgress) {
   let buf;
-  if (onProgress && res.body && total) {
-    const rd = res.body.getReader(), parts = []; let got = 0;
-    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProgress(got / total); }
-    buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; } buf = buf.buffer;
-  } else buf = await res.arrayBuffer();
+  // qisqa uzilishda o'zi yana ikki marta urinadi
+  for (let i = 0; ; i++) { try { buf = await download(url, onProgress); break; } catch (e) { if (e.final || i === 2) throw e; await new Promise(r => setTimeout(r, 800 + i * 1400)); } }
   const dv = new DataView(buf);
   if (dv.getUint32(0, true) !== 0x46546c67) throw new Error('GLB emas');
   let off = 12, json = null, bin = null;
@@ -91,8 +94,8 @@ export async function loadGLB(url, onProgress) {
 }
 
 // to'liq sahna: tugunlar ierarxiyasi, suyaklar (Bone) va skinli meshlar (SkinnedMesh)
-export async function loadGLBScene(url) {
-  const { json, accessor, material, geometry, trs } = await readGLB(url);
+export async function loadGLBScene(url, onProgress) {
+  const { json, accessor, material, geometry, trs } = await readGLB(url, onProgress);
   const jointSet = new Set((json.skins || []).flatMap(s => s.joints));
   const objs = json.nodes.map((n, i) => { const o = jointSet.has(i) ? new THREE.Bone() : new THREE.Group(); o.name = n.name || ''; trs(o, n); return o; });
   const skinned = [];
@@ -101,7 +104,7 @@ export async function loadGLBScene(url) {
     (n.children || []).forEach(c => objs[i].add(objs[c]));
     if (n.mesh == null) continue;
     for (const prim of json.meshes[n.mesh].primitives) {
-      const g = geometry(prim), mat = await material(prim.material ?? 0);
+      const g = geometry(prim), mat = await material(prim.material ?? 0); if (g.attributes.color) mat.vertexColors = true;
       const m = n.skin != null ? new THREE.SkinnedMesh(g, mat) : new THREE.Mesh(g, mat);
       m.name = n.name || ''; objs[i].add(m); if (n.skin != null) skinned.push([m, n.skin]);
     }

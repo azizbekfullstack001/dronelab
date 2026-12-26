@@ -825,7 +825,7 @@ export class BuildMode {
     this.st.finalOk = true;
     const q = Object.values(this.st.joints);
     toast(`🎉 Dron yig'ildi! Kavsharlar: ${q.filter(x => x === 'good').length} ta a'lo, ${q.filter(x => x === 'hot').length} ta qizib ketgan.`, 'ok', 5000);
-    this.ctx.markDone('build');
+    dispatchEvent(new CustomEvent('lab:done', { detail: { lab: 'drone', ids: [this.phase().key] } })); this.ctx.markDone('build');
     this.refresh();
   }
 
@@ -845,7 +845,7 @@ export class BuildMode {
     this.completing = true;
     const ph = this.phase();
     sfx.success();
-    toast(`✓ ${ph.title}: tayyor`, 'ok', 2200);
+    toast(`✓ ${ph.title}: tayyor`, 'ok', 2200); dispatchEvent(new CustomEvent('lab:done', { detail: { lab: 'drone', ids: [ph.key] } }));
     setTimeout(() => { if (this.phase() === ph && this.st.phase < this.phases.length - 1) this.gotoPhase(this.st.phase + 1); }, 900);
   }
   openSlots() {

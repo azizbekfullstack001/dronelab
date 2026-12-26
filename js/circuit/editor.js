@@ -1,5 +1,6 @@
 // Sxema laboratoriyasi: SVG muharriri — qismlarni joylash, sudrash, burish, simlarni tortish, kattalashtirish.
 // Holatlar: bo'sh → (qismni sudrash | sim tortish | ko'rinishni surish | egilish nuqtasini sudrash)
+import { safeSvg } from '../common/clean.js';
 import { PARTS, ART_DEFS } from './parts.js';
 import { rotPt, buildNetlist } from './engine.js';
 
@@ -10,7 +11,20 @@ export const WIRE_COLORS = ['#16a34a', '#2563eb', '#dc2626', '#111827', '#f59e0b
 const mk = (tag, attrs = {}, html) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (html != null) e.innerHTML = html; return e; };
 const Z = { breadboard: 0, uno: 1 };
 
-export function fillProps(c) { for (const p of c.parts) { const d = PARTS[p.type]; if (!d) continue; p.props = p.props || {}; const df = d.propDefaults(); for (const k in df) if (p.props[k] === undefined) p.props[k] = df[k]; } return c; }
+export function fillProps(c) {
+  // sxema fayldan yoki xonadan kelishi mumkin: har qiymat qismning o'z ta'rifiga mos turda bo'lmasa, standarti olinadi
+  const num = (v, d = 0) => Number.isFinite(+v) && v !== null && v !== '' ? +v : d, id = v => /^[\w-]{1,40}$/.test(String(v)), end = e => e && id(e.p) && /^[\w+~.#\-]{1,24}$/.test(String(e.n));
+  c.parts = (Array.isArray(c.parts) ? c.parts : []).filter(p => p && Object.hasOwn(PARTS, p.type) && id(p.id));
+  for (const p of c.parts) {
+    p.x = num(p.x); p.y = num(p.y); p.rot = num(p.rot); const d = PARTS[p.type], df = d.propDefaults(), was = p.props && typeof p.props === 'object' ? p.props : {}, out = {};
+    for (const [k, v] of Object.entries(was)) if (typeof v === 'number' && Number.isFinite(v) || typeof v === 'boolean') out[k] = v;
+    for (const k in df) { const v = was[k], o = d.props?.[k]?.options; if (o) { const f = o.find(x => String(x[0]) === String(v)); out[k] = f ? f[0] : df[k]; } else if (typeof df[k] === 'number') out[k] = num(v, df[k]); else out[k] = typeof v === typeof df[k] ? (typeof v === 'string' ? v.replace(/[<>"'&]/g, '') : v) : df[k]; }
+    p.props = out;
+  }
+  c.wires = (Array.isArray(c.wires) ? c.wires : []).filter(w => w && id(w.id) && end(w.a) && end(w.b));
+  for (const w of c.wires) { if (!/^(#[0-9a-f]{3,8}|[a-z]{3,20})$/i.test(String(w.color))) w.color = '#22c55e'; if (w.pts) w.pts = (Array.isArray(w.pts) ? w.pts : []).filter(q => Array.isArray(q) && Number.isFinite(+q[0]) && Number.isFinite(+q[1])).map(q => [+q[0], +q[1]]); }
+  return c;
+}
 
 export class Editor {
   constructor(svg, hooks) {
@@ -119,7 +133,7 @@ export class Editor {
     const [x0, y0, x1, y1] = def.box;
     let pins = '';
     for (const q of def.pinList(p)) pins += `<rect class="pp${q.socket ? ' sock' : ''}" data-pin="${q.n}" x="${q.x - 4}" y="${q.y - 4}" width="8" height="8" rx="1.5"/>`;
-    g.innerHTML = `<rect class="selbox" x="${x0 - 6}" y="${y0 - 6}" width="${x1 - x0 + 12}" height="${y1 - y0 + 12}" rx="6"/><g class="body">${def.body(p)}</g><g class="dyn">${def.dyn ? def.dyn(p, this.dynSt?.[p.id] || {}) : ''}</g><g class="pins">${pins}</g>`;
+    g.innerHTML = `<rect class="selbox" x="${x0 - 6}" y="${y0 - 6}" width="${x1 - x0 + 12}" height="${y1 - y0 + 12}" rx="6"/><g class="body">${safeSvg(def.body(p))}</g><g class="dyn">${def.dyn ? safeSvg(def.dyn(p, this.dynSt?.[p.id] || {})) : ''}</g><g class="pins">${safeSvg(pins)}</g>`;
     g.classList.toggle('sel', !!(this.sel && this.sel.kind === 'part' && this.sel.id === p.id));
   }
   // simulyatsiya holatiga ko'ra dinamik qatlam
@@ -128,7 +142,7 @@ export class Editor {
     for (const p of this.c.parts) {
       const def = PARTS[p.type]; if (!def.dyn) continue;
       const g = this.partEls[p.id] && this.partEls[p.id].querySelector('.dyn');
-      if (g) { const h = def.dyn(p, (stMap && stMap[p.id]) || {}); if (g._h !== h) { g.innerHTML = h; g._h = h; } }
+      if (g) { const h = def.dyn(p, (stMap && stMap[p.id]) || {}); if (g._h !== h) { g.innerHTML = safeSvg(h); g._h = h; } }
     }
   }
   wirePts(w) {

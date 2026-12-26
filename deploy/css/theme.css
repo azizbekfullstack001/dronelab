@@ -1,22 +1,36 @@
 /* Tun rejimi: sahifa ranglari teskarilanadi, rasm/video/canvas esa asl holiga qaytariladi (3D sahna va chizmalar buzilmaydi). */
-html.dark { filter: invert(1) hue-rotate(180deg); background: #fff; color-scheme: dark; }
-html.dark img, html.dark video, html.dark picture, html.dark iframe, html.dark canvas, html.dark .keepc, html.dark model-viewer { filter: invert(1) hue-rotate(180deg); }
+html.dark:not(.owndark) { filter: invert(1) hue-rotate(180deg); background: #fff; color-scheme: dark; }
+/* sahifa teskari rangga o'tgani uchun rangi yozilmagan tugma matni ham yorug' sxemadan olinadi, aks holda qora fonda qora bo'lib qoladi */
+html.dark:not(.owndark) :where(button:not(.keepc, .keepc *)) { color-scheme: light; }
+html.dark:not(.owndark) img, html.dark:not(.owndark) video, html.dark:not(.owndark) picture, html.dark:not(.owndark) iframe, html.dark:not(.owndark) canvas, html.dark:not(.owndark) .keepc, html.dark:not(.owndark) model-viewer { filter: invert(1) hue-rotate(180deg); }
 /* 3D xonalar: tunda biroz xiraroq */
-html.dark canvas#c3d, html.dark canvas#canvas.three, html.dark canvas.three { filter: brightness(.8) invert(1) hue-rotate(180deg); }
+html.dark:not(.owndark) canvas#c3d, html.dark:not(.owndark) canvas#canvas.three, html.dark:not(.owndark) canvas.three { filter: brightness(.8) invert(1) hue-rotate(180deg); }
 /* sxema chizmasi: detallar o'z rangida, fon esa qorong'i */
-html.dark .board svg { filter: invert(1) hue-rotate(180deg); }
-html.dark .remote-cursor i, html.dark .av2, html.dark .auth-chip .av { filter: invert(1) hue-rotate(180deg); }
-html.dark ::selection { background: #7a5200; }
+html.dark:not(.owndark) .board svg { filter: invert(1) hue-rotate(180deg); }
+html.dark:not(.owndark) .remote-cursor i, html.dark:not(.owndark) .av2, html.dark:not(.owndark) .auth-chip .av { filter: invert(1) hue-rotate(180deg); }
+html.dark:not(.owndark) ::selection { background: #7a5200; }
 /* tarmoq labi: til tanlagichi umumiy boshqaruvga ko'chdi */
 #langSel { display: none !important; }
-@media print { html.dark { filter: none; } }
+@media print { html.dark:not(.owndark) { filter: none; } }
 /* asli qorong'i bo'lgan paneller: tun rejimida ham qorong'i qoladi */
-html.dark .top, html.dark #mis > header { filter: invert(1) hue-rotate(180deg); }
+html.dark:not(.owndark) .top, html.dark:not(.owndark) #mis > header { filter: invert(1) hue-rotate(180deg); }
 /* server xonasi: qorong'i va rasmli bo'laklar asl rangida (ichidagi rasm ikki marta teskarilanmaydi) */
-html.dark :is(.bg-hud, .bld-belt, .bld-h, .bld-item .pic, .bld-rack, .bld-stage, .tj) { filter: invert(1) hue-rotate(180deg); }
-html.dark :is(.bld-belt, .bld-item .pic, .bld-rack, .bld-stage) img { filter: none; }
+/* oyna orti: teskarilangach ham qorong'i qolsin */
+html.dark:not(.owndark) :is(.bld-ov, .cr3-ov, .asm-ov, .cv-ov) { background: rgba(214,221,242,.74); }
+html.dark:not(.owndark) :is(.asm-btn:not(.sec), .asm-cab i, .bg-hud, #gps, #hold, .bld-belt, .bld-h, .bld-item .pic, .bld-rack, .bld-stage, .tj, .cv-h, .wz) { filter: invert(1) hue-rotate(180deg); }
+html.dark:not(.owndark) :is(.bld-belt, .bld-item .pic, .bld-rack, .bld-stage) img, html.dark:not(.owndark) .asm-view canvas { filter: none; }
 /* qurilma panellari (haqiqiy rasm) */
-html.dark svg.devart { filter: invert(1) hue-rotate(180deg); }
-html.dark :is(.dv-out, .dv-tv, .dv-thing > div) { filter: invert(1) hue-rotate(180deg); }
+html.dark:not(.owndark) svg.devart { filter: invert(1) hue-rotate(180deg); }
+html.dark:not(.owndark) :is(.dv-out, .dv-tv, .dv-thing > div) { filter: invert(1) hue-rotate(180deg); }
 /* kabel simlari rangi: rang — topshiriqning o'zi, tungi rejimda ham asl holida qoladi */
-html.dark :is(.cr3-pins i, .cr3-wires i, .cr3-std i, .cr3-test, .wire-b i, .pin i, .stdref .sw) { filter: invert(1) hue-rotate(180deg); }
+html.dark:not(.owndark) :is(.cr3-pins i, .cr3-wires i, .cr3-std i, .cr3-test, .wire-b i, .pin i, .stdref .sw) { filter: invert(1) hue-rotate(180deg); }
+/* 3D xona oynalari: qop-qora emas, sahifadagi kartalar bilan bir xil to'q kulrang; sarlavha chizig'i ham och emas, to'q */
+html.dark:not(.owndark) :is(#mod, #help) .dlg { background: #dde4eb; } html.dark:not(.owndark) :is(#mod, #help) .dlg > header { filter: invert(1) hue-rotate(180deg); }
+
+/* yuklanish uzilganda chiqadigan xabar (js/common/loadguard.js) */
+.load-guard { width: min(340px, calc(100vw - 40px)); margin: 22px auto 0; text-align: center; font: 400 15px/1.45 Archivo, system-ui, sans-serif; animation: lg-in .28s cubic-bezier(.2, .8, .2, 1); }
+.load-guard strong { display: block; font-size: 18px; font-weight: 700; } .load-guard p { margin: 4px 0 14px; opacity: .85; }
+.load-guard button { min-height: 48px; padding: 0 22px; border: 0; border-radius: 12px; background: #1c4fd6; color: #fff; font: 700 15px/1 Archivo, system-ui, sans-serif; cursor: pointer; } .load-guard button:hover { background: #163fae; } .load-guard button:active { scale: .97; } .load-guard button:focus-visible { outline: 3px solid #8fb0ff; outline-offset: 3px; }
+.load-guard.own { position: fixed; z-index: 90; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); translate: -50% 0; margin: 0; padding: 20px; box-sizing: border-box; background: #fff; color: #14202c; border-radius: 16px; box-shadow: 0 18px 50px rgba(10, 20, 40, .35); } html.dark .load-guard.own { background: #1a2029; color: #eef2f6; }
+#load.stopped .pb, #load.stopped #loadTxt, #load.stopped h2 + div { display: none; }
+@keyframes lg-in { from { opacity: 0; transform: translateY(8px); } } @media (prefers-reduced-motion: reduce) { .load-guard { animation: none; } }

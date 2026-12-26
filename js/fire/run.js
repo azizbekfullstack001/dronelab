@@ -192,7 +192,7 @@ export class RunMode {
       el('label', { class: 'small', style: 'display:block;cursor:pointer;margin:4px 0' }, el('input', { type: 'checkbox', ...(this.manual ? { checked: '' } : {}), onchange: e => { this.manual = e.target.checked; this.sim.manual = this.manual ? [0, 0] : null; } }), " Qo'lda boshqarish (W A S D)")
     );
     if (bad.length) L.append(el('div', { class: 'info-box', style: 'border-color:#ef4444;background:rgba(239,68,68,.08)', html: `⚠ <b>Ulanishda ${bad.length} ta xato.</b> Robot shu xatolar bilan ishlaydi: ${bad[0].msg}` }));
-    if (this.err) L.append(el('div', { class: 'info-box', style: 'border-color:#ef4444;background:rgba(239,68,68,.08)' }, el('b', {}, '✖ Dastur xatosi: '), el('span', { html: this.err }), el('br'), el('button', { class: 'btn sm', style: 'margin-top:6px', onclick: () => this.ctx.go('kod') }, 'Kodga qaytish')));
+    if (this.err) L.append(el('div', { class: 'info-box', style: 'border-color:#ef4444;background:rgba(239,68,68,.08)' }, el('b', {}, '✖ Dastur xatosi: '), el('span', {}, this.err), el('br'), el('button', { class: 'btn sm', style: 'margin-top:6px', onclick: () => this.ctx.go('kod') }, 'Kodga qaytish')));
     this.liveEl = el('div', {}); L.append(el('h4', { style: 'margin:12px 0 4px' }, '📡 Sensorlar (jonli)'), this.liveEl);
     L.append(el('div', { class: 'info-box', html: "💡 Olov sensori: <b>qiymat qancha kichik — olov shuncha yaqin/kuchli</b>. Robot eng kichik qiymatli sensor tomonga buriladi. Polni bosib (🔥 Olov qo'yish) o'zingiz olov qo'shing." }));
     this.renderLive();

@@ -1,0 +1,3 @@
+- Start the site with `start.bat` or `python serve.py 8080`, not by opening `index.html` directly.
+- Do not open `index.html` directly via file://; the 3D models will not load.
+- Rebuild `deploy/` by running `powershell -ExecutionPolicy Bypass -File tools\make-deploy.ps1`.

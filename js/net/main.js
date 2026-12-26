@@ -1,5 +1,6 @@
 // Tarmoq laboratoriyasi: Packet Tracer uslubidagi mantiqiy ish maydoni, qurilma oynalari, terminal, simulyatsiya va laboratoriya ishlari.
 import { el, toast, $, $$, muteButton } from '../common/ui.js';
+import { cleanHtml, cleanCss } from '../common/clean.js';
 import { sfx } from '../common/audio.js';
 import { openRemote } from './ios.js';
 import { Network, MODELS, isHost, shortIf, port, CABLE_NAME, applyConfig, nic, isOn, installModule, removeModule, MODULES, phoneAction, phoneRegister, mailRequest, CABLE_KIND, portKind, iotSet, iotTarget, iotRequest, protoOf, validIp, validMask, ping, tracert, dhcpRequest, dnsQuery, httpGet, maskLen, makeSvi } from './engine.js';
@@ -145,23 +146,9 @@ function drawPackets() {
     gP.append(S('use', { href: '#ic-env', x: x - 14, y: y - 9, width: 28, height: 19, style: `color:${PCOL[ty]}`, class: 'pkt' }));
   }
 }
-// ---- real vaqtda ham ping paketlari ko'rinadi: har bir sakrash 0.45 s, so'rov (echo) va javob (reply) ketma-ket ----
-const rtSeen = new WeakSet(), rtVis = [], rtEnd = new Map();
-function drawRtPackets(nowMs) {
-  for (const f of net.inflight) {
-    if (rtSeen.has(f)) continue; rtSeen.add(f);
-    const ip0 = f.frame && (f.frame.ip || f.frame.ip6), ip = ip0 && (ip0.esp ? ip0.esp.in : ip0.gre || ip0); if (!ip || !ip.icmp) continue;
-    const key = ip.icmp.id + ':' + ip.icmp.seq, st = Math.max(nowMs, rtEnd.get(key) || 0);
-    rtEnd.set(key, st + 450); rtVis.push({ A: f.from.dev, B: f.to.dev, st, reply: ip.icmp.type !== 'echo' });
-  }
-  gP.innerHTML = '';
-  for (let i = rtVis.length - 1; i >= 0; i--) {
-    const v = rtVis[i], k = (nowMs - v.st) / 450; if (k > 1) { rtVis.splice(i, 1); continue; } if (k < 0) continue;
-    const x = v.A.x + (v.B.x - v.A.x) * k, y = v.A.y + (v.B.y - v.A.y) * k;
-    gP.append(S('use', { href: '#ic-env', x: x - 14, y: y - 9, width: 28, height: 19, style: `color:${v.reply ? '#16a34a' : PCOL.ICMP}`, class: 'pkt' }));
-  }
-  if (rtEnd.size > 200) rtEnd.clear();
-}
+// Realtime rejimida konvertlar yurmaydi (Packet Tracer'dagidek): ping darhol bajariladi, natijasi Paketlar tarixida va ✓/✗ belgisida ko'rinadi.
+// Paketning yo'lini ko'rish — Simulation rejimida ▶ / ⏭ bilan.
+const rtEnd = new Map();
 // ---- natija belgisi: ping/PDU tugaganda manba va qabul qiluvchi ustida ✓ (yetib bordi) yoki ✗ (bormadi) ----
 const badges = new Map();
 function showBadge(dev, ok, label) {
@@ -417,13 +404,15 @@ function snifferUI(d, b, w) {
   const cap = d.cap || [], flt = w.flt || 'ALL';
   const types = ['ALL', ...Object.keys(PCOL)];
   const list = cap.filter(c => flt === 'ALL' || protoOf(c.f) === flt).slice(-120);
-  const info = f => f.ip6 || (f.pppoe && !f.ip) ? info6(f) : f.arp ? (f.arp.op === 'req' ? `Who has ${f.arp.tip}? Tell ${f.arp.sip}` : `${f.arp.sip} is at ${f.arp.smac}`) : f.ip ? `${f.ip.src} → ${f.ip.dst}${f.ip.icmp ? ' ICMP ' + f.ip.icmp.type : f.ip.app ? ' ' + f.ip.app.toUpperCase() : ''} TTL=${f.ip.ttl}` : '';
+  const info = frameInfo;
   const tbl = el('table', { class: 'pp-tbl snf' }, el('tr', {}, ...['Vaqt', 'Port', 'Manba MAC', 'Qabul MAC', 'VLAN', 'Protokol', "Ma'lumot"].map(t => el('th', {}, t))),
     ...list.map(c => el('tr', { class: w.sel === c ? 'cur' : '', onclick: () => { w.sel = c; renderWin(w); } }, el('td', {}, c.t.toFixed(3)), el('td', {}, shortIf(c.port)), el('td', {}, c.f.src), el('td', {}, c.f.dst), el('td', {}, c.f.vlan ?? ''), el('td', {}, protoOf(c.f)), el('td', {}, info(c.f)))));
   b.append(el('div', { class: 'snf-bar' }, el('b', {}, `Ushlangan kadrlar: ${cap.length}`), selT(types.map(t => [t, t === 'ALL' ? 'Hammasi' : t]), flt, v => { w.flt = v; renderWin(w); }),
     el('button', { class: 'btn ghost sm', onclick: () => { d.cap = []; w.sel = null; renderWin(w); } }, 'Tozalash'), el('span', { class: 'small muted' }, "Sniffer ikki porti orasidan o'tgan barcha kadrlarni ko'rsatadi")),
     el('div', { class: 'snf-wrap' }, tbl), w.sel ? el('pre', { class: 'insp' }, JSON.stringify(w.sel.f, (k, v) => k === 'id' ? undefined : v, 1)) : '');
 }
+// kadrning qisqa tavsifi (Sniffer va simulyatsiya hodisalari jadvali uchun)
+function frameInfo(f) { return f.ip6 || (f.pppoe && !f.ip) ? info6(f) : f.arp ? (f.arp.op === 'req' ? `Who has ${f.arp.tip}? Tell ${f.arp.sip}` : `${f.arp.sip} is at ${f.arp.smac}`) : f.ip ? `${f.ip.src} → ${f.ip.dst}${f.ip.icmp ? ' ICMP ' + f.ip.icmp.type : f.ip.app ? ' ' + f.ip.app.toUpperCase() : ''} TTL=${f.ip.ttl}` : ''; }
 // --- Access Point ---
 const info6 = f => { const p = f.ip6; if (!p) return `PPPoE ${(f.pppoe.op || '').toUpperCase()}${f.pppoe.sid ? ' session ' + f.pppoe.sid : ''}`; const n = p.nd; return `${p.src} → ${p.dst}${n ? ` ${{ ns: 'Neighbor Solicitation', na: 'Neighbor Advertisement', rs: 'Router Solicitation', ra: 'Router Advertisement' }[n.op]}${n.target ? ' ' + n.target : ''}` : p.icmp ? ' ICMPv6 ' + p.icmp.type : p.app ? ' ' + p.app.toUpperCase() : ''} HL=${p.ttl}`; };
 function apCfg(d, b, w) {
@@ -818,8 +807,10 @@ function browser(d, b, back) {
     const host = url.value.replace(/^https?:\/\//, '').split('/')[0];
     httpGet(d, url.value, (body, err) => {
       if (body == null) { page.innerHTML = ''; page.append(el('h3', {}, err || 'Request Timeout'), el('p', { class: 'muted' }, 'Server javob bermadi: IP manzil, DNS va serverdagi HTTP xizmatini tekshiring.')); return; }
-      const doc = new DOMParser().parseFromString(body, 'text/html'); doc.querySelectorAll('script,iframe,object,embed,link,meta').forEach(n => n.remove()); doc.querySelectorAll('*').forEach(n => [...n.attributes].forEach(a => { if (/^on/i.test(a.name) || /javascript:/i.test(a.value)) n.removeAttribute(a.name); }));
-      page.innerHTML = doc.body.innerHTML; page.querySelectorAll('a[href]').forEach(x => { const h = x.getAttribute('href'); x.onclick = ev => { ev.preventDefault(); if (/^#/.test(h)) return; url.value = /^https?:/.test(h) ? h : url.value.replace(/^(https?:\/\/)?([^/]+).*/, (m, p, q) => `${p || 'http://'}${q}/${h.replace(/^\//, '')}`); go(); }; }); labSt.web.add(d.name + '>' + host.toLowerCase());
+      // sahifani boshqa talaba yozgan bo'lishi mumkin: faqat xavfsiz teglar nusxalanadi, o'z <style> i esa shu oynadan tashqariga chiqmaydi
+      const css = cleanCss(body), out = cleanHtml(body, { links: true, ids: true }); let box = page; page.replaceChildren();
+      if (css) { const h = el('div', { class: 'wpg' }); page.append(h); const sh = h.attachShadow({ mode: 'open' }), st = document.createElement('style'); st.textContent = css; box = document.createElement('div'); sh.append(st, box); } box.append(out);
+      box.querySelectorAll('a[data-href]').forEach(x => { const h = x.dataset.href; x.href = '#'; x.onclick = ev => { ev.preventDefault(); if (/^#/.test(h)) return; url.value = /^https?:/.test(h) ? h : url.value.replace(/^(https?:\/\/)?([^/]+).*/, (m, p, q) => `${p || 'http://'}${q}/${h.replace(/^\//, '')}`); go(); }; }); labSt.web.add(d.name + '>' + host.toLowerCase());
     });
   };
   url.onkeydown = e => { if (e.key === 'Enter') go(); };
@@ -843,22 +834,31 @@ let sideQ = false;
 const scheduleSide = () => { if (!sideQ) { sideQ = true; requestAnimationFrame(() => { sideQ = false; renderSide(); }); } };
 function labScore() { const L = LABS.find(l => l.id === labId); if (!L) return null; const r = L.checks.map(([t, f]) => [t, (() => { try { return !!f(net, labSt); } catch { return false; } })()]); return { L, r, pct: Math.round(r.filter(x => x[1]).length / r.length * 100) }; }
 function renderSide() {
-  const s = $('#side'); s.innerHTML = '';
+  const s = $('#side'), wr0 = s.querySelector('.evwrap'), keep = wr0 && { top: wr0.scrollTop, end: wr0.scrollHeight - wr0.scrollTop - wr0.clientHeight < 30 }; s.innerHTML = '';
   s.append(el('button', { class: 'side-x', title: 'Panelni yopish (View → Laboratoriya paneli bilan qayta ochiladi)', 'aria-label': 'Yopish', onclick: () => toggleSide(false) }, '✕'));
   if (net.mode === 'sim') {
+    const all = Object.keys(PCOL).filter(t => t !== 'ETH'), ev = net.events.filter(e => sim.filter.has(e.type)), start = Math.max(0, ev.length - 300);
+    const setAll = on => { for (const t of all) on ? sim.filter.add(t) : sim.filter.delete(t); sim.fOpen = true; scheduleSide(); };
+    const flt = el('details', { class: 'ev-flt' }, el('summary', {}, `Filtrlar: ${all.filter(t => sim.filter.has(t)).length} / ${all.length}`),
+      el('div', { class: 'ev-flt-btns' }, el('button', { class: 'btn ghost sm', onclick: () => setAll(true) }, 'Hammasi'), el('button', { class: 'btn ghost sm', onclick: () => setAll(false) }, 'Hech biri')),
+      el('div', { class: 'filters' }, ...all.map(t => { const c = el('input', { type: 'checkbox' }); c.checked = sim.filter.has(t); c.onchange = () => { c.checked ? sim.filter.add(t) : sim.filter.delete(t); sim.fOpen = true; scheduleSide(); }; return el('label', {}, c, el('span', { class: 'tchip', style: `background:${PCOL[t]}` }), t); })));
+    flt.open = !!sim.fOpen; flt.ontoggle = () => { sim.fOpen = flt.open; };
+    const head = el('tr', {}, ...[['№', 'n'], ['Vaqt (s)', 'tm'], ['Oldingi qurilma', 'dv'], ['Hozirgi qurilma', 'dv'], ['Tur', 'ty'], ["Ma'lumot", 'inf']].map(([t, c]) => el('th', { class: c, title: t }, c === 'inf' ? 'i' : t)));
+    const rows = ev.slice(start).map((e, i) => { const inf = frameInfo(e.frame || {}); return el('tr', { class: e === sim.cur ? 'cur' : '', title: inf, onclick: () => { sim.cur = e; pduInfo(e); scheduleSide(); } },
+      el('td', { class: 'n' }, start + i + 1), el('td', { class: 'tm' }, e.time.toFixed(3)), el('td', { class: 'dv' }, e.last), el('td', { class: 'dv' }, e.at), el('td', { class: 'ty' }, el('span', { class: 'tchip', style: `background:${PCOL[e.type]}` }), e.type), el('td', { class: 'inf' }, el('span', { class: 'ev-i', title: inf }, 'i'))); });
+    const empty = el('tr', { class: 'ev-empty' }, el('td', { colspan: 6 }, net.queue.length ? "Paket tayyor turibdi — ▶ (Play) yoki ⏭ ni bosing." : "Hozircha hodisa yo'q. Paket yuboring (konvert belgisi yoki Command Prompt'da ping), so'ng ▶ ni bosing."));
     s.append(el('h3', {}, 'Simulyatsiya paneli'),
-      el('p', { class: 'small muted', style: 'margin:0' }, "Paketlar kabel bo'ylab konvert bo'lib harakatlanadi. Ping yuboring (PDU yoki Command Prompt), so'ng ▶ yoki ⏭ ni bosing."),
       el('div', { class: 'sim-ctl' },
-        el('button', { class: 'icon-btn', title: 'Qaytadan', onclick: () => { net.resetSim(); sim.cur = null; scheduleSide(); } }, '⏮'),
-        el('button', { class: 'icon-btn', title: sim.playing ? 'Pauza' : 'Avto-ijro', onclick: () => { sim.playing = !sim.playing; scheduleSide(); } }, sim.playing ? '⏸' : '▶'),
+        el('button', { class: 'icon-btn', title: 'Qaytadan', onclick: () => { net.resetSim(); sim.cur = null; sim.playing = false; scheduleSide(); } }, '⏮'),
+        el('button', { class: 'icon-btn' + (sim.playing ? ' on' : ''), title: sim.playing ? 'Pauza' : 'Avto-ijro', onclick: () => togglePlay() }, sim.playing ? '⏸' : '▶'),
         el('button', { class: 'icon-btn', title: 'Keyingi qadam (Capture/Forward)', onclick: stepSim }, '⏭'),
-        el('label', { class: 'small', style: 'flex:1' }, 'Tezlik ', (() => { const r = el('input', { type: 'range', min: 0.25, max: 4, step: 0.25, value: sim.speed }); r.oninput = () => { sim.speed = +r.value; }; return r; })())),
-      el('div', { class: 'small' }, `Vaqt: ${net.time.toFixed(2)} s · navbatda: ${net.queue.length}`),
-      el('div', { class: 'filters' }, ...Object.keys(PCOL).filter(t => t !== 'ETH').map(t => { const c = el('input', { type: 'checkbox' }); c.checked = sim.filter.has(t); c.onchange = () => { c.checked ? sim.filter.add(t) : sim.filter.delete(t); scheduleSide(); }; return el('label', {}, c, el('span', { class: 'tchip', style: `background:${PCOL[t]}` }), t); })));
-    const ev = net.events.filter(e => sim.filter.has(e.type));
-    s.append(el('h4', {}, `Hodisalar ro'yxati (${ev.length})`), el('div', { class: 'evwrap' }, el('table', { class: 'evlist' }, el('tr', {}, el('th', {}, 'Vaqt'), el('th', {}, 'Oldingi'), el('th', {}, 'Hozirgi'), el('th', {}, 'Tur')),
-      ...ev.slice(-150).map(e => el('tr', { class: e === sim.cur ? 'cur' : '', onclick: () => { sim.cur = e; pduInfo(e); scheduleSide(); } }, el('td', {}, e.time.toFixed(3)), el('td', {}, e.last), el('td', {}, e.at), el('td', {}, el('span', { class: 'tchip', style: `background:${PCOL[e.type]}` }), e.type))))));
-    setTimeout(() => { const wr = s.querySelector('.evwrap'); if (wr) wr.scrollTop = wr.scrollHeight; }, 0);
+        el('label', { class: 'small sim-speed' }, 'Tezlik ', (() => { const r = el('input', { type: 'range', min: 0.25, max: 4, step: 0.25, value: sim.speed }); r.oninput = () => { sim.speed = +r.value; }; return r; })())),
+      el('div', { class: 'small sim-st' }, el('span', { class: 'sim-dot' + (sim.playing ? ' on' : '') }), el('b', {}, sim.playing ? 'Ijro etilmoqda' : 'To\'xtatilgan'), el('span', {}, `Vaqt: ${net.time.toFixed(2)} s · navbatda: ${net.queue.length}`)),
+      el('h4', { class: 'ev-h' }, `Hodisalar ro'yxati (${ev.length})`),
+      el('div', { class: 'evwrap' }, el('table', { class: 'evlist' }, el('thead', {}, head), el('tbody', {}, ...(rows.length ? rows : [empty])))),
+      flt,
+      el('p', { class: 'small muted', style: 'margin:8px 0 0' }, "Paket faqat ▶ yoki ⏭ bosilganda yuradi. Qatorni bossangiz, paketning har bir qatlami ko'rinadi."));
+    const wr = s.querySelector('.evwrap'); if (wr) wr.scrollTop = !keep || keep.end ? wr.scrollHeight : keep.top;
   } else {
     const sc = labScore();
     if (sc) {
@@ -868,6 +868,9 @@ function renderSide() {
         el('h4', {}, 'Topshiriqlar'), el('ol', { class: 'lab-steps' }, ...L.steps.map(t => el('li', { html: t }))),
         el('h4', {}, 'Tekshiruv'), el('ul', { class: 'chk' }, ...r.map(([t, ok]) => el('li', { class: ok ? 'ok' : '' }, t))),
         el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, el('button', { class: 'btn ghost sm', onclick: () => startLab(L.id) }, '↺ Qaytadan'), el('button', { class: 'btn ghost sm', onclick: showLabs }, 'Boshqa ish')));
+      // tanga: shu urinishda bajarilmagan holatdan bajarilgan holatga o'tgan tekshiruvlar uchun
+      if (!labSt.seen) labSt.seen = r.map(x => x[1]); const now = r.map((x, i) => x[1] && !labSt.seen[i] ? `${L.id}.${i + 1}` : null).filter(Boolean); labSt.seen = r.map((x, i) => x[1] || labSt.seen[i]);
+      if (now.length) dispatchEvent(new CustomEvent('lab:done', { detail: { lab: 'net', ids: pct === 100 ? [...now, L.id] : now } }));
       if (pct === 100 && !L.doneToast) { L.doneToast = true; toast(`«${L.title}» — 100% bajarildi!`, 'ok', 4000); }
     } else {
       s.append(el('h3', {}, 'Tarmoq laboratoriyasi'), el('p', { class: 'lab-goal' }, "Packet Tracer uslubidagi virtual laboratoriya: qurilmalarni qo'ying, kabel bilan ulang, CLI da Cisco IOS buyruqlarini yozing va paketlar qanday yurishini simulyatsiyada kuzating."),
@@ -895,19 +898,32 @@ function pduInfo(e) {
   if (p && p.esp) rows.push(['IPsec ESP', `SPI 0x${p.esp.spi.toString(16).toUpperCase()}<br>Ichidagi paket shifrlangan`]); if (p && p.app === 'isakmp') rows.push(['ISAKMP (UDP 500)', { mm: 'Main Mode: policy va kalit', mmr: 'Main Mode javobi', qm: 'Quick Mode: transform-set va ACL', qmr: 'Quick Mode javobi', del: 'Delete SA', ra: 'VPN mijoz so\'rovi', raok: 'VPN mijozga IP berildi', rano: 'VPN rad etildi' }[p.msg.op] || p.msg.op]);
   if (p) { rows.push(['Layer 3 (IP)', `Manba IP: ${p.src}<br>Qabul IP: ${p.dst}<br>TTL: ${p.ttl}${p.dscp ? `<br>DSCP: ${p.dscp}` : ''}`]); if (p.icmp) rows.push(['ICMP', { echo: 'Echo request (8)', reply: 'Echo reply (0)', unreach: 'Destination unreachable (3)', ttl: 'Time exceeded (11)' }[p.icmp.type] + ` · seq ${p.icmp.seq}`]); if (p.app === 'dhcp') rows.push(['DHCP (UDP 67/68)', `${p.msg.op.toUpperCase()}${p.msg.yiaddr ? ' · taklif: ' + p.msg.yiaddr : ''}`]); if (p.app === 'dns') rows.push(['DNS (UDP 53)', p.msg.q ? `So'rov: ${p.msg.q}` : `Javob: ${p.msg.name} → ${p.msg.a || 'topilmadi'}`]); if (p.app === 'http') rows.push(['HTTP (TCP 80)', p.msg.get ? 'GET / HTTP/1.1' : 'HTTP/1.1 200 OK']); }
   const m = el('div', { class: 'pdumodal' }, el('div', { style: 'display:flex;justify-content:space-between;align-items:center' }, el('h3', { style: 'margin:0' }, `PDU: ${e.type} · ${e.at} da`), el('button', { class: 'xbtn', title: 'Yopish', 'aria-label': 'Yopish', onclick: () => m.remove() }, '✕')),
-    el('p', { class: 'small muted' }, `Vaqt ${e.time.toFixed(3)} s · ${e.last} → ${e.at}`), el('table', { class: 'osi' }, ...rows.map(([k, v]) => el('tr', {}, el('td', {}, k), el('td', { html: v })))));
+    el('p', { class: 'small muted' }, `Vaqt ${e.time.toFixed(3)} s · ${e.last} → ${e.at}`), el('table', { class: 'osi' }, ...rows.map(([k, v]) => el('tr', {}, el('td', {}, k), el('td', {}, cleanHtml(v))))));
   document.body.append(m);
 }
-function stepSim() { const t = net.nextEventTime(); if (t == null) { toast('Navbatda paket yo\'q — avval ping yuboring', 'info', 1800); return; } sim.playing = false; net.tick(t - net.time + 1e-6); scheduleSide(); }
+// navbat bo'sh, lekin Paketlar tarixida PDU bor (masalan, Realtime'da yuborilgan) — ularni simulyatsiyada qayta yuborish
+function replayPdus() {
+  if (net.mode !== 'sim' || net.queue.length || net.inflight.length) return true;
+  const rows = pdus.filter(r => !r.busy); if (!rows.length) return false;
+  for (const r of rows) firePdu(r); toast(`Paketlar tarixidagi ${rows.length} ta paket simulyatsiyada yuborildi`, 'info', 2200); return true;
+}
+function togglePlay(on = !sim.playing) {
+  if (on && net.mode === 'sim' && !replayPdus()) { toast("Navbatda paket yo'q — avval paket yuboring (konvert belgisi yoki ping)", 'info', 2200); on = false; }
+  sim.playing = on; const pp = $('#pcPlay'); if (pp) pp.textContent = on ? '⏸' : '▶'; scheduleSide();
+}
+function stepSim() {
+  if (!net.queue.length && !replayPdus()) { toast("Navbatda paket yo'q — avval paket yuboring (konvert belgisi yoki ping)", 'info', 2200); return; }
+  const t = net.nextEventTime(); if (t == null) return; sim.playing = false; net.tick(t - net.time + 1e-6); scheduleSide();
+}
 function setMode(m) {
   if (net.mode === m) return; net.mode = m; net.resetSim(); sim.playing = false; sim.cur = null;
-  $$('.ws-mode button').forEach(b => b.classList.toggle('on', b.dataset.mode === m)); document.body.classList.toggle('simmode', m === 'sim'); if (m === 'sim') toggleSide(true); scheduleSide();
-  if (m === 'sim') toast("Simulyatsiya rejimi: paketlar sekin yuradi. ▶ — avto, ⏭ — bitta qadam.", 'info', 3000);
+  $$('.ws-mode button').forEach(b => b.classList.toggle('on', b.dataset.mode === m)); document.body.classList.toggle('simmode', m === 'sim'); if (m === 'sim' && !matchMedia('(max-width: 820px), (pointer: coarse) and (max-width: 1100px)').matches) toggleSide(true); scheduleSide();   // telefonda panel ish maydonini yopmaydi — «Event List» bilan ochiladi
+  if (m === 'sim') toast("Simulyatsiya rejimi: paket faqat ▶ (Play) yoki ⏭ (qadam) bosilganda yuradi.", 'info', 3000);
 }
 $$('.ws-mode button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
 $('#btnPdu').onclick = () => { pduShow = !pduShow; renderPdus(); };
 $('#pcBack').onclick = () => { net.resetSim(); sim.cur = null; sim.playing = false; scheduleSide(); };
-$('#pcPlay').onclick = () => { sim.playing = !sim.playing; $('#pcPlay').textContent = sim.playing ? '⏸' : '▶'; scheduleSide(); };
+$('#pcPlay').onclick = () => togglePlay();
 $('#pcStep').onclick = () => { stepSim(); $('#pcPlay').textContent = '▶'; };
 $('#btnEvents').onclick = () => { toggleSide(); renderSide(); };
 
@@ -1305,9 +1321,9 @@ setInterval(() => save(true), 8000);
 let last = performance.now(), scoreT = 0, ledT = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  if (net.mode === 'real') net.tick(dt); else if (sim.playing) { net.tick(dt * sim.speed); }
+  if (net.mode === 'real') net.tick(dt); else if (sim.playing) { net.tick(dt * sim.speed); if (!net.queue.length && !net.inflight.length) togglePlay(false); }
   for (const r of pdus) if (r.periodic && !r.busy && r.t != null && net.time >= r.next) firePdu(r);
-  if (net.mode === 'sim' && view === 'logic') drawPackets(); else if (view === 'logic') drawRtPackets(now);
+  if (net.mode === 'sim' && view === 'logic') drawPackets(); else if (gP.firstChild) gP.innerHTML = '';
   if (view === 'phys') phys.frame(dt);
   if ((ledT += dt) > 0.25) { ledT = 0; const pp = $('#pcPlay'); if (pp) pp.textContent = sim.playing ? '⏸' : '▶'; updateLinks(); $('#simTime').textContent = hms(net.time); $('#clock b').textContent = new Date().toTimeString().slice(0, 8); for (const w of wins.values()) if (w.tab === 'Fizik' && physSig(w.dev) !== w.psig && !w.el.matches(':active')) renderWin(w); }
   if ((scoreT += dt) > 0.7) { scoreT = 0; if (net.mode !== 'sim' && labId) renderSide(); else if (net.mode === 'sim' && sim.playing) scheduleSide(); }

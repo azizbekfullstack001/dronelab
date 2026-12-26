@@ -25,7 +25,7 @@ import { mountAuth } from '../common/auth.js';
 import { touchJoystick } from '../common/touchjoy.js';
 import { initRooms } from '../common/rooms.js';
 import { RemotePlayers, poseSender, arr3 } from '../common/remote3d.js';
-import { loadHuman } from '../common/human3d.js';
+import { loadHuman, tintOf } from '../common/human3d.js';
 
 const PX0 = 0.000254 * 2; let PX = PX0;           // sxemaning 1 pikseli = 0.254 mm; maket ko'rinarli bo'lishi uchun 2× kattalashtirilgan
 const canvas = $('#canvas');
@@ -51,7 +51,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---------- talaba (avtomatik rejim uchun) ----------
 const student = new AvatarStudent(scene);
-const loading = el('div', { class: 'loading' }, el('div', { class: 'box' }, el('h3', {}, '🧑‍🎓 Inson modeli yuklanmoqda…'), el('div', { class: 'bar' }, el('i', { id: 'ldBar', style: 'width:0%' })), el('p', { class: 'muted small' }, "models/student/avatar.glb · 1.8 MB · 67 suyakli professional model")));
+const loading = el('div', { class: 'loading' }, el('div', { class: 'box' }, el('h3', {}, 'Talaba modeli yuklanmoqda…'), el('div', { class: 'bar' }, el('i', { id: 'ldBar', style: 'width:0%' }))));
 const START = V(-3.4, 0, 3.3), STAND = bench.standAt.clone();
 
 // ---------- birinchi shaxs qo'llari ----------
@@ -72,7 +72,7 @@ let proj = projects.some(p => p.id === 'mine') ? projects[0] : (projects.find(p 
 const board = new THREE.Group(); board.scale.setScalar(PX); scene.add(board);
 const cm = new CircuitModel(); board.add(cm.group);
 let items = [], wires = [], steps = [], state = { mode: 'fps', step: 0 };
-let serial = [], simOn = false;
+let serial = [], simOn = false, mineN = 0, got = {};      // mineN — o'z qo'li bilan o'rnatilgan qismlar soni (tanga uchun)
 const sim = new CircuitSim({ onSerial: s => { serial.push(...s.split('\n').filter(x => x)); if (serial.length > 40) serial.splice(0, serial.length - 40); }, onAlert: a => toast(a.title, 'warn', 4000), onError: m => toast('Dastur xatosi: ' + m, 'err') });
 const toWorld = v => board.localToWorld(v.clone());
 const toLocal = w => board.worldToLocal(w.clone());
@@ -82,7 +82,7 @@ const wiresLeft = () => wires.filter(w => !w.done).length;
 
 let epoch = Date.now(), mp = null;
 async function loadProject(p) {
-  proj = p; epoch = Date.now(); stopSim(); serial = []; runId++; tweens.length = 0; held = null; using = null; busy = false; typing = null; codeN = 0;
+  proj = p; epoch = Date.now(); stopSim(); serial = []; runId++; tweens.length = 0; held = null; using = null; busy = false; typing = null; codeN = 0; mineN = 0; got = {};
   await cm.build(p.circuit);
   const b = cm.bounds;
   // maket stolga sig'adigan eng katta o'lchamda — mayda komponentlar yaxshi ko'rinsin (2× … 3×)
@@ -231,6 +231,7 @@ async function autoRun() {
 }
 
 // ---------- simulyatsiya ----------
+const coin = (...ids) => dispatchEvent(new CustomEvent('lab:done', { detail: { lab: 'vr', ids } }));
 function startSim() {
   const r = sim.start(JSON.parse(JSON.stringify(proj.circuit)), proj.code || 'void setup(){} void loop(){}');
   if (r.error) { toast('Kod xatosi: ' + r.error, 'err'); return; }
@@ -322,7 +323,14 @@ function updateAim0() {
     }
   }
   const targets = [shop.hit, bench.iron, ...items.map(i => i.holder), ...bench.devices.map(d => d.hit), bench.keyboard, bench.mat, pc.group, room.wbMesh, room.scrMesh, ...(usb ? [usb.plug] : [])];
-  const hit = ray.intersectObjects(targets, true)[0], o = hit && ownerOf(hit.object), dist = hit ? hit.distance : 9;
+  const hit = ray.intersectObjects(targets, true)[0]; let o = hit && ownerOf(hit.object), dist = hit ? hit.distance : 9;
+  // stol shaffof emas: nigoh stolga tushsa orqadagi doska tanlanmaydi, mayda qism esa yoniga qaralganda ham tanlanadi
+  const bp = V(0, 0, 0);
+  if (ray.ray.intersectPlane(plane, bp) && Math.abs(bp.x) < BENCH_DIM.w / 2 && Math.abs(bp.z - BZ) < BENCH_DIM.d / 2 && !(o && o.item && !o.item.placed)) {
+    const bd = bp.distanceTo(camera.position), behind = !o || dist > bd + 0.02; let best = null, bestD = 0.035;
+    if (bd < REACH && (behind || o.mat)) for (const it of items) { if (it.placed || toWorld(it.holder.position).distanceTo(bp) > 0.15) continue; const c = topOf(it), q = Math.hypot(c.x - bp.x, c.z - bp.z); if (q < bestD) { bestD = q; best = it; } }
+    if (best) { o = { item: best }; dist = bd; } else if (behind) { hud(''); return; }
+  }
   // yaqin turgan vitrina komponenti — nishonga olinmasa ham ma'lumot chiqadi
   if (!o) { hud(''); return; }
   if (o.shop && dist < 2.4) { aim = { kind: 'shop' }; shop.setHover(true); hud(`${K('LMB')} Kavsharlash ish joyi — ta'mirlash buyurtmalari (multimetr, otvertka, kavsharlagich)`); return; }
@@ -385,7 +393,7 @@ async function place(it, p, near) {
   R().goal.pt = top.clone(); await wait(0.25);
   if (my !== runId) return;
   held = null; ghost.visible = false;
-  if (near) { it.holder.position.copy(it.final.pos); it.holder.quaternion.copy(it.final.quat); it.placed = true; sfx.snap(); toast(`✔ ${nm(it)} joyiga o'rnatildi`, 'ok', 1400); }
+  if (near) { it.holder.position.copy(it.final.pos); it.holder.quaternion.copy(it.final.quat); it.placed = true; mineN++; sfx.snap(); toast(`✔ ${nm(it)} joyiga o'rnatildi`, 'ok', 1400); }
   else { it.holder.position.copy(toLocal(dest)); sfx.place(); }
   R().setPose('flat'); R().goal.pt = top.clone().add(V(0, 0.07, 0)); await wait(0.2);
   R().setPose('relax'); R().goal = null; busy = false;
@@ -494,7 +502,7 @@ function upload() {
   const ps = small().filter(i => !i.placed).length, ws = wiresLeft();
   if (!usb || !usb.on) { toast('Arduino kompyuterga ulanmagan: avval USB kabelni Arduino portiga ulang.', 'warn', 3500); return; }
   if (ps || ws) { toast(`Avval sxemani yig'ing: ${ps ? ps + ' ta qism' : ''}${ps && ws ? ', ' : ''}${ws ? ws + ' ta sim' : ''} qoldi.`, 'warn', 3500); return; }
-  exitTyping(); startSim();
+  exitTyping(); startSim(); if (simOn) coinProject();
 }
 
 // --- USB kabel: kompyuterdan Arduino portigacha ---
@@ -605,7 +613,7 @@ function scopeFrame(dt) {
       if (Math.random() < dt * 14) puff(tipP.clone().add(V(0, 0.002, 0)));
       if ((scope.snd -= dt) <= 0) { scope.snd = 0.22; sfx.noise(0.2, 5000, 0.6, 0.05, 0, 'highpass'); }
       msg = `🔥 Qalay eriyapti… ${Math.round(pad.p * 100)} %`;
-      if (pad.p >= 1) { soldered = S.pads.filter(q => q.p >= 1).length; sfx.snap(); if (soldered === S.pads.length) { sfx.success(); toast("🎉 Plata to'liq kavsharlandi: barcha 7 ta payvand yaltiroq va konus shaklida.", 'ok', 4500); } }
+      if (pad.p >= 1) { soldered = S.pads.filter(q => q.p >= 1).length; sfx.snap(); if (soldered === S.pads.length) { sfx.success(); coin('solder'); toast("🎉 Plata to'liq kavsharlandi: barcha 7 ta payvand yaltiroq va konus shaklida.", 'ok', 4500); } }
     } else msg = "✔ Bu payvand tayyor — uchni keyingi oyoqqa o'tkazing (ortiqcha qizdirmang).";
     if (pad && T >= 250 && Math.random() < dt * 4) puff(tipP);
   }
@@ -635,7 +643,10 @@ function fpsStep() {
     if (i < 0) i = steps.length - 1;
   }
   if (i !== state.step) { state.step = i; renderSteps(); }
+  if (state.mode === 'fps' && mineN) { if (allPlaced()) { if (!got.place) { got.place = 1; coin('place'); } if (!wiresLeft() && !got.wire && wires.length) { got.wire = 1; coin('wire'); } } if (usb && usb.on && !got.usb) { got.usb = 1; coin('usb'); } }
 }
+// tanga: faqat o'z qo'li bilan yig'ilganda (avtomatik rejimdagi yig'ish hisoblanmaydi)
+function coinProject() { if (!mineN) return; let s; try { s = new Set(JSON.parse(localStorage.getItem('vrlab.built') || '[]')); } catch { s = new Set(); } s.add(proj.id); localStorage.setItem('vrlab.built', JSON.stringify([...s])); coin('run', ...[1, 3, 5, 10, 20].filter(k => s.size >= k).map(k => 'proj-' + k)); }
 
 // --- kiritish ---
 canvas.addEventListener('click', () => { if (state.mode === 'fps' && !P.locked && !renderer.xr.isPresenting && !shop.active) canvas.requestPointerLock(); });
@@ -679,7 +690,7 @@ function highlight(it, on) { ghost.visible = true; ghost.position.copy(toWorld(i
 const controllers = [], vheld = [null, null];
 function vrRelease(it, near) {
   ghost.visible = false;
-  if (near) { it.holder.position.copy(it.final.pos); it.holder.quaternion.copy(it.final.quat); it.placed = true; sfx.snap(); }
+  if (near) { it.holder.position.copy(it.final.pos); it.holder.quaternion.copy(it.final.quat); it.placed = true; mineN++; sfx.snap(); }
   else { const p = toWorld(it.holder.position); p.y = bench.top + 0.006; it.holder.position.copy(toLocal(p)); sfx.place(); }
   if (allPlaced()) { wires.forEach(w => { w.mesh.visible = true; w.ends.forEach(e => e.visible = true); w.done = true; }); }
 }
@@ -776,12 +787,12 @@ window.__vr = { shop, enterShop, get items() { return items; }, get wires() { re
 document.body.classList.add('fps');
 renderLeft();
 Promise.all([hands.R.load('models/hands/right.glb'), hands.L.load('models/hands/left.glb')])
-  .catch(e => toast("Qo'l modelini yuklab bo'lmadi: " + e.message, 'err'))
+  .catch(e => loadGuard.fail(e))
   .then(() => loadProject(proj));
-{ const b = $('#ldBar'); if (b) b.style.width = '40%'; student.height = 1.76; student.armSwing = 0.5; }
-loadHuman().then(m => { student.loadFrom(m); student.walk.plant = true; return student; })
+{ student.height = 1.76; student.armSwing = 0.5; }
+loadHuman({ onProgress: k => { loading.querySelector('#ldBar').style.width = Math.round(k * 100) + '%'; } }).then(m => { student.loadFrom(m); student.walk.plant = true; return student; })
   .then(() => { loading.remove(); if (state.mode === 'auto') autoRun(); else student.root.visible = false; })
-  .catch(e => { loading.querySelector('h3').textContent = "Talaba modelini yuklab bo'lmadi: " + e.message; });
+  .catch(e => { loading.remove(); loadGuard.fail(e); });
 
 let last = performance.now(), scrT = 0, t = 0;
 renderer.setAnimationLoop(now => { const dt = Math.min(0.05, (now - last) / 1000); last = now; frame(dt); });
@@ -813,7 +824,8 @@ function frame(dt, noRender) {
     drawScreen(room.screen, { online: 24 + Math.round(Math.sin(t / 7) * 3), title: proj.title.replace(/^\S+\s/, ''), subtitle: state.mode === 'auto' ? "Talaba VR ko'zoynakda sxemani yig'moqda" : "Siz o'z qo'llaringiz bilan yig'moqdasiz", steps: steps.map((s, i) => ({ text: s.text, done: i < state.step || (s.it && s.it.placed), now: i === state.step })), cur: state.step, simOn, serial });
     drawOsc(bench.oscTex, t * 1.3);
   }
-  if (state.mode === 'auto' && camMode === 'eyes' && !xr && student.ready) { const e = student.eyeWorld(); camera.position.copy(e); const f = V(0, 0, 1).applyQuaternion(student.bones.head.getWorldQuaternion(new THREE.Quaternion())); camera.lookAt(e.clone().add(f)); }
+  { const own = state.mode === 'auto' && camMode === 'eyes' && !xr; if (student.ready && student._own !== own) { student._own = own; student.root.traverse(m => { if (m.isMesh && /^(soch|koz)$/.test(m.name)) m.visible = !own; }); } }      // o'z ko'zidan qaraganda soch, qosh va kiprik kameraga tushmaydi
+  if (state.mode === 'auto' && camMode === 'eyes' && !xr && student.ready) { const hq = student.bones.head.getWorldQuaternion(new THREE.Quaternion()), e = student.bones.head.getWorldPosition(V()).add(V(0, 0.085, 0.12).applyQuaternion(hq)); camera.position.copy(e); camera.lookAt(e.add(V(0, 0, 1).applyQuaternion(hq))); }
   else if (state.mode === 'auto' && !xr) controls.update();
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!xr && w && (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || Math.abs(camera.aspect - w / h) > 1e-3)) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -824,7 +836,7 @@ function frame(dt, noRender) {
 // ---------- xona: do'st bilan bitta laboratoriyada (ikkala avatar ko'rinadi, maket umumiy) ----------
 mountAuth();
 {
-  const remote = new RemotePlayers(scene, () => loadHuman(), { ik: true }); let lastSig = '';
+  const remote = new RemotePlayers(scene, nick => loadHuman({ tint: tintOf(nick) }), { ik: true }); let lastSig = '';
   const vrState = () => ({ proj: { id: proj.id, title: proj.title, circuit: proj.circuit, code: proj.code }, epoch, placed: items.map(i => !!i.placed), wires: wires.map(w => !!w.done) });
   const sigOf = () => JSON.stringify([proj.id, epoch, items.map(i => i.placed ? 1 : 0).join(''), wires.map(w => w.done ? 1 : 0).join('')]);
   async function applyVr(st) {
@@ -842,7 +854,7 @@ mountAuth();
     onEvent: (ev, p, from) => { if (ev === 'pose') remote.set(from, p); },
     onPeers: list => remote.prune(list.map(m => m.nick)), onLeave: () => remote.clear()
   });
-  window.__rooms = rooms; window.__vr = { items: () => items, wires: () => wires, get proj() { return proj; }, P, scene, student, renderer, camera, controls, bench };
+  window.__rooms = rooms; Object.defineProperty(window.__vr, 'proj', { get: () => proj }); window.__vr.renderer = renderer;
   const sendPose = poseSender(rooms, () => {
     if (state.mode !== 'fps') { // «Talaba» rejimi: avtomatik talaba modeli harakati
       if (!student.ready) return null; const R = student.root, a = student.arms;

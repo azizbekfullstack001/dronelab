@@ -17,7 +17,7 @@ export const state = {
   get calib() { return json('sortlab.calib'); }, set calib(v) { localStorage.setItem('sortlab.calib', JSON.stringify(v)); },
   get code() { return localStorage.getItem('sortlab.code'); }, set code(v) { localStorage.setItem('sortlab.code', v); },
   get done() { return json('sortlab.done') || {}; },
-  markDone(k) { const d = state.done; d[k] = true; localStorage.setItem('sortlab.done', JSON.stringify(d)); refreshTabs(); }
+  markDone(k) { const d = state.done; d[k] = true; localStorage.setItem('sortlab.done', JSON.stringify(d)); refreshTabs(); dispatchEvent(new CustomEvent('lab:done', { detail: { lab: 'sort', ids: [k] } })); }
 };
 
 const ctx = { renderer, canvas, stage: $('#stage'), state, go: m => setMode(m) };

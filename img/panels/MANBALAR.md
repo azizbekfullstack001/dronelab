@@ -1,8 +1,35 @@
 # Rasm va modellar manbasi
 
 - Qurilma panellari (`img/panels/*.webp`): NetBox Device Type Library, CC0 1.0 — https://github.com/netbox-community/devicetype-library
+- Yangi panellar (`c1000`, `c9300`, `wlc3504`, `hapac2`, `ups3000`, `pdu8`) va cAP ax surati (`capax-photo`): NetBox Device Type Library, CC0 1.0
+- cAP ax va Aironet 3702i old ko'rinishi (`capax-front`, `air3702-front`): o'zimiz chizgan
+- ASUS PCE-N15 (`pcen15.webp`): Markus Säynevirta, CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:AsusPCE-N15.jpg (burilgan va qirqilgan)
 - CNet CNFH-608S hub (`hub8-front.webp`): 19sonic92, jamoat mulki, Wikimedia Commons (perspektivasi to'g'rilangan)
 - RJ45 qisqichi (`img/panels/tool-crimper.png` va undan yasalgan 3D model): Baran Ivo, jamoat mulki, Wikimedia Commons — https://commons.wikimedia.org/wiki/File:Crimping_tool_TP.jpg
-- Asboblar, stol, aravacha, quti, kamera (`models/tools/*.glb`, `img/panels/tool-*.webp`): Poly Haven, CC0 — https://polyhaven.com
+- Asboblar, quti va boshqa buyumlar (`models/tools/*.glb`, `img/panels/tool-*.webp`): Poly Haven, CC0 — https://polyhaven.com
 
 Port koordinatalari: `js/net/panels.js`. Cisco, Dell, HPE, APC, Panduit va CNet nomlari o'z egalarining tovar belgilaridir.
+- Bino: yo'lak, zinapoya va 1/3-qavat xonalaridagi modellar (`models/building/*.glb`: devor soati, yong'in signalizatsiyasi, o't o'chirgich, o'simlik, proyektor ekrani, metall javon, kreslo, yon stolcha) va pol teksturalari (`img/building/*.webp`: granite_tile, granite_tile_02, long_white_tiles, laminate_floor_02, eshiklar uchun walnut_veneer): Poly Haven, CC0 — https://polyhaven.com (`tools/polyhaven.mjs` bilan yuklab, 512 px ga kichraytirilgan)
+- Suvenirlar vitrinasi va ofislar (`models/building/`: television_02, classic_laptop, cassette_player, circuit_board, gamepad, boombox, bronze_whale_statue, ceramic_vase_02): Poly Haven, CC0 — https://polyhaven.com
+- Bannerlar va smart TV slaydlari (`img/banners/*.webp`), hammasi jamoat mulki (public domain), Wikimedia Commons: Alan Turing at age 16.jpg (ehtimol A. R. Chaffin), Glen Beck and Betty Snyder program the ENIAC in building 328 at the Ballistic Research Laboratory.jpg (AQSh armiyasi), Commodore Grace M. Hopper, USN (covered).jpg (James S. Davis), Ada Lovelace portrait.jpg (Alfred Edward Chalon), The earth at night.jpg (NASA Earth Observatory) — https://commons.wikimedia.org
+- Nishon belgilari (`js/play/badge.js`): Phosphor Icons, MIT — https://github.com/phosphor-icons/core ; robot-qo'l belgisi: Material Design Icons (Pictogrammers), Apache 2.0 — https://github.com/Templarian/MaterialDesign
+- Derazadagi manzara (`img/building/kampus.webp`): Poly Haven «Residential Garden» HDRI, CC0 — https://polyhaven.com/a/residential_garden
+- 214-xona va yo'lakdagi katta bannerlar: o'zimiz chizgan (`js/oxu/banners.js`); belgilar — Phosphor Icons (MIT), xarita — NASA Earth Observatory (jamoat mulki)
+- Talaba modeli (`models/talaba.glb`): o'zimiz chizgan (`tools/model/student.mjs`), OXU binosi va elektromontaj laboratoriyasida
+
+## Server qismlari narxi (2026-yil 25-dekabrda tekshirilgan)
+
+Qismlarning 3D ko'rinishi o'zimiz chizgan (`js/oxu/server3d.js`). Supermicro, Intel, Samsung, Seagate, Broadcom, Kingston va Arctic nomlari o'z egalarining tovar belgilaridir.
+
+- shop.nag.uz: [Xeon Silver 4208](https://shop.nag.uz/product/35918.cd8069503956401srfbm), [4210R](https://shop.nag.uz/product/40294.cd8069504344500), [4214R](https://shop.nag.uz/product/39387.cd8069504343701srg1w), [Gold 6230](https://shop.nag.uz/product/35914.cd8069504193701srf8w), [16 GB RDIMM](https://shop.nag.uz/product/59192.m393a2k43db3-cwerf), [32 GB RDIMM](https://shop.nag.uz/product/56952.m393a4k40db2-cvf), [16 GB UDIMM](https://shop.nag.uz/product/45214.ksm32ed816hd), [S4510 480 GB](https://shop.nag.uz/product/30685.ssdsc2kb480g801), [PM893 960 GB](https://shop.nag.uz/product/58135.mz7l3960hcjr-00a07), [Exos 1,2 TB](https://shop.nag.uz/product/28939.st1200mm0129), [Exos 2,4 TB](https://shop.nag.uz/product/36539.st2400mm0129), [Exos 14 TB](https://shop.nag.uz/product/35216.st14000nm001g), [9361-8i](https://shop.nag.uz/product/50528.05-25420-17), [9341-8i](https://shop.nag.uz/product/35158.05-26106-00), [X520-DA2](https://shop.nag.uz/product/23656.e10g42btdablk), [quvvat bloki 550 W](https://shop.nag.uz/product/53485.gc550pmp), [800 W](https://shop.nag.uz/product/53484.gc800pmp), [ventilyator 80 mm](https://shop.nag.uz/product/53488.snr-gbgx8038-155h-l70-6p), [ventilyator 40 mm](https://shop.nag.uz/product/53486.snr-gfc0412ds-sm06wqj)
+- Taxminiy (xorijdagi narx, 1 USD = 12 058,04 so'm): [X11SPL-F](https://www.arrow.com/en/products/mbd-x11spl-f-o/super-micro-computer-inc), [X11DPi-N](https://ceshowroom.com/products/supermicro-mbd-x11dpi-n-b-motherboard-xeon-dual-socket-s3647-c621-max2tb-pci), [X12STL-F](https://www.avnet.com/americas/product/supermicro/mbd-x12stl-f-o/evolve-56552965/), [SNK-P0068PS](https://barcodehero.com/snk-p0068ps), SNK-P0067PS (Newegg), [I350-T4](https://www.newegg.com/intel-i350-t4/p/N82E16833106248), [MX-4](https://www.walmart.com/ip/935528677), [2U korpus: Chenbro RM24508 ga qarab](https://www.newegg.com/chenbro-rm24508m3rp5-black/p/N82E16811123185)
+- Aniq manba topilmagan, chamalangan: Xeon E-2336, SNK-P0046P, 1U korpus
+
+## Devor jihozlari va videokuzatuv
+
+- Rozetka, IP kameralar, PoE uzaytirgich, narvon, kabel-kanal (`js/oxu/wallart.js`), do'kon stoli va asboblar shkafi (`js/oxu/workstation.js`): o'zimiz chizgan. Hikvision, Dahua, TP-Link, SNR nomlari o'z egalarining tovar belgilaridir.
+- Narxlar 2026-yil 26-dekabrda tekshirilgan. O'zbekistondagi do'konlar:
+  - Kameralar: [DS-2CD1143G2-I](https://glotr.uz/ip-kamera-ds-2cd1143g2-i-28mm-p-1146694/), [DS-2CD1043G2-I](https://glotr.uz/kamera-hikvision-ds-2cd1043g2-i-28mm-p-1091261/), [DS-2DE2A404IW-DE3](https://glotr.uz/kamera-hikvision-ip-4mp-ds-2de2a404iw-de3-p-294483/)
+  - Yozuv: [DS-7608NI-Q2](https://glotr.uz/ds-7608ni-q2-p-832453/), [WD Purple 4 TB](https://glotr.uz/jestkiy-disk-wd40purx-78-p-306411/)
+  - Tarmoq: [TL-POE150S](https://glotr.uz/uz/enjektor-tp-link-tl-poe150s-p-316766/), [TL-SG105E](https://glotr.uz/kommutator-tp-link-tl-sg105e-p-316567/), [TL-SG105PP-M2](https://glotr.uz/tl-sg105pp-m2-l2-poe-kommutator-tp-link-switch-p-1152117/), [rozetka SNR-SMB-2109A](https://www.prom.uz/section/kommunikatsionnye-rozetki/), [kabel-kanal 25×16](https://glotr.uz/kabel-kanal-2516-p-448109/)
+- Taxminiy (xorijdagi narx kurs bo'yicha hisoblangan, do'konda «taxminan» deb yozilgan): [Dahua PFT1300](https://www.xcom-shop.ru/dahua_pft1300_1175705.html), [SNR-CVT-1000B](https://www.xcom-shop.ru/snr_snr-cvt-1000b_712564.html), Catalyst 3650 ([networktigers.com](https://www.networktigers.com/collections/cisco-catalyst-campus-and-branch-access-switches-refubished-used-new?page=21)), IE-2000 ([ebay](https://www.ebay.com/itm/146976679110)), 2950T ([ebay](https://www.ebay.com/itm/315989922637)), 2911 ([dotmed](https://www.dotmed.com/listing/it-accessories/cisco/2911/router/2912148)), 1941 ([ebay](https://www.ebay.com/itm/156768572545)), 2901 ([ebay](https://www.ebay.com/itm/156701353309)), 2811 ([ebay](https://www.ebay.com/p/92720906)), ASA 5506-X ([ebay](https://www.ebay.com/str/ciscodealer)), WRT300N ([ebay](https://www.ebay.com/p/129593665))

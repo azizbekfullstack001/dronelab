@@ -17,7 +17,7 @@ export const state = {
   get code() { return localStorage.getItem('carlab.code'); },
   set code(v) { localStorage.setItem('carlab.code', v); },
   get done() { try { return JSON.parse(localStorage.getItem('carlab.done') || '{}'); } catch { return {}; } },
-  markDone(k) { const d = state.done; d[k] = true; localStorage.setItem('carlab.done', JSON.stringify(d)); refreshTabs(); }
+  markDone(k) { const d = state.done; d[k] = true; localStorage.setItem('carlab.done', JSON.stringify(d)); refreshTabs(); dispatchEvent(new CustomEvent('lab:done', { detail: { lab: 'car', ids: [k] } })); }
 };
 
 const ctx = { renderer, canvas, stage: $('#stage'), state, go: m => setMode(m) };

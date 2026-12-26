@@ -1,5 +1,6 @@
 // Sxema laboratoriyasi: sahifa — komponentlar paneli, muharrir, inspektor, kod oynasi, simulyatsiya.
 import { el, toast, safetyAlert, $, muteButton } from '../common/ui.js';
+import { cleanHtml } from '../common/clean.js';
 import { sfx } from '../common/audio.js';
 import { lint, explainError, Board, Runner } from '../car/arduino.js';
 import { PARTS, CATS, fmtOhm, ART_DEFS } from './parts.js';
@@ -183,7 +184,7 @@ function updateLive() {
   if (!sim.running) { box.innerHTML = d.live ? '<span class="muted">O\'lchovlar simulyatsiya paytida ko\'rinadi.</span>' : ''; return; }
   if (!sim.st[p.id]) { box.innerHTML = '<span class="muted">Bu qism simulyatsiya boshlangandan keyin qo\'shilgan.</span>'; return; }
   const A = sim.api(p);
-  box.innerHTML = d.live ? '📟 ' + d.live(A, p, sim.st[p.id]) : '';
+  box.replaceChildren(d.live ? cleanHtml('📟 ' + d.live(A, p, sim.st[p.id]), { cls: true }) : '');
 }
 const partName = id => { const p = ed.part(id); return p ? PARTS[p.type].name : id; };
 const pinLabel = (id, n) => { const p = ed.part(id); if (!p) return n; const q = PARTS[p.type].pinList(p).find(x => x.n === n); return q ? (q.label || q.n) : n; };
@@ -198,7 +199,7 @@ function hover(h) {
   showTip(h, txt);
 }
 function fmtV(key) { const n = sim.nl ? sim.nl.netOf(key) : -1; if (n < 0) return '—'; const v = n === 0 ? 0 : sim.avgV[n]; return isFinite(v) && sim.solver.used.has(n) || n === 0 ? v.toFixed(2) + ' V' : 'ulanmagan'; }
-function showTip(h, html) { tip.innerHTML = html; tip.style.display = 'block'; tip.style.left = h.x + 14 + 'px'; tip.style.top = h.y + 14 + 'px'; }
+function showTip(h, html) { tip.replaceChildren(cleanHtml(html, { cls: true })); tip.style.display = 'block'; tip.style.left = h.x + 14 + 'px'; tip.style.top = h.y + 14 + 'px'; }
 const hint = t => { $('#status').innerHTML = t || (sim.running ? '▶ Simulyatsiya ishlayapti · pin ustiga olib boring — kuchlanishni ko\'rasiz' : "Komponentni sudrab tashlang · pindan pinga sim torting · <kbd>R</kbd> burish · <kbd>Del</kbd> o'chirish"); };
 
 // ---------- interaktiv qismlar (simulyatsiya paytida) ----------
@@ -312,6 +313,7 @@ function startSim() {
   ed.locked = true; ed.select(null); document.body.classList.add('running');
   sfx.arm(); updateToolbar(); hint();
   if (uno) toast('⬆ Kod Arduinoga yuklandi — simulyatsiya boshlandi', 'ok', 2200);
+  clearTimeout(coinT); coinT = setTimeout(coinSim, 6000);
 }
 function stopSim() {
   sim.stop(); ed.locked = false; document.body.classList.remove('running');
@@ -325,6 +327,15 @@ function updateToolbar() {
   $('#btnRedo').disabled = sim.running || !ed.redoStack.length;
 }
 
+// ---------- tanga: sxema 6 soniya xatosiz ishlasa hisoblanadi ----------
+let coinT = 0;
+const parts0 = c => c.parts.map(p => p.type).sort().join();
+function coinSim() {
+  if (!sim.running) return; const n = ed.c.parts.length, w = (ed.c.wires || []).length, ex = EXAMPLES.find(e => e.id !== 'bosh' && parts0(e.build()) === parts0(ed.c)), ids = [];
+  if (ex) { let s; try { s = new Set(JSON.parse(localStorage.getItem('circuitlab.ran') || '[]')); } catch { s = new Set(); } s.add(ex.id); localStorage.setItem('circuitlab.ran', JSON.stringify([...s])); for (const k of [1, 3, 5, 10, 15, 20, 30]) if (s.size >= k) ids.push('sim-' + k); }
+  else if (n >= 3 && w >= 3) { ids.push('own-1'); if (n >= 8 && w >= 8) ids.push('own-2'); }
+  if (ids.length) dispatchEvent(new CustomEvent('lab:done', { detail: { lab: 'circuit', ids } }));
+}
 // ---------- misollar ----------
 function openExamples() {
   const old = $('.modal'); if (old) old.remove();

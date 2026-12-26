@@ -200,3 +200,5 @@ grant execute on function public.nick_available(text), public.app_register(text,
   public.room_create(text, text, text, jsonb), public.room_get(text, text), public.room_save(text, text, jsonb),
   public.friend_add(text, text), public.friend_remove(text, text), public.friends_list(text), public.invite_send(text, text, text), public.invites_poll(text)
   to anon, authenticated;
+
+-- Keyingi qadam: supabase/tanga_reyting_admin.sql ni ham RUN qiling (tanga, reyting, profil, admin panel). Bu fayl qayta ishga tushirilsa, uni ham qayta ishga tushiring.

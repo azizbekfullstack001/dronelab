@@ -1,7 +1,35 @@
 // Hisob, xonalar, xabarlar, do'kon (server xonasi) va umumiy laboratoriya boshqaruvi lug'ati.
 export const DATA = `
-RJ45 qisqichi (krimper)|RJ45 crimper|Обжимные клещи RJ45
-RJ45 qisqichi|RJ45 crimper|Клещи RJ45
+Ishlatish|Use|Использовать
+1-qavat|Floor 1|1-й этаж
+2-qavat|Floor 2|2-й этаж
+3-qavat|Floor 3|3-й этаж
+To'g'ri (ko'k) kabelni oling|Take a straight-through (blue) cable|Возьмите прямой (синий) кабель
+Kesishgan (to'q sariq) kabelni oling|Take a crossover (orange) cable|Возьмите перекрёстный (оранжевый) кабель
+Konsol (havorang) kabelni oling|Take a console (light blue) cable|Возьмите консольный (голубой) кабель
+Kabelning bir uchini ulang|Plug in one end of the cable|Подключите один конец кабеля
+Kabelning ikkinchi uchini ulang|Plug in the other end of the cable|Подключите второй конец кабеля
+Kabel portini tekshiring|Check the cable port|Проверьте порт кабеля
+PuTTY da buyruqlarni yozing|Type the commands in PuTTY|Введите команды в PuTTY
+Konsolni oching|Open the console|Откройте консоль
+IP manzilni kiriting|Enter the IP address|Введите IP-адрес
+Ping yuboring|Send a ping|Отправьте ping
+Shkafda ishlang|Work at the rack|Работайте у шкафа
+Do'kondan tanlang|Choose in the shop|Выберите в магазине
+Xabar yuboring|Send a message|Отправьте сообщение
+Xabarga javob yozing|Reply to the message|Ответьте на сообщение
+Fayl yuboring|Send a file|Отправьте файл
+Kommutatorni shkafga mahkamlang|Fix the switch in the cabinet|Закрепите коммутатор в шкафу
+Stoldagi qutidan kommutatorni oling|Take the switch from the box on the table|Возьмите коммутатор из коробки на столе
+Kabel stendi|Cable stand|Стенд с кабелями
+Yetib keldingiz|You have arrived|Вы на месте
+Zinapoyadan yuqoriga chiqing|Take the stairs up|Поднимитесь по лестнице
+Zinapoyadan pastga tushing|Take the stairs down|Спуститесь по лестнице
+shu yerda ishlayapti|is working here|работает здесь
+Yo'l ko'rsatkichni yashirish|Hide the route guide|Скрыть указатель пути
+Yo'l ko'rsatkichni yoqish|Show the route guide|Показать указатель пути
+Krimper (RJ45 uchun)|RJ45 crimper|Обжимные клещи RJ45
+Krimper|RJ45 crimper|Клещи RJ45
 Kabel qobig'ini kesadi va uchiga RJ45 ulagichni siqadi. Kabel stendida ishlatiladi.|Cuts the cable jacket and crimps an RJ45 plug onto the end. Used at the cable stand.|Снимает оболочку кабеля и обжимает разъём RJ45. Используется у кабельного стенда.
 Qurilmani shkafga o'rnatish uchun asboblar. Asbobni olsangiz u belbog'ingizga taqiladi; ekranning pastidagi paneldan yoki 1–5 tugmalari bilan qo'lga olasiz, 0 — qo'lni bo'shatish.|Tools for mounting devices in the rack. A tool you take goes on your belt; pick it up from the panel at the bottom or with keys 1–5, 0 empties your hand.|Инструменты для монтажа в шкаф. Взятый инструмент крепится на пояс; берите его с панели внизу или клавишами 1–5, 0 — освободить руку.
 Yashil joyga o'rnatish|Install in the green slot|Установить в зелёное место
@@ -202,6 +230,30 @@ Shkaf: o'rnatish va qurilmalar|Rack: installation and devices|Шкаф: уста
 Kabel ulash|Plug the cable|Подключить кабель
 Konsol (CLI)|Console (CLI)|Консоль (CLI)
 Yangi shkaf|New rack|Новый шкаф
+O'tirish va ishlash|Sit down and work|Сесть и работать
+Konsol CLI|Console CLI|Консоль CLI
+Qurilma ma'lumoti|Device info|Сведения об устройстве
+Portlar (kabel uzish)|Ports (unplug cables)|Порты (отключить кабели)
+Konsol (CLI) — buyruq yozish|Console (CLI) — type commands|Консоль (CLI) — ввод команд
+Eshik oldida: eshikni ochish va yopish|At a door: open and close it|У двери: открыть и закрыть
+Eshikni ochish|Open the door|Открыть дверь
+Eshikni yopish|Close the door|Закрыть дверь
+Kabelni qutiga qaytarish|Put the cable back|Вернуть кабель
+Kabel olish|Take a cable|Взять кабель
+1-qavat · 114 — Dasturlash xonasi · 115 — Raqamli texnologiyalar bo'limi|1st floor · 114 — Programming room · 115 — Digital technologies office|1-й этаж · 114 — Кабинет программирования · 115 — Отдел цифровых технологий
+2-qavat · 214 — Kompyuter tarmoqlari laboratoriyasi · 215 — Server xonasi|2nd floor · 214 — Computer networks lab · 215 — Server room|2-й этаж · 214 — Лаборатория компьютерных сетей · 215 — Серверная
+3-qavat · 314 — Informatika xonasi · 315 — Axborot texnologiyalari kafedrasi|3rd floor · 314 — Informatics room · 315 — Department of information technology|3-й этаж · 314 — Кабинет информатики · 315 — Кафедра информационных технологий
+114-xona devor shkafi (12U)|Room 114 wall cabinet (12U)|Настенный шкаф кабинета 114 (12U)
+115-xona devor shkafi (12U)|Room 115 wall cabinet (12U)|Настенный шкаф кабинета 115 (12U)
+314-xona devor shkafi (12U)|Room 314 wall cabinet (12U)|Настенный шкаф кабинета 314 (12U)
+315-xona devor shkafi (12U)|Room 315 wall cabinet (12U)|Настенный шкаф кабинета 315 (12U)
+114-xona devor shkafi|Room 114 wall cabinet|Настенный шкаф кабинета 114
+115-xona devor shkafi|Room 115 wall cabinet|Настенный шкаф кабинета 115
+314-xona devor shkafi|Room 314 wall cabinet|Настенный шкаф кабинета 314
+315-xona devor shkafi|Room 315 wall cabinet|Настенный шкаф кабинета 315
+215-xonadagi stolda qutilar turibdi. Qurilmani qutidan olib, shu yerga keltiring.|Boxes are waiting on the desk in room 215. Take the device out of its box and bring it here.|На столе в кабинете 215 стоят коробки. Достаньте устройство из коробки и принесите сюда.
+Server xonasidagi (215) do'kondan switch sotib oling, qutidan oling va zinapoya orqali shu xonaga olib keling.|Buy a switch at the shop in the server room (215), take it out of the box and carry it here by the stairs.|Купите коммутатор в магазине серверной (215), достаньте из коробки и принесите сюда по лестнице.
+Qavatlararo tarmoq: 1-qavatni server xonasiga ulash|Building network: connecting the 1st floor to the server room|Сеть между этажами: подключение 1-го этажа к серверной
 Konsol|Console|Консоль
 Otvertka (krestli, PH2)|Screwdriver (Phillips, PH2)|Отвёртка (крестовая, PH2)
 Shurupovyort (akkumulyatorli)|Cordless power drill|Аккумуляторный шуруповёрт
@@ -349,20 +401,243 @@ Qisqich|Adjustable pliers|Клещи
 Og'ir jihozni vint burguncha ushlab turadi|Hold the heavy device until it is screwed in|Держат тяжёлое устройство, пока не закручены винты
 4 ta M6 vint|4 × M6 screws|4 винта M6
 Otvertka bilan 3 marta, shurupovyort bilan 1 marta|3 turns by screwdriver, 1 press with the drill|3 поворота отвёрткой или 1 нажатие шуруповёртом
-Qisqichni tanlang va jihozni ushlatib qo'ying|Choose the adjustable pliers and hold the device|Выберите клещи и зафиксируйте устройство
+Jihozni qisqich bilan ushlatib qo'ying|Hold the device with the adjustable pliers|Зафиксируйте устройство клещами
 Qisqichni qo'yish|Hold with pliers|Зажать клещами
 Chap, yuqori|Left, top|Слева, сверху
 Chap, pastki|Left, bottom|Слева, снизу
 O'ng, yuqori|Right, top|Справа, сверху
 O'ng, pastki|Right, bottom|Справа, снизу
+Simsiz tarmoq|Wireless|Беспроводная сеть
+Jami xarid|Total bought|Всего куплено
+so'm|UZS|сум
+taxminiy|approximate|примерно
+, ishlatilgan|, used|, б/у
+devor|wall|стена
+Kompyuterga|For a computer|Для компьютера
+Devorga|For a wall|На стену
+To'plamni olish|Get the kit|Взять комплект
+Narxlar O'zbekiston do'konlaridan, 2026-yil dekabr. Aynan shu model topilmaganda taxminiy narx yozilgan. Xaridga cheklov yo'q.|Prices are from shops in Uzbekistan, December 2026. Where the exact model was not found, an approximate price is given. There is no spending limit.|Цены из магазинов Узбекистана, декабрь 2026 г. Если точной модели не нашлось, указана примерная цена. Лимита на покупки нет.
+Wi-Fi router · 1 WAN + 4 LAN · DHCP va NAT tayyor · tokchada|Wi-Fi router · 1 WAN + 4 LAN · DHCP and NAT ready · on a shelf|Wi-Fi роутер · 1 WAN + 4 LAN · DHCP и NAT готовы · на полке
+Mustaqil Wi-Fi nuqtasi · switchga 1 kabel · devorga o'rnatiladi|Standalone access point · one cable to a switch · wall-mounted|Автономная точка доступа · один кабель к коммутатору · на стену
+Yengil nuqta: WLC 3504 boshqaradi · devorga o'rnatiladi|Lightweight AP managed by the WLC 3504 · wall-mounted|Лёгкая точка под управлением WLC 3504 · на стену
+Aironet nuqtalarini boshqaradi · 4 × Gigabit · tokchada|Manages Aironet access points · 4 × Gigabit · on a shelf|Управляет точками Aironet · 4 × Gigabit · на полке
+ASUS PCE-N15 Wi-Fi adapteri|ASUS PCE-N15 Wi-Fi adapter|Wi-Fi адаптер ASUS PCE-N15
+PCI Express karta · kompyuterga o'rnatiladi, tarmoq kabeli o'rniga|PCI Express card · goes into a computer instead of a network cable|Карта PCI Express · ставится в компьютер вместо сетевого кабеля
+10 × Gigabit · L2 · kichik xona uchun · tokchada|10 × Gigabit · L2 · for a small room · on a shelf|10 × Gigabit · L2 · для небольшой комнаты · на полке
+Uzluksiz quvvat manbai · 3000 VA · bir nechta server uchun|Uninterruptible power supply · 3000 VA · for several servers|ИБП · 3000 ВА · на несколько серверов
+Cabeus PDU, 8 rozetka|Cabeus PDU, 8 sockets|Cabeus PDU, 8 розеток
+Shkaf ichidagi quvvat taqsimlagich · o'chirgichli|Power distribution inside the rack · with a switch|Распределение питания в шкафу · с выключателем
+Kronshteyn bo'sh|The bracket is empty|Кронштейн пуст
+Kronshteynga faqat Wi-Fi nuqtasi o'rnatiladi|Only an access point fits this bracket|На кронштейн ставится только точка доступа
+Bu nuqta devorga o'rnatiladi: xona devoridagi Wi-Fi kronshteyniga olib boring|This access point goes on the wall: take it to the Wi-Fi bracket in a room|Эта точка вешается на стену: отнесите её к кронштейну Wi-Fi в комнате
+Bu karta kompyuterga o'rnatiladi: kompyuter yoniga borib E ni bosing|This card goes into a computer: walk up to one and press E|Эта карта ставится в компьютер: подойдите к нему и нажмите E
+Server xonasidagi (215) do'kondan Wi-Fi nuqtasini sotib oling va shu yerga olib keling. Keyin uni kabel bilan shu xonadagi switchga ulang.|Buy an access point in the server room shop (215) and bring it here. Then cable it to the switch in this room.|Купите точку доступа в магазине серверной (215) и принесите сюда. Затем подключите её кабелем к коммутатору в этой комнате.
+Devorga oldindan qotirilgan|Already fixed to the wall|Уже закреплён на стене
+Nuqta|Access point|Точка доступа
+Kronshteyn|Bracket|Кронштейн
+Kronshteyn ilgagiga ilindi|Hung on the bracket hooks|Повешена на крючки кронштейна
+Wi-Fi adapterni kompyuterga olib boring|Take the Wi-Fi adapter to a computer|Отнесите Wi-Fi адаптер к компьютеру
+Nuqtani devordagi kronshteynga olib boring|Take the access point to the wall bracket|Отнесите точку доступа к кронштейну на стене
+Wi-Fi adapterni o'rnatish|Install the Wi-Fi adapter|Установить Wi-Fi адаптер
+Nuqtani o'rnatish|Mount the access point|Установить точку
+Bo'sh kronshteyn|Empty bracket|Пустой кронштейн
+Nuqta: mahkamlash va olib tashlash|Access point: fasten or remove|Точка: закрепить или снять
+Wi-Fi sozlamasi|Wi-Fi settings|Настройка Wi-Fi
+Wi-Fi adapter|Wi-Fi adapter|Wi-Fi адаптер
+ulanmagan|not connected|не подключён
+Adapterni yechish|Remove the adapter|Снять адаптер
+Qurilma o'chiq. Avval uni mahkamlang va yoqing.|The device is off. Fasten it and switch it on first.|Устройство выключено. Сначала закрепите и включите его.
+Wi-Fi tarmoq|Wi-Fi network|Сеть Wi-Fi
+Bu nuqta mustaqil ishlaydi: uni kabel bilan switchga ulang, Wi-Fi orqali kirgan kompyuterlar o'sha tarmoqqa tushadi.|This access point works on its own: cable it to a switch and Wi-Fi computers join that network.|Эта точка работает сама: подключите её кабелем к коммутатору, и компьютеры по Wi-Fi попадут в ту же сеть.
+Tarmoq nomi (SSID)|Network name (SSID)|Имя сети (SSID)
+Himoya turi|Security|Защита
+kamida 8 belgi|at least 8 characters|не менее 8 символов
+Ochiq (parolsiz)|Open (no password)|Открытая (без пароля)
+WEP (eskirgan)|WEP (outdated)|WEP (устарел)
+Tarmoq nomini yozing|Enter a network name|Введите имя сети
+WEP kaliti kamida 5 belgi bo'lsin|A WEP key needs at least 5 characters|Ключ WEP должен быть не короче 5 символов
+Parol kamida 8 belgi bo'lsin|The password needs at least 8 characters|Пароль должен быть не короче 8 символов
+Ulangan kompyuterlar|Connected computers|Подключённые компьютеры
+IP manzil|IP address|IP-адрес
+Hozircha hech kim ulanmagan. Kompyuterga Wi-Fi adapter o'rnating va undagi Wi-Fi ilovasidan shu tarmoqni tanlang.|Nobody is connected yet. Install a Wi-Fi adapter in a computer and pick this network in its Wi-Fi app.|Пока никто не подключён. Установите в компьютер Wi-Fi адаптер и выберите эту сеть в приложении Wi-Fi.
+Yengil nuqta holati|Lightweight AP status|Состояние лёгкой точки
+Aironet 3702i o'zi tarmoq tarqatmaydi: uni WLC 3504 kontrolleri boshqaradi. Kontroller bilan bitta tarmoqda bo'lishi va DHCP dan IP olishi kerak.|The Aironet 3702i does not broadcast by itself: the WLC 3504 controls it. It must share a network with the controller and get an IP from DHCP.|Aironet 3702i сама сеть не раздаёт: ею управляет контроллер WLC 3504. Она должна быть с ним в одной сети и получить IP по DHCP.
+IP manzil (DHCP)|IP address (DHCP)|IP-адрес (DHCP)
+kutilmoqda|waiting|ожидается
+kabel ulanmagan|no cable|кабель не подключён
+Kontroller|Controller|Контроллер
+topilmadi|not found|не найден
+Tarqatilayotgan tarmoqlar|Networks on air|Раздаваемые сети
+Yangilash|Refresh|Обновить
+1. Kontroller manzili|1. Controller address|1. Адрес контроллера
+2. Wi-Fi tarmoqlari (WLAN)|2. Wi-Fi networks (WLAN)|2. Сети Wi-Fi (WLAN)
+3. Boshqarilayotgan nuqtalar|3. Managed access points|3. Управляемые точки
+Maska|Mask|Маска
+Shlyuz|Gateway|Шлюз
+Yoqilgan|Enabled|Включена
+Tarmoq qo'shish|Add a network|Добавить сеть
+Tarmoq o'chirildi|Network deleted|Сеть удалена
+Yangi tarmoq yaratildi. Nomi va parolini belgilang|A new network was created. Set its name and password|Новая сеть создана. Задайте имя и пароль
+Kontroller manzili saqlandi|Controller address saved|Адрес контроллера сохранён
+IP manzil noto'g'ri. Masalan: 192.168.1.5|Wrong IP address. For example: 192.168.1.5|Неверный IP-адрес. Например: 192.168.1.5
+Maska noto'g'ri. Masalan: 255.255.255.0|Wrong mask. For example: 255.255.255.0|Неверная маска. Например: 255.255.255.0
+Shlyuz manzili noto'g'ri|Wrong gateway address|Неверный адрес шлюза
+Aironet nuqtasi kutilmoqda: uni shu tarmoqdagi switchga ulang, DHCP server ham bo'lsin.|Waiting for an Aironet: connect it to a switch in this network, and have a DHCP server there.|Ожидается точка Aironet: подключите её к коммутатору этой сети, нужен и DHCP-сервер.
+Avval kontrollerga IP manzil bering.|Give the controller an IP address first.|Сначала задайте контроллеру IP-адрес.
+Internet (1-port)|Internet (port 1)|Интернет (порт 1)
+Ulanish turi|Connection type|Тип подключения
+Avtomatik (DHCP)|Automatic (DHCP)|Автоматически (DHCP)
+Qo'lda (statik IP)|Manual (static IP)|Вручную (статический IP)
+Provayderdan manzil kutilmoqda.|Waiting for an address from the provider.|Ожидается адрес от провайдера.
+1-portga kabel ulanmagan. Ichki tarmoq busiz ham ishlaydi.|No cable in port 1. The local network works without it.|К порту 1 кабель не подключён. Локальная сеть работает и без него.
+IP manzil yoki maska noto'g'ri|Wrong IP address or mask|Неверный IP-адрес или маска
+Internet sozlamasi saqlandi|Internet settings saved|Настройки интернета сохранены
+Ichki tarmoq (2–5-portlar va Wi-Fi)|Local network (ports 2–5 and Wi-Fi)|Локальная сеть (порты 2–5 и Wi-Fi)
+Router manzili|Router address|Адрес роутера
+DHCP server yoqilgan|DHCP server enabled|DHCP-сервер включён
+Router manzili noto'g'ri|Wrong router address|Неверный адрес роутера
+Ichki tarmoq saqlandi|Local network saved|Локальная сеть сохранена
+Bu kompyuterda Wi-Fi adapter yo'q. Server xonasidagi do'kondan adapter sotib oling, shu kompyuterga olib kelib E ni bosing.|This computer has no Wi-Fi adapter. Buy one in the server room shop, bring it here and press E.|В этом компьютере нет Wi-Fi адаптера. Купите его в магазине серверной, принесите сюда и нажмите E.
+Tarmoqni tanlang va parolini kiriting.|Choose a network and enter its password.|Выберите сеть и введите пароль.
+Atrofda Wi-Fi tarmoq yo'q. Nuqta yoki Wi-Fi routerni o'rnatib, sozlab, yoqing.|No Wi-Fi networks around. Mount, set up and switch on an access point or a Wi-Fi router.|Сетей Wi-Fi рядом нет. Установите, настройте и включите точку доступа или Wi-Fi роутер.
+Tarmoq paroli|Network password|Пароль сети
+Ulanish|Connect|Подключиться
+Uzish|Disconnect|Отключиться
+Ulangan|Connected|Подключено
+Tarmoqdan uzildi|Disconnected|Отключено от сети
+Kalit kamida 5 belgi|The key needs at least 5 characters|Ключ не короче 5 символов
+Parol kamida 8 belgidan iborat|The password has at least 8 characters|Пароль не короче 8 символов
+Wi-Fi ulandi, lekin IP manzil kelmadi. Tarmoqda DHCP server yo'q bo'lsa, IP ni qo'lda kiriting.|Wi-Fi is connected but no IP address arrived. If the network has no DHCP server, enter the IP by hand.|Wi-Fi подключён, но IP-адрес не пришёл. Если в сети нет DHCP-сервера, введите IP вручную.
+Ulanmadi: parol noto'g'ri yoki nuqta o'chiq|Not connected: wrong password or the access point is off|Не удалось: неверный пароль или точка выключена
+Bino xaritasi|Building map|Карта здания
+Bino xaritasi (M)|Building map (M)|Карта здания (M)
+Bino xaritasi: uch qavat, xonalar, jihozlar; bosilgan joyga yurib borish|Building map: three floors, rooms, equipment; tap a place to walk there|Карта здания: три этажа, комнаты, оборудование; нажмите на место, чтобы пойти туда
+Tarmoq laboratoriyasi|Network lab|Лаборатория сетей
+Dasturlash xonasi|Programming room|Кабинет программирования
+Raqamli texnologiyalar bo'limi|Digital technologies office|Отдел цифровых технологий
+Server xonasi|Server room|Серверная
+Informatika xonasi|Informatics room|Кабинет информатики
+Axborot texnologiyalari kafedrasi|Department of information technology|Кафедра информационных технологий
+Yo'lak|Hallway|Коридор
+O'tish yo'lagi|Passage|Проход
+Zinapoya|Stairs|Лестница
+Sh|N|С
+Qavatlararo kabel lotogi|Cable riser between floors|Кабельный стояк между этажами
+Xaritadagi joyni yoki quyidagi nomni bossangiz, o'sha yerga yurib borasiz. Sariq chiziqlar tortilgan kabellar, yashil eshik ochiq, jigarrang eshik yopiq.|Tap a place on the map or a name below to walk there. Yellow lines are cables you ran, a green door is open, a brown one is closed.|Нажмите на место на карте или на название ниже, чтобы дойти туда. Жёлтые линии — проложенные кабели, зелёная дверь открыта, коричневая закрыта.
+114 — Dasturlash xonasi|114 — Programming room|114 — Кабинет программирования
+115 — Raqamli texnologiyalar bo'limi|115 — Digital technologies office|115 — Отдел цифровых технологий
+214 — Tarmoq laboratoriyasi|214 — Network lab|214 — Лаборатория сетей
+215 — Server xonasi|215 — Server room|215 — Серверная
+314 — Informatika xonasi|314 — Informatics room|314 — Кабинет информатики
+315 — Axborot texnologiyalari kafedrasi|315 — Department of information technology|315 — Кафедра информационных технологий
+U yerga yetib bo'lmadi: yo'ldagi eshikni oching|Could not get there: open the door on the way|Не удалось дойти: откройте дверь на пути
+1-qavat · 114 — Dasturlash xonasi · 115 — Raqamli texnologiyalar kafedrasi|1st floor · 114 — Programming room · 115 — Department of digital technologies|1-й этаж · 114 — Кабинет программирования · 115 — Кафедра цифровых технологий
+2-qavat · 214 — Kompyuter tarmoqlari laboratoriyasi · 216 — Kafedra · 215 — Server xonasi|2nd floor · 214 — Computer networks lab · 216 — Department · 215 — Server room|2-й этаж · 214 — Лаборатория компьютерных сетей · 216 — Кафедра · 215 — Серверная
+Raqamli texnologiyalar kafedrasi|Department of digital technologies|Кафедра цифровых технологий
+Kompyuter tarmoqlari laboratoriyasi|Computer networks lab|Лаборатория компьютерных сетей
+Kompyuter tarmoqlari kafedrasi|Department of computer networks|Кафедра компьютерных сетей
+115 — Raqamli texnologiyalar kafedrasi|115 — Department of digital technologies|115 — Кафедра цифровых технологий
+214 — Kompyuter tarmoqlari laboratoriyasi|214 — Computer networks lab|214 — Лаборатория компьютерных сетей
+216 — Kompyuter tarmoqlari kafedrasi|216 — Department of computer networks|216 — Кафедра компьютерных сетей
+Kafedra|Department|Кафедра
+Kompyuterlar|Computers|Компьютеры
+Tarmoq shkaflari|Network cabinets|Сетевые шкафы
+Wi-Fi joylari|Wi-Fi spots|Точки Wi-Fi
+Kabel stendlari|Cable stands|Стенды с кабелями
+Do'kon va asboblar|Shop and tools|Магазин и инструменты
+Kabel lotogi|Cable riser|Кабельный стояк
+IP manzil berilmagan|No IP address|IP-адрес не задан
+tarmoqqa ulangan|connected|в сети
+Bo'sh|Empty|Пусто
+Hech narsa topilmadi. Boshqa nom yozing yoki filtrni yoqing.|Nothing found. Try another name or turn a filter on.|Ничего не найдено. Введите другое название или включите фильтр.
+Qavat|Floor|Этаж
+Maydon|Area|Площадь
+Eshik|Door|Дверь
+Ochiq|Open|Открыта
+Yopiq|Closed|Закрыта
+Tarmoqda|On the network|В сети
+Xonadagi jihozlar|Equipment in the room|Оборудование в комнате
+Xona|Room|Комната
+Turi|Type|Тип
+Holati|State|Состояние
+O'chiq|Off|Выключено
+Berilmagan|Not set|Не задан
+Hech qayerga|Nowhere|Никуда
+Qurilmalar|Devices|Устройства
+Ichidagi qurilmalar|Devices inside|Устройства внутри
+Bu yer bo'sh. Do'kondan qurilma olib, shu yerga o'rnating.|Nothing here yet. Buy a device in the shop and install it here.|Здесь пусто. Возьмите устройство в магазине и установите его сюда.
+Bu yerdan kabel olinadi: to'g'ri, kesishgan va konsol.|Take cables here: straight, crossover and console.|Здесь берут кабели: прямой, перекрёстный и консольный.
+Router, kommutator, server va boshqa jihozlar shu yerda sotib olinadi.|Buy routers, switches, servers and other equipment here.|Здесь покупают маршрутизаторы, коммутаторы, серверы и другое оборудование.
+Masofa|Distance|Расстояние
+Yurish vaqti|Walking time|Время в пути
+Marshrut|Route|Маршрут
+Marshrut qo'yish|Set route|Проложить маршрут
+Marshrutni bekor qilish|Cancel route|Отменить маршрут
+Yurib borish|Walk there|Идти туда
+Hamma xonalar|All rooms|Все комнаты
+Yo'l topilmadi: oradagi eshik yoki jihoz to'sib turibdi.|No way there: a door or equipment is blocking the path.|Пути нет: мешает дверь или оборудование.
+3D xarita bu qurilmada ochilmadi|The 3D map could not open on this device|3D-карта не открылась на этом устройстве
+Xona, qurilma yoki IP|Room, device or IP|Комната, устройство или IP
+Qidirish|Search|Поиск
+Hammasi|All|Все
+Ro'yxatni ochish yoki yopish|Open or close the list|Открыть или закрыть список
+Xaritada ko'rsatish|Show on the map|Показать на карте
+Yaqinlashtirish|Zoom in|Приблизить
+Uzoqlashtirish|Zoom out|Отдалить
+Men turgan joy|My position|Моё место
+Manzilga yetib keldingiz|You have arrived|Вы на месте
+Server shkafi va tarmoq qurilmalari|Server rack and network devices|Серверный шкаф и сетевые устройства
+Devor shkafi|Wall cabinet|Настенный шкаф
+Wi-Fi nuqtasi joyi|Wi-Fi point spot|Место точки Wi-Fi
+Do'stlardan o'chirish|Remove from friends|Удалить из друзей
+214 — Kompyuter tarmoqlari laboratoriyasi · 216 — Kafedra · 215 — Server xonasi|214 — Computer networks lab · 216 — Department · 215 — Server room|214 — Лаборатория компьютерных сетей · 216 — Кафедра · 215 — Серверная
+Devordagi rack (R1, Hub1)|Wall rack (R1, Hub1)|Настенная стойка (R1, Hub1)
+SW1 — 214-xona kommutatori|SW1 — switch in room 214|SW1 — коммутатор кабинета 214
+Kabel stendi (CAT6 · CAT6e · CAT7 · CAT8)|Cable stand (CAT6 · CAT6e · CAT7 · CAT8)|Стенд с кабелями (CAT6 · CAT6e · CAT7 · CAT8)
+Kabel stendi (server xonasi)|Cable stand (server room)|Стенд с кабелями (серверная)
+Server shkafi (R2, SW2, Server0)|Server rack (R2, SW2, Server0)|Серверный шкаф (R2, SW2, Server0)
+Ekrandagi boshqaruv|On-screen controls|Управление на экране
+Yurish joystigi|Walking joystick|Джойстик для ходьбы
+Kompyuter modeli (models/komputer_desktop.glb)…|Loading the computer model…|Загрузка модели компьютера…
+Bekor qilish|Cancel|Отменить
+qavat|floor|этаж
+Qo'ldagi kabelni yoki qurilmani joyiga qaytarish|Put the cable or device in your hands back|Вернуть кабель или устройство из рук на место
+Kabelni qaytarish|Return the cable|Вернуть кабель
+Uzib, qaytarish|Unplug and return|Отключить и вернуть
+Kabel joyiga qaytarildi|The cable is back in its place|Кабель возвращён на место
+Qaytarish|Return|Вернуть
+Yo'l to'silgan|The way is blocked|Путь закрыт
+Yo'l to'silgan: yo'ldagi eshikni oching|The way is blocked: open the door ahead|Путь закрыт: откройте дверь на пути
+Yig'ishni davom ettirish|Continue the build|Продолжить сборку
+Server qismlari|Server parts|Детали серверов
+Parametrlari|Specifications|Параметры
+Serverni yig'ing|Build the server|Соберите сервер
+Serverni shkafga mahkamlang|Fasten the server in the rack|Закрепите сервер в шкафу
+Stoldan serverni oling|Take the server from the desk|Возьмите сервер со стола
+Server do'kon stoliga qo'yildi: qo'lingiz band|The server is on the shop desk: your hands are full|Сервер на столе магазина: у вас заняты руки
+ga qarab|and press|и нажмите
+Uchlari bo'sh — birinchi qurilma portiga ulang.|Both ends are free: plug one into a port of the first device.|Оба конца свободны: подключите один к порту первого устройства.
+Konsol (rollover)|Console (rollover)|Консольный (rollover)
+To'g'ri (straight-through)|Straight-through|Прямой (straight-through)
+Kesishgan (cross-over)|Crossover|Кроссовый (cross-over)
 `;
 export const RXS = [
+  [/^(CAT\w+) · (.+\))$/, { en: '$1 · $2', ru: '$1 · $2' }],
+  [/^(CAT\w+) · (.+\)) kabel olindi$/, { en: '$1 · $2 cable taken', ru: 'Взят кабель $1 · $2' }],
+  [/^1-uchi: (.+)\. Ikkinchi qurilmaga olib boring\.$/, { en: 'End 1: $1. Take the other end to the second device.', ru: 'Конец 1: $1. Отнесите другой конец ко второму устройству.' }],
+  [/^Kabel (.+) dan uzildi va joyiga qaytarildi$/, { en: 'Cable unplugged from $1 and returned', ru: 'Кабель отключён от $1 и возвращён на место' }],
+  [/^(\d+) soniya$/, { en: '$1 s', ru: '$1 с' }],
+  [/^(\d+) ta qurilma$/, { en: '$1 devices', ru: 'Устройств: $1' }],
+  [/^(\d) qavat$/, { en: 'Floor $1', ru: 'Этаж $1' }],
+  [/^(.+) · 115 — Raqamli texnologiyalar kafedrasi$/, { en: '$1 · 115 — Department of digital technologies', ru: '$1 · 115 — Кафедра цифровых технологий' }],
+  [/^(.+) · 216 — Kompyuter tarmoqlari kafedrasi$/, { en: '$1 · 216 — Department of computer networks', ru: '$1 · 216 — Кафедра компьютерных сетей' }],
   [/^(.+) ni shkafga olib boring$/, { en: 'Carry $1 to the rack', ru: 'Отнесите $1 к шкафу' }],
   [/^(.+) ni shkafga mahkamlang$/, { en: 'Fasten $1 in the rack', ru: 'Закрепите $1 в шкафу' }],
   [/^(.+) ni mahkamlash$/, { en: 'Fastening $1', ru: 'Крепление $1' }],
   [/^Shu yerga \((\d+)U\)$/, { en: 'Place here ($1U)', ru: 'Сюда ($1U)' }],
-  [/^Omburni tanlang va belgilangan teshiklarni bosing\. Qoldi: (\d+)$/, { en: 'Choose the pliers and click the marked holes. Left: $1', ru: 'Выберите клещи и нажмите на отмеченные отверстия. Осталось: $1' }],
-  [/^Otvertka yoki shurupovyortni tanlang va vintlarni bosing\. Qoldi: (\d+)$/, { en: 'Choose the screwdriver or drill and click the screws. Left: $1', ru: 'Выберите отвёртку или шуруповёрт и нажмите на винты. Осталось: $1' }],
+  [/^Ombur bilan belgilangan teshiklarni bosing\. Qoldi: (\d+)$/, { en: 'With the pliers, click the marked holes. Left: $1', ru: 'Нажмите клещами на отмеченные отверстия. Осталось: $1' }],
+  [/^Asboblar qutisidan olish: (.+)$/, { en: 'Take from the toolbox: $1', ru: 'Взять из ящика: $1' }],
+  [/^Vintlarni bosib burang\. Qoldi: (\d+)$/, { en: 'Click the screws to turn them. Left: $1', ru: 'Нажимайте на винты, чтобы закрутить. Осталось: $1' }],
   [/^Og'ir jihoz: shkafning pastki yarmiga qo'ying\. U — .+ bu jihoz (\d+)U joy oladi\.$/, { en: 'Heavy device: put it in the lower half of the rack. U is the rack height unit (4.45 cm); this device takes $1U.', ru: 'Тяжёлое устройство: ставьте в нижнюю половину шкафа. U — единица высоты шкафа (4,45 см), устройство занимает $1U.' }],
   [/^Eng og'ir jihoz: shkafning eng pastiga qo'ying\. U — .+ bu jihoz (\d+)U joy oladi\.$/, { en: 'The heaviest device: put it at the very bottom. U is the rack height unit (4.45 cm); this device takes $1U.', ru: 'Самое тяжёлое устройство: ставьте в самый низ. U — единица высоты шкафа (4,45 см), устройство занимает $1U.' }],
   [/^Kommutator yoniga qo'ysangiz kabellar qisqa chiqadi\. U — .+ bu jihoz (\d+)U joy oladi\.$/, { en: 'Next to the switch the cables stay short. U is the rack height unit (4.45 cm); this device takes $1U.', ru: 'Рядом с коммутатором кабели будут короче. U — единица высоты шкафа (4,45 см), устройство занимает $1U.' }],
@@ -405,5 +680,29 @@ export const RXS = [
   [/^Kabel tayyorlash: (.+) \+ RJ45$/, { en: 'Making a cable: $1 + RJ45', ru: 'Изготовление кабеля: $1 + RJ45' }],
   [/^(.+) qo'lingizda — uni yangi shkafga olib boring$/, { en: '$1 is in your hands — carry it to the new rack', ru: '$1 у вас в руках — отнесите к новому шкафу' }],
   [/^(.+): qo'lingizda (.+) bo'lishi kerak\. Uni asboblar qutisidan oling \(do'kon stoli yonida\)\.$/, { en: '$1: you need $2. Take it from the toolbox next to the shop desk.', ru: '$1: нужен инструмент: $2. Возьмите его в ящике рядом со столом магазина.' }],
+  [/^(.+) devor shkafiga sig'maydi \(og'ir yoki chuqur\)\. Uni 215-xonadagi katta shkafga o'rnating\.$/, { en: '$1 does not fit a wall cabinet (too heavy or too deep). Install it in the large rack in room 215.', ru: '$1 не помещается в настенный шкаф (тяжёлое или глубокое). Установите его в большой шкаф в кабинете 215.' }],
+  [/^(.+) devor shkafiga sig'maydi\. Uni 215-xonadagi katta shkafga o'rnating\.$/, { en: '$1 does not fit a wall cabinet. Install it in the large rack in room 215.', ru: '$1 не помещается в настенный шкаф. Установите его в большой шкаф в кабинете 215.' }],
+  [/^(.+) · 114 — Dasturlash xonasi$/, { en: '$1 · 114 — Programming room', ru: '$1 · 114 — Кабинет программирования' }],
+  [/^(.+) · 115 — Raqamli texnologiyalar bo'limi$/, { en: '$1 · 115 — Digital technologies office', ru: '$1 · 115 — Отдел цифровых технологий' }],
+  [/^(.+) · 314 — Informatika xonasi$/, { en: '$1 · 314 — Informatics room', ru: '$1 · 314 — Кабинет информатики' }],
+  [/^(.+) · 315 — Axborot texnologiyalari kafedrasi$/, { en: '$1 · 315 — Department of information technology', ru: '$1 · 315 — Кафедра информационных технологий' }],
+  [/^(\d{3})-xona Wi-Fi kronshteyni$/, { en: 'Wi-Fi bracket in room $1', ru: 'Кронштейн Wi-Fi, комната $1' }],
+  [/^(\d{3})-xona devor shkafi \(12U\)$/, { en: 'Wall cabinet in room $1 (12U)', ru: 'Настенный шкаф, комната $1 (12U)' }],
+  [/^(.+) — veb-boshqaruv$/, { en: '$1 — web management', ru: '$1 — веб-управление' }],
+  [/^(.+) — Wi-Fi sozlamasi$/, { en: '$1 — Wi-Fi settings', ru: '$1 — настройка Wi-Fi' }],
+  [/^(.+) · veb-boshqaruv$/, { en: '$1 · web management', ru: '$1 · веб-управление' }],
+  [/^«(.+)» tarmog'i tarqatilmoqda$/, { en: 'Broadcasting “$1”', ru: 'Сеть «$1» раздаётся' }],
+  [/^«(.+)» saqlandi$/, { en: '“$1” saved', ru: '«$1» сохранена' }],
+  [/^«(.+)» tarmog'iga ulanmoqda…$/, { en: 'Connecting to “$1”…', ru: 'Подключение к «$1»…' }],
+  [/^Hozirgi manzil: (.+)$/, { en: 'Current address: $1', ru: 'Текущий адрес: $1' }],
+  [/^Ulandi\. IP manzil: (.+)$/, { en: 'Connected. IP address: $1', ru: 'Подключено. IP-адрес: $1' }],
+  [/^Ulangan: (.+)\. IP manzil: olinmoqda$/, { en: 'Connected: $1. Getting an IP address', ru: 'Подключено: $1. Получение IP-адреса' }],
+  [/^Ulangan: (.+)\. IP manzil: (.+)$/, { en: 'Connected: $1. IP address: $2', ru: 'Подключено: $1. IP-адрес: $2' }],
+  [/^(.+) ga Wi-Fi adapter o'rnatildi\. Kompyuterga o'tirib, Wi-Fi ilovasidan tarmoqni tanlang$/, { en: 'Wi-Fi adapter installed in $1. Sit down and choose a network in the Wi-Fi app', ru: 'Wi-Fi адаптер установлен в $1. Сядьте за компьютер и выберите сеть в приложении Wi-Fi' }],
+  [/^(.+) da Wi-Fi adapter allaqachon bor$/, { en: '$1 already has a Wi-Fi adapter', ru: 'В $1 уже есть Wi-Fi адаптер' }],
+  [/^(.+): adapter yechildi, u do'kon stolida$/, { en: '$1: adapter removed, it is on the shop desk', ru: '$1: адаптер снят, он на столе магазина' }],
+  [/^(.+) qo'lingizda\. Uni kompyuterga olib boring va E ni bosing$/, { en: 'You are holding $1. Take it to a computer and press E', ru: 'У вас в руках $1. Отнесите к компьютеру и нажмите E' }],
+  [/^(.+) qo'lingizda\. Uni xona devoridagi Wi-Fi kronshteyniga olib boring$/, { en: 'You are holding $1. Take it to the Wi-Fi bracket on a room wall', ru: 'У вас в руках $1. Отнесите к кронштейну Wi-Fi на стене комнаты' }],
+  [/^(.+) qo'lingizda\. Uni shkafga olib boring$/, { en: 'You are holding $1. Take it to the rack', ru: 'У вас в руках $1. Отнесите к шкафу' }],
   [/^(.+?)[\s\u00a0]*\|$/, { en: '$1 |', ru: '$1 |' }]
 ];

@@ -28,6 +28,8 @@ export const SKUS = [
   { id: 'PT-Switch', sub: 'switches', type: 'switch', model: 'Switch-PT', ports: R(6, i => `FastEthernet${i}/1`), console: true, ios: 'C2950' },
   { id: 'PT-Empty-S', label: 'PT-Empty', sub: 'switches', type: 'switch', model: 'Switch-PT-Empty', ports: [], console: true, ios: 'C2950' },
   { id: '3560', label: '3560 24PS', sub: 'switches', type: 'switch', model: '3560-24PS', ports: [...fa24, ...gi2], console: true, ios: 'C3560', l3: true, isl: true, poe: true },
+  { id: 'C9300-24P', label: '9300 24P', sub: 'switches', type: 'switch', model: 'C9300-24P', ports: [...R(24, i => `GigabitEthernet1/0/${i}`, 1), ...R(2, i => `FortyGigabitEthernet1/1/${i}`, 1)], kinds: Object.fromEntries(R(2, i => [`FortyGigabitEthernet1/1/${i}`, 'fiber'], 1)), console: true, ios: 'C9300', l3: true, poe: true },
+  { id: 'C1000-8T', label: '1000 8T', sub: 'switches', type: 'switch', model: 'C1000-8T-2G-L', ports: R(10, i => `GigabitEthernet1/0/${i}`, 1), console: true, ios: 'C1000' },
   { id: '3650', label: '3650 24PS', sub: 'switches', type: 'switch', model: '3650-24PS', ports: [...R(24, i => `GigabitEthernet1/0/${i}`, 1), ...R(4, i => `GigabitEthernet1/1/${i}`, 1)], console: true, ios: 'C3650', l3: true, poe: true },
   { id: '9200L', label: '9200L 24P', sub: 'switches', type: 'switch', model: 'C9200L-24P-4G', ports: [...R(24, i => `GigabitEthernet1/0/${i}`, 1), ...R(4, i => `GigabitEthernet1/1/${i}`, 1)], kinds: Object.fromEntries(R(4, i => [`GigabitEthernet1/1/${i}`, 'fiber'], 1)), console: true, ios: 'C3650', l3: true, poe: true },
   { id: 'IE2000', label: 'IE 2000', sub: 'switches', type: 'switch', model: 'IE-2000', ports: [...R(8, i => `FastEthernet1/${i}`, 1), 'GigabitEthernet1/1', 'GigabitEthernet1/2'], console: true, ios: 'IE2000' },
@@ -82,7 +84,7 @@ export const SKUS = [
 const ICO = {
   '4331': 'router-isr4k', '4321': 'router-isr4k', '1941': 'router-isr', '2901': 'router-isr', '2911': 'router-isr', '2951': 'router-isr', '819IOX': 'router', '819HGW': 'router', '829': 'router',
   '1240': 'router-cg', 'PT-Router': 'router-pt', 'PT-Empty': 'router-empty', '1841': 'router-old', '2620XM': 'router-old', '2621XM': 'router-old', '2811': 'router-old',
-  '2960': 'switch', 'PT-Switch': 'switch-pt', 'PT-Empty-S': 'switch-pt', '3560': 'switch-l3', '3650': 'switch-l3', '9200L': 'switch-l3', 'IE2000': 'switch-ie', 'PT-Bridge': 'bridge', '2950-24': 'switch-old', '2950T': 'switch-old',
+  '2960': 'switch', 'PT-Switch': 'switch-pt', 'PT-Empty-S': 'switch-pt', '3560': 'switch-l3', '3650': 'switch-l3', '9200L': 'switch-l3', 'C9300-24P': 'switch-l3', 'C1000-8T': 'switch', 'IE2000': 'switch-ie', 'PT-Bridge': 'bridge', '2950-24': 'switch-old', '2950T': 'switch-old',
   'PT-Hub': 'hub', 'Hub8': 'hub', 'PT-Repeater': 'repeater', 'Coaxial Splitter': 'splitter',
   'Meraki': 'meraki', 'LAP-PT': 'lap', '3702i': 'ap', 'WLC': 'wlc', '3504': 'wlc', '2504': 'wlc', 'Home Router': 'home-router', 'AP-PT': 'ap', 'AP-PT-A': 'ap-a', 'AP-PT-AC': 'ap-ac', 'AP-PT-N': 'ap-n', 'WRT300N': 'wrt', 'Home Gateway': 'gateway',
   '5506': 'asa', '5505': 'asa', 'PT-Cloud': 'cloud-pt', 'PT-Empty-C': 'cloud', 'DSL Modem': 'dsl', 'Cable Modem': 'cable',
@@ -90,7 +92,21 @@ const ICO = {
   'Wireless Tablet': 'tablet', 'Smart Device': 'smart', 'Generic Wireless': 'wireless', 'Generic Wired': 'pc', 'Sniffer': 'sniffer', 'MCU Board': 'mcu', 'SBC Board': 'sbc', 'Thing': 'thing'
 };
 for (const s of SKUS) s.ico = s.iot ? 'iot-' + s.iot : ICO[s.id] || 'pc';
-export const SKU = Object.fromEntries(SKUS.map(s => [s.id, s]));
+// Faqat 3D laboratoriyada (classroom.html) uchraydigan jihozlar: 2D labning pastki panelida ko'rinmaydi.
+// pass — passiv liniya (rozetka, patch-panel): signal devor ichidagi kabel orqali ikkinchi uchiga o'tadi; needPoe — quvvatni kabeldan oladi.
+export const LAB_SKUS = [
+  { id: 'Wall Outlet', type: 'hub', model: 'SNR-SMB-2109A', base: 'ROZ', ports: ['Port 1', 'Port 2'], pass: true, ico: 'hub' },
+  { id: 'Wall Patch', type: 'hub', model: 'Patch panel, 48 port', base: 'PP', pass: true, ico: 'hub',
+    ports: ['114-1', '114-2', '114-3', '114-4', '114-5', '114-6', '115-1', '115-2', '115-3', '115-4', '214-1', '214-2', '214-3', '214-4', '214-5', '214-6', '215-1', '215-2', '215-3', '215-4', '216-1', '216-2', '216-3', '216-4', '314-1', '314-2', '314-3', '314-4', '314-5', '314-6', '315-1', '315-2', '315-3', '315-4', 'Y1-1', 'Y1-2', 'Y2-1', 'Y2-2', 'Y3-1', 'Y3-2'] },
+  { id: 'PoE Extender', type: 'hub', model: 'PFT1300', base: 'EXT', ports: ['PoE IN', 'PoE OUT 1', 'PoE OUT 2'], needPoe: 'PoE IN', ico: 'repeater' },
+  { id: 'PoE Injector', type: 'hub', model: 'TL-POE150S', base: 'INJ', ports: ['LAN IN', 'PoE OUT'], ico: 'repeater' },
+  { id: 'Media Converter', type: 'hub', model: 'SNR-CVT-1000B', base: 'MC', ports: ['RJ45', 'Fiber'], kinds: { Fiber: 'fiber' }, ico: 'repeater' },
+  { id: 'SG105E', type: 'switch', model: 'TL-SG105E', ports: R(5, i => `GigabitEthernet0/${i}`, 1), console: false, ios: 'C2960', ico: 'switch' },
+  { id: 'SG105PP', type: 'switch', model: 'TL-SG105PP-M2', ports: R(5, i => `GigabitEthernet0/${i}`, 1), console: false, ios: 'C2960', poe: true, ico: 'switch' },
+  { id: 'IP Camera', type: 'pc', model: 'IP Camera', base: 'CAM', ports: ['FastEthernet0'], rs232: false, noDesktop: true, needPoe: 'FastEthernet0', ico: 'pc' },
+  { id: 'NVR', type: 'server', model: 'DS-7608NI-Q2', base: 'NVR', ports: ['GigabitEthernet0'], noDesktop: true, ico: 'server' }
+];
+export const SKU = Object.fromEntries([...SKUS, ...LAB_SKUS].map(s => [s.id, s]));
 // eski saqlangan ishlar uchun: tur → standart model
 export const DEFAULT_SKU = { router: '2911', switch: '2960', pc: 'PC', laptop: 'Laptop', server: 'Server', hub: 'PT-Hub', ipphone: 'IP Phone', ap: 'AP-PT', sniffer: 'Sniffer', iot: 'iot:lamp' };
 

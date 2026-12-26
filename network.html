@@ -6,6 +6,7 @@
 <title>Tarmoq laboratoriyasi — kompyuter tarmoqlari virtual laboratoriyasi</title>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/net.css">
+<script src="js/common/nonull.js"></script>
 <script>
 // xatolarni diagnostika uchun yig'ish (?debug bo'lsagina ekranda ko'rsatiladi)
 (function () {
@@ -20,8 +21,9 @@
   window.addEventListener('unhandledrejection', function (e) { window.__netErr('Promise: ' + (e.reason && (e.reason.message || e.reason))); });
 })();
 </script>
-<script>try{var __t=localStorage.getItem("lab.theme");if(__t==="dark"||(__t===null&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
+<script>document.documentElement.classList.add("owndark");try{var __t=localStorage.getItem("lab.theme");if(__t==="dark"||(__t===null&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
 <link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/net-dark.css">
 </head>
 <body class="net ptbody">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
