@@ -4,8 +4,9 @@ import { DATA, RXS } from './i18n-data.js';
 import * as CIRC from './i18n-circuit.js';
 import * as ROOM from './i18n-rooms.js';
 import * as LABS from './i18n-labs.js';
+import * as GAME from './i18n-game.js';
 
-addRaw(DATA); addRx(RXS); addRaw(CIRC.DATA); addRx(CIRC.RXS); addRaw(ROOM.DATA); addRx(ROOM.RXS); addRaw(LABS.DATA); addRx(LABS.RXS);
+addRaw(DATA); addRx(RXS); addRaw(CIRC.DATA); addRx(CIRC.RXS); addRaw(ROOM.DATA); addRx(ROOM.RXS); addRaw(LABS.DATA); addRx(LABS.RXS); addRaw(GAME.DATA); addRx(GAME.RXS);
 const KEY = 'lab.theme';
 const stored = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 export const theme = () => document.documentElement.classList.contains('dark') ? 'dark' : 'light';

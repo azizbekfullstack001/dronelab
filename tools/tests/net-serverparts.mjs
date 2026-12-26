@@ -1,0 +1,31 @@
+// Serverni 0 dan yig'ish mantig'i: moslik, narx, parametrlar, RAID va POST xatolari (js/oxu/serverparts.js)
+globalThis.location ||= { search: '' }; globalThis.document ||= { title: '' }; const { PARTS, part, newBuild, install, uninstall, summary, issues, why, raidWhy, clean, freeSlots, slotCount, hwLines, shortSpec, CABLES, specOf, KINDS, cpuTemp, STEPS, stepDone } = await import('../../js/oxu/serverparts.js');
+let n = 0, bad = 0; const ok = (c, m) => { n++; if (!c) { bad++; console.log('XATO:', m); } };
+const put = (b, ...ids) => { for (const id of ids) { const e = install(b, part(id)); ok(!e, `${id}: ${e}`); } return b; };
+const cab = b => { for (const c of CABLES) if (c.need(b)) b.cab[c.k] = 1; return b; };
+const full = () => { const b = put(newBuild(), 'ch2', 'mb-spl', 's4210r', 'mx4', 'hs2', 'r32', 'r32', 'sas12', 'sas12', 'sas12', 'r9361', 'fan2', 'fan2', 'fan2', 'fan2', 'ps800', 'ps800'); b.raid = '5'; return cab(b); };
+ok(new Set(PARTS.map(p => p.id)).size === PARTS.length, 'takror id'); for (const p of PARTS) { ok(p.price > 0 && Number.isInteger(p.price), p.id + ' narx'); ok(!!p.src !== !!p.est, p.id + ' manba'); ok(KINDS.includes(p.k) || p.k === 'paste', p.id + ' tur'); ok(specOf(p).length > 5 && !/undefined|NaN/.test(specOf(p)), p.id + ' tavsif'); }
+{ // to'liq to'g'ri yig'ma
+  const b = full(), S = summary(b); ok(!issues(b).some(x => x.err), 'to\'liq yig\'mada xato: ' + issues(b).map(x => x.t)); ok(S.cores === 10 && S.threads === 20 && S.ram === 64 && S.mts === 2400 && S.chans === 2, 'protsessor/xotira ' + JSON.stringify([S.cores, S.threads, S.ram, S.mts, S.chans])); ok(S.raw === 3600 && S.usable === 2400, 'RAID 5 hajmi ' + S.usable);
+  const want = 4800000 + 6262000 + 6672711 + 108000 + 606000 + 2 * 3268682 + 3 * 2723901 + 4842492 + 4 * 273600 + 2 * 1823803; ok(S.cost === want, `narx ${S.cost} ≠ ${want}`); ok(S.lines.reduce((a, x) => a + x.sum, 0) === S.cost, 'hisob qatorlari'); ok(S.redundant, 'zaxira quvvat'); ok(STEPS.filter(s => s.k !== 'test').every(s => stepDone(b, s.k)), 'bosqichlar'); ok(/2400 MT/.test(hwLines(b)) && /RAID 5/.test(shortSpec(b)), 'matn'); ok(cpuTemp(b) < 70, 'harorat ' + cpuTemp(b));
+  const c = clean(JSON.parse(JSON.stringify({ ...b, ok: 1 }))); ok(c.ok === 1 && summary(c).cost === S.cost, 'saqlab ochish'); ok(clean({ ch: 'x', ram: 5 }).ch === null && clean(null).ch === null && clean({ ch: 'ch2', disk: ['zzz', 'r32'] }).disk.every(x => !x), 'buzuq holat');
+}
+{ // moslik
+  const b = put(newBuild(), 'ch1', 'mb-spl'); ok(why(b, part('e2336')), 'soket'); ok(why(b, part('u16')), 'UDIMM'); ok(why(b, part('hs2')), '2U sovutgich 1U korpusda'); ok(why(b, part('hdd14')), '3.5 disk 1U'); ok(why(b, part('fan2')), '2U ventilyator'); ok(!why(b, part('s4208')) && !why(b, part('ssd480')) && !why(b, part('hs1')), 'mos qismlar rad etildi'); ok(install(b, part('hs1')), "protsessorsiz sovutgich o'rnatildi");
+  const c = put(newBuild(), 'ch2', 'mb-stl', 'e2336', 'mx4', 'hs12', 'u16'); ok(why(c, part('r16')), 'RDIMM kichik platada'); ok(why(newBuild(), part('mb-spl')) && why(newBuild(), part('r32')), 'korpussiz'); put(c, 'ps550'); ok(why(c, part('ps800')), 'har xil quvvat bloki'); put(c, 'r9341'); ok(why(c, part('r9361')), 'ikki RAID'); put(c, 'i350', 'x520'); ok(install(c, part('i350')), "to'rtinchi karta");
+}
+{ // ikki protsessorli plata: xotira joylari
+  const b = put(newBuild(), 'ch2', 'mb-dpi', 's4208'); ok(freeSlots(b, 'ram').length === 8, 'CPU2siz 8 joy'); ok(install(b, part('r16'), 8), "CPU2 joyiga qo'yildi"); put(b, 's4208'); ok(freeSlots(b, 'ram').length === 16 && slotCount(b, 'cpu') === 2, '16 joy'); ok(why(b, part('s4210r')), 'har xil protsessor'); put(b, 'r16', 'r16'); ok(b.ram[0] && b.ram[8], 'har protsessorga bittadan'); ok(uninstall(b, 'cpu', 1).err, 'CPU2 xotirasi bilan yechildi'); ok(uninstall(b, 'mb').err && uninstall(b, 'ch').err, 'band qism yechildi'); ok(summary(b).cores === 16, '2 × 8 yadro');
+}
+{ // yechish: narx va kabellar qaytadi
+  const b = full(), c0 = summary(b).cost; ok(uninstall(b, 'cpu').err, 'sovutgich ostidan'); const r = uninstall(b, 'ram', b.ram.findIndex(Boolean)); ok(r.id === 'r32' && summary(b).cost === c0 - 3268682, 'xotira narxi'); uninstall(b, 'disk', 0); ok(b.raid === '', 'RAID 5 ikki diskda qoldi'); uninstall(b, 'disk', 1); uninstall(b, 'disk', 2); ok(!b.cab.data, 'disk kabeli'); uninstall(b, 'cool'); ok(!b.paste[0], 'pasta artilmadi');
+}
+{ // RAID qoidalari
+  const b = put(newBuild(), 'ch2', 'mb-spl', 'ssd480', 'ssd480', 'ssd480', 'ssd480'); ok(raidWhy(b, '6') && !raidWhy(b, '10') && raidWhy(b, '1'), 'chipset RAID'); put(b, 'r9341'); ok(raidWhy(b, '6'), '9341 da RAID 6'); uninstall(b, 'card', 0); put(b, 'r9361'); ok(!raidWhy(b, '6'), '9361 da RAID 6'); b.raid = '10'; ok(summary(b).usable === 960, 'RAID 10'); b.raid = '6'; ok(summary(b).usable === 960, 'RAID 6'); b.raid = '0'; ok(summary(b).usable === 1920 && issues(b).some(x => x.k === 'disk' && !x.err), 'RAID 0 ogohlantirish'); put(b, 'sas12'); ok(raidWhy(b, '5') && b.raid === '', 'aralash disk');
+}
+{ // har bir yetishmagan narsa topiladi
+  const T = [['cpu', 'cpu', b => { uninstall(b, 'cool'); uninstall(b, 'cpu'); }], ['hot', 'cool', b => uninstall(b, 'cool')], ['hot', 'cool', b => { b.paste[0] = null; }], ['ram', 'ram', b => b.ram.forEach((x, i) => x && uninstall(b, 'ram', i))], ['hot', 'fan', b => b.fan.forEach((x, i) => uninstall(b, 'fan', i))], ['dead', 'psu', b => b.psu.forEach((x, i) => uninstall(b, 'psu', i))], ['boot', 'card', b => uninstall(b, 'card', 0)], ['boot', 'disk', b => { b.raid = ''; }], ...['atx', 'eps', 'fan', 'data'].map(k => [{ atx: 'dead', eps: 'cpu', fan: 'hot', data: 'boot' }[k], 'cab', b => { delete b.cab[k]; }])];
+  for (const [code, k, f] of T) { const b = full(); f(b); ok(issues(b).some(x => x.err && x.code === code && x.k === k), `topilmadi: ${k}/${code}`); }
+  const b = put(newBuild(), 'ch2', 'mb-dpi', 'g6230', 'g6230', 'mx4', 'hs2', 'hs2', 'ps550'); put(b, ...Array(8).fill('hdd14'), 'r9361', 'x520', 'fan2', 'fan2', 'fan2', 'fan2', ...Array(8).fill('r32')); ok(summary(b).load > 550 && issues(b).some(x => x.k === 'psu' && x.err) , 'kuchsiz blok ' + summary(b).load);
+}
+console.log(bad ? `${bad} ta xato, ${n} tekshiruv` : `hammasi joyida: ${n} tekshiruv`); process.exit(bad ? 1 : 0);

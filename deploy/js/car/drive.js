@@ -196,7 +196,7 @@ export class DriveMode {
   showError() {
     this.errBox.innerHTML = this.err ? '' : '';
     this.errBox.style.display = this.err ? '' : 'none';
-    if (this.err) this.errBox.append(el('b', {}, '✖ Dastur xatosi: '), el('span', { html: this.err }), el('br'), el('button', { class: 'btn sm', style: 'margin-top:6px', onclick: () => this.ctx.go('code') }, 'Kodga qaytish'));
+    if (this.err) this.errBox.append(el('b', {}, '✖ Dastur xatosi: '), el('span', {}, this.err), el('br'), el('button', { class: 'btn sm', style: 'margin-top:6px', onclick: () => this.ctx.go('code') }, 'Kodga qaytish'));
   }
 
   restart() { this.resetCar(); this.loadProgram(); this.running = true; this.renderLeft(); sfx.arm(); }

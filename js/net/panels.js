@@ -52,14 +52,36 @@ export const PANELS = {
     title: 'CNet CNFH-608S hub', w: 0.27, ears: false, rack: 0, size: [1600, 236], deep: 0.16,
     faces: [{ img: 'hub8-front.webp', cap: 'Old panel', ls: [0.012, 0.045], sys: [[0.2515, 0.705]], ports: Object.fromEntries(Array.from({ length: 8 }, (_, k) => ['Port ' + k, { x: 0.6455 + (k % 4) * 0.0508, y: k < 4 ? 0.29 : 0.635, w: 0.046, h: 0.27, led: [[0.4185 + k * 0.0191, 0.715]] }])) }]
   },
+  c9300: {
+    title: 'Cisco Catalyst 9300-24P', w: 0.4826, ears: true, rack: 0, size: [2289, 219],
+    faces: [{ img: 'c9300-front.webp', cap: 'Old panel', ls: [0.005, 0.045], ports: { ...grid({ x1: 0.4416, x2: 0.6268, dx: 0.02925, y1: 0.363, y2: 0.637, w: 0.0265, h: 0.2, led: 0.0055, ly: 0.9, name: n => 'GigabitEthernet1/0/' + n }), 'FortyGigabitEthernet1/1/1': { x: 0.842, y: 0.665, w: 0.041, h: 0.2, led: [[0.842, 0.9]] }, 'FortyGigabitEthernet1/1/2': { x: 0.9005, y: 0.665, w: 0.041, h: 0.2, led: [[0.9005, 0.9]] } } }]
+  },
+  c1000: {
+    title: 'Cisco Catalyst 1000-8T-2G-L', w: 0.268, ears: false, rack: 0, size: [1060, 174],
+    faces: [{ img: 'c1000-front.webp', cap: 'Old panel', ls: [0.009, 0.05], sys: [[0.057, 0.735]], ports: { ...Object.fromEntries([0.2274, 0.2858, 0.3447, 0.4037, 0.4742, 0.5332, 0.5916, 0.65, 0.7253, 0.7995].map((x, i) => ['GigabitEthernet1/0/' + (i + 1), { x, y: 0.657, w: 0.046, h: 0.24, led: [[x, 0.923]] }])), Console: { x: 0.1505, y: 0.692, w: 0.052, h: 0.25 } } }]
+  },
+  wlc3504: {
+    title: 'Cisco 3504 Wireless Controller', w: 0.2167, ears: false, rack: 0, size: [2000, 365], deep: 0.24,
+    faces: [{ img: 'wlc3504-front.webp', cap: 'Old panel', ls: [0.012, 0.045], sys: [[0.8845, 0.892], [0.9145, 0.892], [0.944, 0.892]], ports: Object.fromEntries([0.582, 0.6463, 0.7107, 0.7752].map((x, i) => ['GigabitEthernet' + (i + 1), { x, y: 0.665, w: 0.053, h: 0.23, led: [[x, 0.89]] }])) }]
+  },
+  hapac2: {
+    title: 'MikroTik hAP ac²', w: 0.119, ears: false, rack: 0, size: [1256, 357], deep: 0.098,
+    faces: [{ img: 'hapac2-rear.webp', cap: 'Portlar tomoni', ls: [0.016, 0.034], sys: [[0.24, 0.3]], ports: Object.fromEntries([['Internet', 0.3926], ['Ethernet 1', 0.5084], ['Ethernet 2', 0.6247], ['Ethernet 3', 0.741], ['Ethernet 4', 0.857]].map(([n, x]) => [n, { x, y: 0.482, w: 0.105, h: 0.33, led: [[x + 0.035, 0.225]] }])) }]
+  },
+  // devorga osiladigan Wi-Fi nuqtalari: kabel pastki chetidan kiradi. ap — shkafga emas, kronshteynga
+  capax: { title: 'MikroTik cAP ax', w: 0.191, ears: false, ap: 'round', rack: 0, size: [640, 640], deep: 0.043, faces: [{ img: 'capax-front.webp', cap: 'Old tomoni', ls: [0.05, 0.05], sys: [[0.5, 0.5]], ports: { 'Port 0': { x: 0.5, y: 0.965, w: 0.075, h: 0.05 } } }] },
+  air3702: { title: 'Cisco Aironet 3702i', w: 0.2208, ears: false, ap: 'square', rack: 0, size: [640, 640], deep: 0.054, faces: [{ img: 'air3702-front.webp', cap: 'Old tomoni', ls: [0.07, 0.013], sys: [[0.5, 0.7675]], ports: { GigabitEthernet0: { x: 0.5, y: 0.965, w: 0.07, h: 0.05 } } }] },
+  pcen15: { title: 'ASUS PCE-N15 Wi-Fi adapteri', w: 0.2, ears: false, nic: true, rack: 0, size: [1200, 771], deep: 0.02, faces: [{ img: 'pcen15.webp', cap: 'Karta' }] },
+  ups3000: { title: 'APC Smart-UPS 3000', w: 0.4826, ears: true, rack: 0, size: [877, 165], deep: 0.6, faces: [{ img: 'ups3000.webp', cap: 'Old panel' }] },
+  pdu8: { title: 'Cabeus PDU, 8 rozetka', w: 0.4826, ears: true, rack: 0, size: [1176, 108], faces: [{ img: 'pdu8.webp', cap: 'Old panel' }] },
   patch24: { title: 'Patch panel 24 port', w: 0.4826, ears: true, rack: 0, size: [2194, 203], faces: [{ img: 'patch24.webp', cap: 'Old panel' }] },
   ups1500: { title: 'APC Smart-UPS 1500', w: 0.4826, ears: true, rack: 0, size: [1698, 340], deep: 0.5, faces: [{ img: 'ups1500.webp', cap: 'Old panel' }] },
   cable1u: { title: 'Kabel organayzeri 1U', w: 0.4826, ears: true, rack: 0, size: [1483, 130], faces: [{ img: 'cable1u.webp', cap: 'Old panel' }] },
   blank1u: { title: "Yopqich panel 1U", w: 0.4826, ears: true, rack: 0, size: [1109, 100], faces: [{ img: 'blank1u.webp', cap: 'Old panel' }] }
 };
-const BY_SKU = { 2960: 'c2960', 3560: 'c3560', '9200L': 'c9200l', 2951: 'r2951', 4321: 'r4321', 4331: 'r4331', 5505: 'asa5505', Server: 'r640', Hub8: 'hub8', 'PT-Hub': 'hub8' };
-export const panelOf = d => PANELS[(d.ex && d.ex.panel) || BY_SKU[d.sku]] || null;
-export const panelSrc = f => R + f.img;
+const BY_SKU = { 2960: 'c2960', 3560: 'c3560', '9200L': 'c9200l', 2951: 'r2951', 4321: 'r4321', 4331: 'r4331', 5505: 'asa5505', Server: 'r640', Hub8: 'hub8', 'PT-Hub': 'hub8', 'C9300-24P': 'c9300', 'C1000-8T': 'c1000', 3504: 'wlc3504', '3702i': 'air3702' };
+export const panelOf = d => PANELS[d.ex && d.ex.panel] || PANELS[BY_SKU[d.sku]] || null;
+export const panelSrc = f => f.src || R + f.img;      // src — o'zi yig'ilgan server paneli (js/oxu/server3d.js chizadi)
 export const faceSize = (p, f) => f.size || p.size;
 export const frontOf = id => panelSrc(PANELS[id].faces[PANELS[id].rack]);
 // yuzadagi port: { x, y, w, h, led } yoki null

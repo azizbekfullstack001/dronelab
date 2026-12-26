@@ -15,7 +15,7 @@ export const state = {
   get wiring() { return json('firelab.wiring'); }, set wiring(v) { localStorage.setItem('firelab.wiring', JSON.stringify(v)); },
   get code() { return localStorage.getItem('firelab.code'); }, set code(v) { localStorage.setItem('firelab.code', v); },
   get done() { return json('firelab.done') || {}; },
-  markDone(k) { const d = state.done; d[k] = true; localStorage.setItem('firelab.done', JSON.stringify(d)); refreshTabs(); }
+  markDone(k) { const d = state.done; d[k] = true; localStorage.setItem('firelab.done', JSON.stringify(d)); refreshTabs(); dispatchEvent(new CustomEvent('lab:done', { detail: { lab: 'fire', ids: [k] } })); }
 };
 
 const ctx = { renderer, canvas, stage: $('#stage'), state, go: m => setMode(m) };

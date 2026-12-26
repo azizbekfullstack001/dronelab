@@ -1,0 +1,20 @@
+/* 3D laboratoriya oynalarining harakati: bitta egri chiziq, qisqa vaqt, faqat transform va opacity (kadrga ta'sir qilmaydi) */
+:root { --mo: cubic-bezier(.22, 1, .36, 1); --mi: cubic-bezier(.4, 0, 1, 1); }
+@keyframes mo-fade { from { opacity: 0; } }
+@keyframes mo-rise { from { opacity: 0; transform: translateY(18px) scale(.975); } }
+@keyframes mo-left { from { opacity: 0; transform: translateX(-22px); } }
+@keyframes mo-item { from { opacity: 0; transform: translateY(10px); } }
+@keyframes mo-out { to { opacity: 0; transform: translateY(-8px) scale(.98); } }
+@keyframes mo-done { 40% { transform: scale(1.35); } }
+#mod.on, #help.on, .bld-ov.on, .cr3-ov { animation: mo-fade .2s ease both; }
+#mod.on .dlg, #help.on .dlg, .bld-ov.on .bld { animation: mo-rise .34s var(--mo) both; }
+#mis { animation: mo-left .38s var(--mo) both; }
+#mis li { transition: background-color .3s, color .3s, border-color .3s; } #mis li.ok::before { animation: mo-done .4s var(--mo); }
+.bld-shop .bld-item { animation: mo-item .3s var(--mo) both; }
+.bld-shop .bld-item:nth-child(2) { animation-delay: .03s; } .bld-shop .bld-item:nth-child(3) { animation-delay: .06s; } .bld-shop .bld-item:nth-child(4) { animation-delay: .09s; } .bld-shop .bld-item:nth-child(5) { animation-delay: .12s; } .bld-shop .bld-item:nth-child(n+6) { animation-delay: .15s; }
+#hint { transform: translate(-50%, 8px) scale(.97); transition: opacity .18s ease, transform .28s var(--mo); } #hint.on { transform: translate(-50%, 0) scale(1); }
+#cross { transition: transform .22s var(--mo), background-color .2s; } #cross.on { transform: scale(1.8); }
+#toast div.out, .toast.out { animation: mo-out .22s var(--mi) both; }
+.tb, .btn, .bld button, #mis button, .vp-btn { transition: transform .16s var(--mo), scale .16s var(--mo), background-color .16s, box-shadow .16s, border-color .16s; }
+.tb:active, .btn:active, .bld button:not(:disabled):active, #mis button:active { scale: .96; }      /* transform emas: u tugmaning o'z joylashuvini (translate) o'chirib, bosilgan zahoti sichqoncha ostidan sakratib yuborardi */
+@media (prefers-reduced-motion: reduce) { #mod, #mod *, #help, #help *, .bld-ov, .bld-ov *, #mis, #mis *, #hint, #cross, #toast div { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; } }

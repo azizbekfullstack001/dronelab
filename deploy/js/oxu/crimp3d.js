@@ -1,6 +1,7 @@
 // RJ45 qisqichi (krimper): haqiqiy asbob suratidan yasalgan 3D model va kabel uchini tayyorlash jarayoni —
 // qobiqni kesish → 8 simni tartib bilan terish → ulagichni kiydirish → qisqich bilan siqish → testerda tekshirish.
 import * as THREE from 'three';
+import { hqCanvas, HQ, ANISO } from './quality.js';
 import { el, toast } from '../common/ui.js';
 import { sfx } from '../common/audio.js';
 import { WIRES, T568A, T568B, analyse } from '../net/crimp.js';
@@ -12,7 +13,7 @@ const POLY = { pivot: [62, 200],
   lo: [[91,124],[99,124],[99,198],[111,199],[103,205],[116,214],[135,217],[139,207],[156,210],[157,206],[167,199],[189,203],[190,213],[187,234],[183,238],[195,247],[207,250],[209,245],[223,246],[224,238],[225,221],[226,210],[243,213],[253,225],[254,243],[320,256],[333,275],[343,285],[358,295],[371,300],[409,307],[413,298],[436,301],[574,327],[692,345],[727,353],[732,357],[734,365],[724,417],[721,422],[715,426],[682,424],[400,376],[400,361],[398,359],[345,351],[180,320],[163,314],[137,297],[64,280],[48,271],[37,260],[28,245],[21,219],[21,183],[30,160],[45,142],[67,129]] };
 const PX = 0.205 / 750, GRIP = [585, 205], DIE = [212, 205];      // asbob uzunligi 20,5 sm; ushlash nuqtasi; ulagich qo'yiladigan uya
 let tex = null;
-const photo = () => { if (!tex) { tex = new THREE.TextureLoader().load(CRIMP_IMG); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; } return tex; };
+const photo = () => { if (!tex) { tex = new THREE.TextureLoader().load(CRIMP_IMG); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = ANISO; } return tex; };
 // XY tekisligida, kallagi −X tomonda; origin — at nuqtasi. userData.squeeze(0…1) — dastalarni qisish
 function build(at) {
   const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ map: photo(), roughness: 0.45, metalness: 0.15 }), px = (x, y) => [(x - at[0]) * PX, (at[1] - y) * PX], uv = (x, y) => new THREE.Vector2(x / 750, 1 - y / 450), arms = {};

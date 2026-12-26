@@ -70,7 +70,7 @@ export class RunMode {
     if (!this.errBox) return;
     this.errBox.innerHTML = '';
     this.errBox.style.display = this.err ? '' : 'none';
-    if (this.err) this.errBox.append(el('b', {}, '✖ Dastur xatosi: '), el('span', { html: this.err }), el('br'), el('button', { class: 'btn sm', style: 'margin-top:6px', onclick: () => this.ctx.go('kod') }, 'Kodga qaytish'));
+    if (this.err) this.errBox.append(el('b', {}, '✖ Dastur xatosi: '), el('span', {}, this.err), el('br'), el('button', { class: 'btn sm', style: 'margin-top:6px', onclick: () => this.ctx.go('kod') }, 'Kodga qaytish'));
   }
   restart() {
     this.serialBuf = ''; this.serialDirty = true;

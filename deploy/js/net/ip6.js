@@ -1,7 +1,7 @@
 // IPv6: manzillar, NDP (NS / NA / RS / RA), SLAAC, DHCPv6, marshrutlash (statik, OSPFv3, RIPng, EIGRPv6), ACL va kompyuter firewalli.
 // Kadrda alohida f.ip6 maydoni bor; ilovalar (ping, HTTP, DNS, telnet…) IPv4 bilan bir xil sendIp / localRx orqali ishlaydi.
 // Sozlama: i.x.v6 { on, a: [{ip, len}], ll, mode }, d.ex.v6route, d.ex.r6, d.ex.o6 / rip6 / e6, d.ex.acl6, d.ex.pool6. Ish holati: i.v6d, d.nd6, d.ll6.
-import { sendFrame, localRx, isOn, isHost, l4, ifBw, tunSrc, portKind, l2port } from './engine.js';
+import { sendFrame, localRx, isOn, isHost, l4, ifBw, tunSrc, portKind, l2port, passPeer } from './engine.js';
 import { trunking, vlanAllowed, vlanOn, stpBlocked, peerPort, syslog, bundleOf } from './control.js';
 import { isFr, frDlcis, frOwner, frPhys } from './wan.js';
 
@@ -59,6 +59,7 @@ export function segment6(i) {
   const recv = (q, tag) => {
     const o = q.dev, k = o.id + '|' + q.name + '|' + tag; if (seen.has(k) || !isOn(o)) return; seen.add(k);
     if ((o.type === 'switch' || q.esw) && !q.routed) { const v = trunking(q) ? tag ?? q.nativeVlan : tag == null ? q.accessVlan : null; if (v != null && vlanOn(o, v) && !stpBlocked(q, v)) flood(o, v, q); return; }
+    if (o.pass) { const p = passPeer(q); if (p && p.link) send(p, tag); return; }
     if (o.type === 'hub' || o.type === 'ap' || o.type === 'sniffer') { for (const p of o.ifaces.values()) if (p !== q && p.link) send(p, tag); return; }
     const b = bundleOf(q), m = b && b.virt && b.virt.routed ? b.virt : tag != null ? [...(o.subifs || new Map()).values()].find(s => s.parent === q && s.vid === tag) : [...(o.subifs || new Map()).values()].find(s => s.parent === q && s.native) || q; if (m && m !== i) out.push(m);
   };

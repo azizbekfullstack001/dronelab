@@ -1,6 +1,6 @@
 // Kommutator va routerning boshqaruv tekisligi: DTP, EtherChannel, STP, VTP, port-security, err-disable,
 // DHCP snooping / ARP inspection, HSRP. Konfiguratsiya i.x va d.ex da (saqlanadi), ish holati alohida maydonlarda.
-import { ip2n, sameNet, validMask, isOn, shortIf, sendFrame, isL3 } from './engine.js';
+import { ip2n, sameNet, validMask, isOn, shortIf, sendFrame, isL3, passPeer } from './engine.js';
 import { toSyslog } from './services.js';
 
 export const peerPort = p => p && p.link ? (p.link.a === p ? p.link.b : p.link.a) : null;
@@ -64,7 +64,7 @@ const runsStp = (sw, v) => managed(sw) && isOn(sw) && vlanOn(sw, v) && !((sw.ex.
 // port ulangan segment: to'g'ridan-to'g'ri yoki hub(lar) orqali yetib boriladigan boshqa switch portlari
 function segment(p, v) {
   const net = p.dev.net, out = new Set([p]), seen = new Set(), q = [peerPort(p)];
-  const add = r => { if (!r) return; if (r.dev.type === 'switch') { if (runsStp(r.dev, v) && carries(r, v)) out.add((bundleOf(r) || { lead: r }).lead); return; } if (r.dev.type !== 'hub' || !isOn(r.dev) || seen.has(r.dev)) return; seen.add(r.dev); for (const o of r.dev.ifaces.values()) if (o !== r && o.link && net.linkUp(o.link)) add(peerPort(o)); };
+  const add = r => { if (!r) return; if (r.dev.type === 'switch') { if (runsStp(r.dev, v) && carries(r, v)) out.add((bundleOf(r) || { lead: r }).lead); return; } if (r.dev.type !== 'hub' || !isOn(r.dev) || seen.has(r.dev)) return; seen.add(r.dev); if (r.dev.pass) { seen.delete(r.dev); const o = passPeer(r); if (o && o.link && !seen.has(o.link)) { seen.add(o.link); add(peerPort(o)); } return; } for (const o of r.dev.ifaces.values()) if (o !== r && o.link && net.linkUp(o.link)) add(peerPort(o)); };
   q.forEach(add); return [...out];
 }
 export function stp(net, v) {

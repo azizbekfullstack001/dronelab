@@ -17,7 +17,7 @@ export class CmdShell {
   prompt() { return this.rem ? this.rem.prompt() : this.busy ? '' : `C:\\Users\\${USER(this.dev)}>`; }
   out(t) { this.log += t + '\n'; }
   title() { return (this.dev.type === 'server' ? 'Administrator: ' : '') + 'Command Prompt'; }
-  complete(v) { const c = ['ipconfig', 'ping', 'tracert', 'netsh', 'arp', 'telnet', 'ssh', 'cls', 'hostname', 'help', 'nslookup', 'exit', 'ver', 'whoami'].filter(x => x.startsWith(v.toLowerCase())); return c.length === 1 ? c[0] + ' ' : v; }
+  complete(v) { const c = ['ipconfig', 'ping', 'tracert', 'netsh', 'arp', 'telnet', 'ssh', 'cls', 'hostname', 'help', 'systeminfo', 'nslookup', 'exit', 'ver', 'whoami'].filter(x => x.startsWith(v.toLowerCase())); return c.length === 1 ? c[0] + ' ' : v; }
   adapter() {
     const i = nic(this.dev), d = this.dev, up = i.link && this.net.linkUp(i.link);
     if (!up) return `\nEthernet adapter Ethernet:\n\n   Media State . . . . . . . . . . . : Media disconnected\n   Connection-specific DNS Suffix  . :\n`;
@@ -38,6 +38,7 @@ export class CmdShell {
     if (c === 'cls') { this.log = ''; return; }
     if (c === 'exit') { this.hooks.exit && this.hooks.exit(); return; }
     if (c === 'hostname') return this.out(d.name);
+    if (c === 'systeminfo') return this.out(`\nHost Name:                 ${d.name}\nOS Name:                   Microsoft Windows ${d.type === 'server' ? 'Server 2022 Standard' : '10 Pro'}` + (d.ex && d.ex.hw || '\nSystem Type:               x64-based PC\n'));
     if (c === 'whoami') return this.out(`${d.name.toLowerCase()}\\${USER(d).toLowerCase()}`);
     if (c === 'ver') return this.out('\nMicrosoft Windows [Version 10.0.19045.3803]\n');
     if (c === 'help' || c === '/?') return this.out(`\nTarmoq buyruqlari:\n  ipconfig [/all | /release | /renew]   IP sozlamalarini ko'rish\n  netsh interface ip set address "Ethernet" static IP MASKA [SHLYUZ]\n  netsh interface ip set address "Ethernet" dhcp\n  netsh interface ip set dns "Ethernet" static IP\n  netsh interface ip show config\n  ping [-n soni] MANZIL                 aloqani tekshirish\n  tracert MANZIL                        marshrutni kuzatish\n  arp -a                                ARP jadvali\n  nslookup NOM                          DNS so'rovi\n  cls · hostname · whoami · ver · exit\n`);

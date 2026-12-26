@@ -1,16 +1,20 @@
 // Ketma-ket amaliy mashg'ulotlar: har biri — nazariya, qadamlar (tushuntirish + aniq buyruqlar), avtomatik tekshiruv.
 // Qadamlar faqat tartib bilan tekshiriladi va bajarilgani bajarilganligicha qoladi (kabelni uzib-ulash jarayonni boshidan boshlamaydi).
-import { nic, port, applyConfig } from '../net/engine.js';
+import { nic, port, applyConfig, installModule, isOn, poeFeed } from '../net/engine.js';
 import { IOS, blank } from '../net/ios.js';
+import { clean as cleanBuild, summary, FANS } from './serverparts.js';
 
 const C = s => `<code>${s}</code>`;
 // ---- tarmoq holatini tayyorlash ----
 const KEEP = l => (l.a.dev.name === 'SW2' && l.b.dev.name === 'R2') || (l.a.dev.name === 'R2' && l.b.dev.name === 'SW2');
 function clean(net) {
-  const bn = new Set(((net.extra.build || {}).slots || []).map(x => x.name));      // o'zingiz qurgan server xonasi jihozlari mashg'ulot bilan o'chmaydi
+  const bn = new Set([...((net.extra.build || {}).slots || []), ...((net.extra.wall || {}).items || []).filter(x => x.pid !== 'roz2')].map(x => x.name));      // o'zingiz qurgan server xonasi jihozlari mashg'ulot bilan o'chmaydi
   for (const l of net.links.slice()) if (!KEEP(l) && !bn.has(l.a.dev.name) && !bn.has(l.b.dev.name)) net.unlink(l);
   for (const d of net.devices) {
     if (bn.has(d.name)) continue;
+    if (d.type === 'pc' && nic(d).kind === 'wireless') {        // mashg'ulotlar kabel bilan: Wi-Fi adapter yechilib, do'kon stoliga qaytadi
+      installModule(d, 'PT-HOST-NM-1CFE', true); delete d.hostNic; const B = net.extra.build; if (B) { B.nics = (B.nics || []).filter(x => x.dev !== d.name); (B.inv ||= []).push({ id: B.seq = (B.seq || 0) + 1, pid: 'pcen15', open: true }); }
+    }
     if (d.type === 'pc' || d.type === 'server') { const i = nic(d); Object.assign(i, { ip: '', mask: '' }); d.gateway = ''; d.dns = ''; d.dhcp = false; d.arp.clear(); }
     if (d.type === 'switch' || d.type === 'router') { applyConfig(d, blank(d)); d.saved = null; d.cli = null; d.cliLog = ''; d.arp && d.arp.clear(); if (d.macTable) d.macTable.length = 0; }
   }
@@ -29,11 +33,16 @@ const D = (net, n) => net.byName(n);
 const built = (n, pre) => ((n.extra.build || {}).slots || []).filter(x => !pre || x.name.startsWith(pre));
 const bdev = (n, pre) => built(n, pre).map(x => n.byName(x.name)).filter(Boolean);
 const bLinked = (n, preA, preB) => n.links.some(l => { if (!n.cableOk(l)) return false; const a = l.a.dev.name, b = l.b.dev.name; return (a.startsWith(preA) && b.startsWith(preB) && built(n, preA).some(x => x.name === a) && built(n, preB).some(x => x.name === b)) || (a.startsWith(preB) && b.startsWith(preA) && built(n, preB).some(x => x.name === a) && built(n, preA).some(x => x.name === b)); });
-const ownedPre = (n, pre) => ((n.extra.build || {}).inv || []).some(i => (i.pid || '').length && ({ RTR: /^r\d/, SW: /^s\d/, SRV: /^srv/ })[pre].test(i.pid)) || built(n, pre).length > 0;
+// yig'ish stolidagi yoki allaqachon yig'ib bo'lingan serverlardan biri shartga mosmi
+const anySrv = (n, ok) => { const b = n.extra.build || {}; return [b.bench, ...Object.values(b.own || {})].some(x => { const q = cleanBuild(x); return !!q.ch && ok(q, summary(q)); }); };
+const ownedPre = (n, pre) => ((n.extra.build || {}).inv || []).some(i => (i.pid || '').length && ({ RTR: /^r\d/, SW: /^s\d/, SRV: /^(srv|own)/ })[pre].test(i.pid)) || built(n, pre).length > 0;
 
 const linked = (net, a, pa, b, pb) => { const p = port(D(net, a), pa), l = p && p.link; if (!l || !net.cableOk(l)) return false; const q = l.a === p ? l.b : l.a; return q.dev.name === b && q.name === pb; };
 const ipIs = (net, n, a) => nic(D(net, n)).ip === a && nic(D(net, n)).mask === '255.255.255.0';
 const pinged = (net, k) => !!(net.extra.pings || {})[k];
+const cab = (n, id) => built(n).filter(x => x.r === id && x.secured).map(x => x.name);     // devor shkafiga o'rnatilgan jihozlar
+const cams = n => ((n.extra.wall || {}).items || []).filter(w => /^cam/.test(w.pid) && !w.s && n.byName(w.name)), onCam = (n, f) => cams(n).some(w => f(n.byName(w.name), w));      // o'zingiz o'rnatgan kameralar
+const poeDev = n => built(n).map(x => n.byName(x.name)).filter(d => d && (d.poe && d.type === 'switch' || d.sku === 'PoE Injector'));
 const failed = (net, k) => !!(net.extra.fails || {})[k];
 const sent = (net, k) => !!(net.extra.sent || {})[k];
 const con = (net, pc, sw) => { const p = D(net, pc).rs232, l = p && p.link; if (!l || !net.cableOk(l)) return false; const q = l.a === p ? l.b : l.a; return q.dev.name === sw; };
@@ -148,6 +157,48 @@ export const LESSONS = [
       { t: `Router sozlash: ${C('interface')} ga ${C('ip address 192.168.50.1 255.255.255.0')} va ${C('no shutdown')}`, ex: "Shkafga qarab <kbd>C</kbd> → router konsoli. Cisco ISR 4321 va 4331 da port <code>GigabitEthernet0/0/0</code>, 2951 da <code>GigabitEthernet0/0</code> (switchga ulangan port).", cmd: ['no', '', 'enable', 'configure terminal', 'interface GigabitEthernet0/0/0', 'ip address 192.168.50.1 255.255.255.0', 'no shutdown', 'end'], ck: n => bdev(n, 'RTR').some(d => [...d.ifaces.values()].some(i => i.ip === '192.168.50.1')) },
       { t: `Server IP: ${C('192.168.50.10')} / 255.255.255.0, shlyuz ${C('192.168.50.1')}`, ex: "Shkafga qarab <kbd>C</kbd> → serverning KVM konsoli.", cmd: ['netsh interface ip set address "Ethernet" static 192.168.50.10 255.255.255.0 192.168.50.1'], ck: n => bdev(n, 'SRV').some(d => nic(d).ip === '192.168.50.10') },
       { t: `Serverdan routerga ${C('ping 192.168.50.1')}`, ex: "Javob kelsa — jihozlaringiz to'g'ri o'rnatilgan, kabellar ulangan va sozlangan.", cmd: ['ping 192.168.50.1'], ck: n => Object.keys(n.extra.pings || {}).some(k => built(n, 'SRV').some(x => k === x.name + '>192.168.50.1')) }
+    ]
+  }
+  ,
+  {
+    id: 'L9', title: "Qavatlararo tarmoq: 1-qavatni server xonasiga ulash",
+    intro: `Bino bir necha qavatdan iborat: har qavatdagi xonalarning o'z <b>kommutatori</b> devor shkafida turadi, ulardan <b>uplink</b> kabeli zinapoya yonidagi kabel lotogi orqali server xonasidagi asosiy kommutatorga (SW2) boradi. Bu mashg'ulotda 1-qavatdagi <b>114 — Dasturlash xonasi</b>ni tarmoqqa ulaysiz: kommutatorni sotib olib, qo'lda pastga olib tushasiz, shkafga o'rnatasiz, kompyuterlarni ulaysiz va server bilan aloqani tekshirasiz.`,
+    setup: net => rooms(net),
+    steps: [
+      { t: `215-xonadagi do'kondan kommutator (switch) sotib oling`, ex: "Server xonasidagi <b>Do'kon</b> ga qarab <kbd>E</kbd> → <b>Kommutatorlar</b>. Cisco Catalyst 2960 yetarli.", ck: n => ownedPre(n, 'SW') },
+      { t: `Kommutatorni 1-qavatdagi <b>114-xona devor shkafi</b>ga o'rnating va mahkamlang`, ex: "Stoldagi qutini oching (ombur o'zi tanlanadi). Qurilma qo'lingizda: xonaning orqa eshigidan yo'lakka chiqing, yo'lak oxiridagi yashil <b>ZINAPOYA</b> belgisidan pastga — <b>1-qavat</b>ga tushing. 114-xonada eshik yonidagi devor shkafiga qarang: yashil joy ko'rinadi → <kbd>E</kbd>, so'ng gaykalar, qisqich va vintlar.", ck: n => built(n, 'SW').some(x => x.r === 'cab114' && x.secured) },
+      { t: `${C('PC11')} va ${C('PC12')} ni shu kommutatorga ulang (to'g'ri kabel)`, ex: "Kabel stendidan kabel oling (215-xona yoki 214-xona), kompyuter tizim blokining orqasidagi portga va shkafdagi kommutatorning bo'sh FastEthernet portiga ulang.", ck: n => ['PC11', 'PC12'].every(pc => { const l = nic(D(n, pc)).link; if (!l || !n.cableOk(l)) return false; const q = l.a.dev.name === pc ? l.b.dev.name : l.a.dev.name; return cab(n, 'cab114').includes(q); }) },
+      { t: `Uplink: 114-xona kommutatori ↔ server xonasidagi ${C('SW2')}`, ex: "Kesishgan (yoki «Avto») kabelni kommutatorning <code>GigabitEthernet0/1</code> portiga ulang, kabelni qo'lda ushlagancha zinapoyadan 2-qavatga chiqing va 215-xonadagi server shkafiga (SW2) qarab <kbd>E</kbd> → bo'sh port. Kabel yurgan yo'lingiz bo'ylab — zinapoyadan yotadi.", ck: n => n.links.some(l => n.cableOk(l) && ((cab(n, 'cab114').includes(l.a.dev.name) && l.b.dev.name === 'SW2') || (cab(n, 'cab114').includes(l.b.dev.name) && l.a.dev.name === 'SW2'))) },
+      { t: `IP: PC11 — ${C('192.168.10.111')}, PC12 — ${C('192.168.10.112')} (maska 255.255.255.0)`, ex: "Kompyuterga o'tiring → IP Configuration (yoki Command Prompt'da <code>netsh</code>).", cmd: ['netsh interface ip set address "Ethernet" static 192.168.10.111 255.255.255.0'], ck: n => ipIs(n, 'PC11', '192.168.10.111') && ipIs(n, 'PC12', '192.168.10.112') },
+      { t: `PC11 dan server xonasidagi Server0 ga ${C('ping 192.168.10.10')}`, ex: "Paket yo'li: PC11 → 114-xona kommutatori → kabel lotogi → SW2 (215-xona) → Server0. Javob kelsa, qavatlararo tarmoq ishlayapti. Xohlasangiz xuddi shunday 3-qavatdagi 314-xonani ham ulang.", cmd: ['ping 192.168.10.10'], ck: n => pinged(n, 'PC11>192.168.10.10') }
+    ]
+  },
+  {
+    id: 'L8', title: "Serverni 0 dan yig'ish",
+    intro: `Server oddiy kompyuterdan ishonchliligi bilan farq qiladi: xotirasi xatoni o'zi tuzatadi (<b>ECC</b>), disklari <b>RAID</b>da turadi, quvvat bloki va ventilyatori zaxira bilan qo'yiladi. Bu mashg'ulotda uni bo'sh korpusdan boshlab o'zingiz yig'asiz. Dastur har bir qismning mosligini tekshiradi, narxini va parametrlarini hisoblab boradi.`,
+    setup: net => { },
+    steps: [
+      { t: `Yig'ish stolida korpus va ona platani o'rnating`, ex: "215-xona, OXU yozuvi ostidagi <b>Server yig'ish stoli</b> ga qarab <kbd>E</kbd>. Avval korpus (1U yoki 2U), keyin ona plata: protsessor soketi va xotira turi shunga bog'liq.", ck: n => anySrv(n, b => b.mb) },
+      { t: `Protsessor, termopasta va sovutgichni qo'ying`, ex: "Protsessor soketi platanikiga teng bo'lishi kerak. Termopastani sovutgichdan oldin surting.", ck: n => anySrv(n, (b, S) => S.sockets > 0 && b.cpu.every((x, i) => !x || (b.paste[i] && b.cool[i]))) },
+      { t: `Kamida 32 GB ECC xotira o'rnating`, ex: "Xeon Scalable platasiga RDIMM, kichik platasiga UDIMM mos keladi. Ikkita modul bitta moduldan tezroq ishlaydi.", ck: n => anySrv(n, (b, S) => S.ram >= 32) },
+      { t: `Disklarni qo'ying va RAID 1, 5, 6 yoki 10 ni tanlang`, ex: "SAS disklar uchun «Kartalar» bosqichidan RAID kontroller ham qo'ying.", ck: n => anySrv(n, (b, S) => S.lose > 0) },
+      { t: `4 ta ventilyator, 2 ta quvvat bloki va hamma kabelni ulang`, ex: "Ikkinchi quvvat bloki zaxira: bittasi kuysa ham server o'chmaydi.", ck: n => anySrv(n, (b, S) => S.fans === FANS && S.redundant && b.cab.atx && b.cab.eps && b.cab.data && b.cab.fan) },
+      { t: `Serverni yoqing va POST sinovidan o'tkazing`, ex: "Xato chiqsa, ekran ostida sababi va qaysi bosqichda tuzatish yoziladi. O'tgach parametrlar va narx jadvali ochiladi.", ck: n => anySrv(n, b => b.ok) },
+      { t: `Serverni 42U shkafga o'rnating va mahkamlang`, ex: "«Serverni olish» tugmasidan keyin server qo'lingizda bo'ladi. Shkafda pastroq joyni tanlang. So'ng shkafga qarab <kbd>C</kbd> → KVM konsolda <code>systeminfo</code> yozsangiz, o'zingiz qo'ygan qismlar ko'rinadi.", ck: n => ((n.extra.build || {}).slots || []).some(x => /^own/.test(x.pid || '') && x.secured) }
+    ]
+  },
+  {
+    id: 'L10', title: "Videokuzatuv: kamera o'rnatish va yozib olish",
+    intro: `IP kamera — tarmoqdagi oddiy qurilma: unga <b>kabel</b>, <b>quvvat</b> va <b>IP manzil</b> kerak. Quvvat alohida simsiz, o'sha tarmoq kabelining o'zidan keladi (<b>PoE</b>, IEEE 802.3af). Kamera tasvirni kommutator orqali server yoki NVR ga yuboradi, u esa diskka yozadi. Bu mashg'ulotda kamerani narvonda turib o'rnatasiz, kabelini devor bo'ylab kabel-kanalda tortasiz va yozuvni arxivdan ko'rasiz.`,
+    setup: net => { rooms(net); if (net.extra.cctv) delete net.extra.cctv.arx; },
+    steps: [
+      { t: `215-xonadagi do'kondan IP kamera sotib oling`, ex: "<b>Do'kon</b> → <b>Videokuzatuv</b>. Yo'lakka silindr kamera, xonaga gumbazli kamera mos. Aylanadigan (PTZ) kamerani kuzatuv oynasidan burish mumkin.", ck: n => ((n.extra.build || {}).inv || []).some(i => /^cam/.test(i.pid || '')) || cams(n).length > 0 },
+      { t: `Narvonni kamera joyiga qo'ying, chiqib kamerani mahkamlang`, ex: "Narvon har qavatda zinapoya yonidagi yo'lakda turadi: <kbd>E</kbd> bilan oling. Yo'lak, xona va zinapoyalarda kamera joylari bor, ular narvon qo'lingizda bo'lganda ko'rinadi. Narvonni qo'yib, stoldan kamerani oling, qaytib <kbd>E</kbd> bilan yuqoriga chiqing: teshik, dyubel, montaj qutisi, keyin kamera.", ck: n => cams(n).length > 0 },
+      { t: `Shkafga PoE kommutator (yoki injektor) o'rnatib, uni ${C('SW2')} ga ulang`, ex: "SW2 oddiy kommutator: u kabelga quvvat bermaydi. Do'kondan <b>TL-SG105PP</b> yoki boshqa PoE kommutatorni oling, 42U shkafga o'rnating va to'g'ri yoki «Avto» kabel bilan SW2 ga ulang.", ck: n => poeDev(n).some(d => n.links.some(l => n.linkUp(l) && [l.a, l.b].some(p => p.dev === d) && [l.a, l.b].some(p => p.dev.name === 'SW2'))) },
+      { t: `Kamera kabelini PoE portga ulang`, ex: "Kabelning bir uchini PoE portga, ikkinchisini narvonda turib kameraga ulang. Kabel polda yotmaydi: devor bo'ylab plastik kabel-kanalda o'tadi. Yo'l 100 m dan uzun bo'lsa, o'rtasiga PoE uzaytirgich qo'yiladi (<b>Kabellar</b> oynasi).", ck: n => onCam(n, d => isOn(d) && !!nic(d).link && !!poeFeed(nic(d)) && n.linkUp(nic(d).link)) },
+      { t: `Kameraga ${C('192.168.10.x')} tarmog'idan IP bering va ko'rish burchagini sozlang`, ex: "Kameraga qarab <kbd>E</kbd>. «Bo'sh manzilni taklif qilish» band bo'lmagan IP ni topadi, maska 255.255.255.0.", ck: n => onCam(n, d => /^192\.168\.10\.\d+$/.test(nic(d).ip || '') && nic(d).mask === '255.255.255.0') },
+      { t: `Yozuv qurilmasini tanlang va birinchi kadr yozilishini kuting`, ex: "Shu oynada <b>Server0</b> ni tanlang. Kamera serverga yetib borsa, bir necha soniyada yozuv boshlanadi. Harakat sezilganda kadrlar alohida belgilanadi.", ck: n => onCam(n, (d, w) => !!w.rec && !!w.rn) },
+      { t: `Serverda kuzatuv markazini ochib, arxivni ko'ring`, ex: "Server shkafiga qarab <kbd>C</kbd> → <b>Videokuzatuv</b> → <b>Arxiv</b>. Tarmoqdagi istalgan kompyuterning ish stolidan ham ochsa bo'ladi.", ck: n => !!(n.extra.cctv || {}).arx }
     ]
   }
 ];

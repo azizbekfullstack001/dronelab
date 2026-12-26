@@ -11,7 +11,7 @@ New-Item -ItemType Directory -Path $out | Out-Null
 $dirs = 'css','js','img','models','vendor','fonts'
 foreach ($d in $dirs) {
   robocopy (Join-Path $root $d) (Join-Path $out $d) /E /NFL /NDL /NJH /NJS /NP `
-    /XF 'happy-student-with-backpack.zip' (Join-Path $root 'models\student\model.glb') | Out-Null
+    /XF 'happy-student-with-backpack.zip' 'person.glb' 'human3D.glb' 'person.js' 'motion.js' (Join-Path $root 'models\student\model.glb') | Out-Null
 }
 Copy-Item (Join-Path $root '*.html') $out
 Copy-Item $keepCfg (Join-Path $out '_headers')

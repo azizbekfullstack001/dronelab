@@ -23,7 +23,7 @@ function drawTag(s, txt) {
 
 export class RemotePlayers {
   // factory: har bir ishtirokchi uchun yangi { root, byName } (labning o'z odam modeli) qaytaradi
-  constructor(scene, factory, opts = {}) { this.scene = scene; this.factory = factory; this.map = new Map(); this.ik = !!opts.ik; this.arm = opts.arm || { one: { up: 0.62, fo: 0.95, in: 0.2 }, two: { up: 0.75, fo: 1.0, in: 0.1 } }; }
+  constructor(scene, factory, opts = {}) { this.scene = scene; this.factory = factory; this.map = new Map(); this.ik = !!opts.ik; this.terrain = opts.terrain || null; this.arm = opts.arm || { one: { up: 0.62, fo: 0.95, in: 0.2 }, two: { up: 0.75, fo: 1.0, in: 0.1 } }; }
   ensure(nick) {
     let r = this.map.get(nick); if (r) return r;
     const holder = new THREE.Group(), tag = makeTag(nick); tag.position.y = 1.92; holder.add(tag); holder.visible = false; this.scene.add(holder);
@@ -32,16 +32,17 @@ export class RemotePlayers {
   }
   load(r) {
     r.tries++;
-    Promise.resolve().then(() => this.factory()).then(m => {
+    Promise.resolve().then(() => this.factory(r.nick)).then(m => {
       if (this.map.get(r.nick) !== r) return;
       const a = new AvatarStudent(this.scene); a.height = 1.76; a.loadFrom(m); a.sitDrop = 0.17; if (this.ik) a.armSwing = 0.5; else { a.keepArmRest = true; a.armSwing = 0.08; } a.root.visible = false; r.a = a; r.ready = true;
+      if (this.terrain) { const T = this.terrain, p = a.root.position; a.groundAt = (x, z) => T.groundAt(x, z, p.y + 0.35, false); a.onStairs = () => T.onFlight(p.x, p.z); a.snapFoot = (x, z) => T.snapTread(x, z); }      // do'st ham pog'onalarga birma-bir qadam bosadi
     }).catch(e => { console.warn('remote avatar:', e); if (this.map.get(r.nick) === r && r.tries < 5) setTimeout(() => this.map.get(r.nick) === r && this.load(r), 2500 * r.tries); });
   }
   set(nick, p) {
     const r = this.ensure(nick), g = r.tgt;
     g.x = p.x; g.y = p.y || 0; g.z = p.z; g.ry = p.ry || 0; g.sp = p.sp || 0; g.sit = p.sit || 0; g.lean = p.lean || 0; g.hr = p.hr || null; g.hl = p.hl || null; g.gr = p.gr != null ? p.gr : 0.8; g.txt = p.txt || ''; g.pr = p.pr || ''; g.col = p.col != null ? p.col : 0x2563eb;
     if (!r.seen) { r.pos.set(g.x, g.y, g.z); r.ry = g.ry; r.seen = true; }
-    r.t = performance.now(); r.absent = 0;
+    r.t = performance.now(); r.absent = 0; r.clk ??= 0; const b = r.buf ||= [], l = b[b.length - 1], t = r.clk; if (l && Math.hypot(g.x - l.x, g.z - l.z) > 2.5) b.length = 0; if (l && t - l.t < 0.004) b.pop(); b.push({ t, x: g.x, y: g.y, z: g.z }); if (b.length > 12) b.shift();
   }
   // presence ro'yxati: ro'yxatdan chiqqan ishtirokchi 15 soniya kutiladi (tarmoq titrashida modelni yo'qotib qo'ymaslik uchun)
   prune(names) {
@@ -61,8 +62,9 @@ export class RemotePlayers {
     dt = Math.min(dt, 0.1);
     for (const r of this.map.values()) {
       if (!r.seen) continue;
-      const g = r.tgt, px = r.pos.x, pz = r.pos.z, k = Math.min(1, dt * 10);
-      r.pos.x += (g.x - r.pos.x) * k; r.pos.z += (g.z - r.pos.z) * k; r.pos.y += (g.y - r.pos.y) * k;
+      const g = r.tgt, px = r.pos.x, pz = r.pos.z;
+      // joylashuv 0,16 s kechikish bilan ikki xabar orasida bir tekis siljiydi: tezlik sakramaydi, qadamlar tabiiy chiqadi
+      r.clk = (r.clk || 0) + dt; const B = r.buf || [], at = r.clk - 0.16; let i = B.length - 1; while (i > 0 && B[i].t > at) i--; const p = B[i], q = B[i + 1]; if (p) { const u = q && q.t > p.t ? Math.max(0, Math.min(1, (at - p.t) / Math.min(q.t - p.t, 0.25))) : 0, e = Math.min(1, dt * 30); r.pos.x += ((q ? p.x + (q.x - p.x) * u : p.x) - r.pos.x) * e; r.pos.y += ((q ? p.y + (q.y - p.y) * u : p.y) - r.pos.y) * e; r.pos.z += ((q ? p.z + (q.z - p.z) * u : p.z) - r.pos.z) * e; }
       let d = g.ry - r.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); r.ry += d * Math.min(1, dt * 10);
       const moved = Math.hypot(r.pos.x - px, r.pos.z - pz);
       r.holder.visible = true; r.holder.position.copy(r.pos); drawTag(r.tag, g.txt);

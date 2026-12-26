@@ -1,4 +1,5 @@
 import { sfx } from './audio.js';
+import { cleanHtml } from './clean.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -18,7 +19,7 @@ export function el(tag, attrs = {}, ...kids) {
 let toastBox;
 export function toast(msg, kind = 'info', ms = 3200) {
   if (!toastBox) { toastBox = el('div', { class: 'toasts' }); document.body.append(toastBox); }
-  const t = el('div', { class: 'toast ' + kind, html: msg });
+  const t = el('div', { class: 'toast ' + kind }, cleanHtml(msg, { cls: true }));
   toastBox.append(t);
   if (kind === 'ok') sfx.success(); else if (kind === 'err') sfx.error(); else if (kind === 'warn') sfx.warn(); else sfx.click();
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, ms);
@@ -31,8 +32,8 @@ export function safetyAlert({ title, body, fix, onFix, fixLabel = "Ko'rsat" }) {
   const box = el('div', { class: 'safety' },
     el('div', { class: 'safety-head' }, el('span', {}, '⚠ Xavfsizlik rejimi xatoni ushladi'), el('button', { class: 'x', onclick: () => box.remove() }, '×')),
     el('h4', {}, title),
-    el('p', { html: body }),
-    fix ? el('p', { class: 'fix', html: '<b>Tuzatish:</b> ' + fix }) : null,
+    el('p', {}, cleanHtml(body, { cls: true })),
+    fix ? el('p', { class: 'fix' }, cleanHtml('<b>Tuzatish:</b> ' + fix, { cls: true })) : null,
     onFix ? el('button', { class: 'btn sm', onclick: () => { onFix(); box.remove(); } }, fixLabel) : null,
     el('p', { class: 'muted small' }, "Xavfsizlik rejimi yoqilgan, shuning uchun hech narsa buzilmadi. Haqiqiy hayotda bu qism kuyib ketgan bo'lardi.")
   );

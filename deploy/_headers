@@ -1,5 +1,12 @@
 # Netlify keshlash qoidalari. HTML, JS va CSS har safar yangilanganini tekshiradi (Netlify standarti),
 # og'ir fayllar esa brauzerda saqlanadi: trafik kamayadi, sahifa tezroq ochiladi.
+# Xavfsizlik: begona sayt sahifani ramkaga ololmaydi, sahifadagi kod faqat o'z saytimiz va Supabase bilan gaplashadi.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co; worker-src 'self' blob:; frame-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'
 /models/*
   Cache-Control: public, max-age=86400
 /img/*

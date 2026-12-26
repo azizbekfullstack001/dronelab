@@ -24,7 +24,7 @@ a { color: inherit; }
 .nav a::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 2px; height: 2px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform .25s; }
 .nav a:hover, .nav a.on { color: var(--ink); } .nav a:hover::after, .nav a.on::after { transform: scaleX(1); }
 .snd { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; margin-left: 8px; border: 1.5px solid var(--ink); background: transparent; color: var(--ink); font: 600 14px var(--f); cursor: pointer; transition: background .2s, color .2s; }
-.snd:hover { background: var(--ink); color: #fff; }
+.snd:hover { background: var(--ink); color: #fff; } @media (max-width: 1640px) { .snd span { display: none; } .snd { padding: 0 10px; margin-left: 0; } } .snd { border-width: 1px; border-color: var(--line); border-radius: 11px; }
 .snd svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .snd .spk { fill: currentColor; }
 .snd[aria-pressed="false"] .w1, .snd[aria-pressed="false"] .w2 { opacity: .25; }
@@ -74,13 +74,13 @@ h2.big { font-size: clamp(44px, 6.4vw, 104px); }
 .labs a:hover::after { transform: translateX(4px); background-color: #fff; }
 #robot .labs a:hover b { color: var(--orange); }
 
-.dark { background: var(--pcb); color: #e7f2ec; }
-.dark .lead, .dark .read, .dark .labs span { color: #9fb9ad; }
-.dark .read b { color: #fff; }
-.dark .labs a { border-bottom-color: rgba(231, 242, 236, .16); }
-.dark .labs a:hover b { color: #46e08a; }
-.dark .labs a::after { filter: invert(1); }
-.dark :focus-visible { outline-color: #46e08a; }
+.sec.dark { background: var(--pcb); color: #e7f2ec; }
+.sec.dark .lead, .sec.dark .read, .sec.dark .labs span { color: #9fb9ad; }
+.sec.dark .read b { color: #fff; }
+.sec.dark .labs a { border-bottom-color: rgba(231, 242, 236, .16); }
+.sec.dark .labs a:hover b { color: #46e08a; }
+.sec.dark .labs a::after { filter: invert(1); }
+.sec.dark :focus-visible { outline-color: #46e08a; }
 
 /* 5. Darslar */
 .plan { padding: 120px var(--pad) 110px; background: var(--white); }
@@ -142,3 +142,15 @@ h2.big { font-size: clamp(44px, 6.4vw, 104px); }
 @keyframes zvIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes zvBar { to { transform: none; } }
 @media (max-width: 560px) { .mark { font-size: 15px; } .snd { padding: 0 8px; } }
+/* tungi rejim: bu sarlavha och rangli, laboratoriyalardagi qora panel kabi qayta teskari qilinmaydi */
+html.dark:not(.owndark) #top.top { filter: none; }
+html.dark:not(.owndark) .sec.dark { filter: invert(1) hue-rotate(180deg); }
+html.dark:not(.owndark) .sec.dark :is(canvas, img, svg, video) { filter: none; }
+/* telefon: bitta qatorda nom, til, mavzu, hisob va menyu tugmasi */
+@media (max-width: 760px) {
+  .top { gap: 5px; } .top .mark { flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: 15px; } .top .mark b, .top .snd { display: none; }
+  .top .home-auth { gap: 5px; margin-right: 0; flex: none; } .top .prefs { margin-right: 0; gap: 5px; } .top .pf-lang button { min-width: 27px; padding: 0 3px; font-size: 11px; }
+  .top .auth-chip { height: 36px; min-height: 0; padding: 0 7px 0 5px; font-size: 13px; } .top .auth-chip:not(:has(.cn)) { padding: 0 5px; } .top .auth-chip .nm { display: none; }
+  .top .nav-btn { flex: none; width: 38px; height: 36px; margin: 0; padding: 0; font-size: 0; background: linear-gradient(var(--ink), var(--ink)) center / 18px 2px no-repeat, linear-gradient(var(--ink), var(--ink)) center calc(50% - 6px) / 18px 2px no-repeat, linear-gradient(var(--ink), var(--ink)) center calc(50% + 6px) / 18px 2px no-repeat; }
+}
+@media (max-width: 420px) { .top .auth-chip:has(.cn) .av { display: none; } .top .auth-chip:has(.cn) .cn { border: 0; margin: 0; padding: 0 3px; } }

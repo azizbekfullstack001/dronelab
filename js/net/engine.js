@@ -63,7 +63,7 @@ export class Device {
     this.rs232 = M.rs232 ? { name: 'RS 232', link: null, dev: this, adminUp: true } : null;
     this.arp = new Map(); this.pending = []; this.pings = new Map(); this.ex = {}; this.virt = new Map();   // ex — qo'shimcha sozlamalar, virt — Loopback / Tunnel / Port-channel
     if (sk && sk.kinds) for (const [n, k] of Object.entries(sk.kinds)) { const i = this.ifaces.get(n); if (i) i.kind = k; }
-    this.poe = !!(sk && sk.poe); this.fw = !!(sk && sk.fw); this.power = true;
+    this.pass = !!(sk && sk.pass); this.needPoe = sk && sk.needPoe || ''; this.poe = !!(sk && sk.poe); this.fw = !!(sk && sk.fw); this.power = true;
     if (type === 'router' || type === 'switch') {
       this.hostname = M.base; this.enableSecret = ''; this.banner = ''; this.saved = null; this.consolePw = ''; this.vtyPw = '';
       this.cli = null; // ios.js yaratadi
@@ -126,6 +126,9 @@ export class Device {
 // 2-qatlam porti: switch porti yoki routerdagi HWIC-4ESW porti
 export const l2port = p => !p.routed && (p.dev.type === 'switch' || !!p.esw);
 
+// Auto-MDIX: rozetka, uzaytirgich, kamera va kichik gigabit kommutatorlar kabel turini o'zi moslaydi
+const autoX = p => !!(p.dev.pass || p.dev.needPoe || /^(PoE Injector|Media Converter|SG105|NVR)/.test(p.dev.sku || ''));
+
 // ---------------- tarmoq ----------------
 export class Network {
   constructor() {
@@ -147,7 +150,7 @@ export class Network {
     if (ka !== kb) return ka === 'eth' ? 'straight' : { fiber: 'fiber', coax: 'coax', phone: 'phone', serial: 'dce', iot: 'iot' }[ka] || 'straight';
     if (ka === 'iot') return 'iot'; if (ka === 'fiber') return 'fiber'; if (ka === 'coax') return 'coax'; if (ka === 'phone') return 'phone'; if (ka === 'serial') return 'dce';
     // kabel turi fizik: L3 switch'ning routed porti ham switch porti bo'lib qoladi; faqat uy routerining Internet porti — router porti
-    if ((a.x && a.x.mdix) || (b.x && b.x.mdix)) return 'straight';
+    if ((a.x && a.x.mdix) || (b.x && b.x.mdix) || autoX(a) || autoX(b)) return 'straight';
     const sw = p => (['switch', 'hub'].includes(p.dev.type) && p.name !== 'Internet') || !!p.esw || (p.dev.type === 'ipphone' && p.name === 'PC');
     return sw(a) !== sw(b) ? 'straight' : 'cross';
   }
@@ -168,10 +171,12 @@ export class Network {
     if (ka === 'async' || kb === 'async') return l.cable === 'octal' && (l.a.name === 'Console' || l.b.name === 'Console');
     if (ka === 'console' || kb === 'console') return l.cable === 'console' && (l.a.name === 'Console') !== (l.b.name === 'Console');
     if (ka !== kb || ck !== ka) return false;
-    return ka === 'eth' ? l.cable === this.correctCable(l.a, l.b) || !!(l.a.x.mdix || l.b.x.mdix) : true;
+    return ka === 'eth' ? l.cable === this.correctCable(l.a, l.b) || !!(l.a.x.mdix || l.b.x.mdix) || autoX(l.a) || autoX(l.b) : true;
   }
   linkUp(l) {
     if (!l || !this.cableOk(l) || l.cable === 'console' || l.cable === 'octal') return false;
+    if (l.a.dev.pass || l.b.dev.pass) { const c = this.channel(l); return !!c && c.links.every(x => this.cableOk(x)) && c.ends.every(p => p.adminUp && !p.errdis && isOn(p.dev)) && !(this.span && !this.span(c.links).up); }
+    if (this.span && l.cable !== 'wireless' && !this.span([l]).up) return false;      // span — kabel uzunligi (3D laboratoriya hisoblaydi)
     if (l.a.errdis || l.b.errdis || (l.a.x.speed && l.b.x.speed && l.a.x.speed !== l.b.x.speed)) return false;
     return l.a.adminUp && l.b.adminUp && isOn(l.a.dev) && isOn(l.b.dev);
   }
@@ -182,6 +187,11 @@ export class Network {
     if (!this.linkUp(l) || !lineOk(p)) return 'red';
     if (p.dev.type === 'switch' && !p.routed && l.cable !== 'wireless' && ((this.now() - l.upSince < 2.5 && !isEdge(p)) || anyBlocked(p))) return 'amber';
     return 'green';
+  }
+  // rozetka va patch-panel orqali o'tgan butun kanal: ikki haqiqiy uchi va kabellari; liniya oxiri bo'sh bo'lsa — null
+  channel(l) {
+    const links = [l], end = p => { for (let k = 0; k < 8; k++) { if (!p.dev.pass) return p; const r = passPeer(p); if (!r || !r.link || links.includes(r.link)) return null; links.push(r.link); p = r.link.a === r ? r.link.b : r.link.a; } return null; };
+    const a = end(l.a), b = a && end(l.b); return a && b ? { ends: [a, b], links } : null;
   }
   touchLink(l) { if (l) l.upSince = this.now(); }
   now() { return performance.now() / 1000; }
@@ -204,6 +214,7 @@ export class Network {
     if (!this.linkUp(l)) return false;
     const peer = l.a === port ? l.b : l.a, dt = this.hop();
     const f = { ...frame, id: ++this.seq, n: (frame.n || 0) + 1 };
+    if (this.span && l.cable !== 'wireless') { const s = this.span([l]); if (s.loss && Math.random() < s.loss) return true; }      // juda uzun kabel: kadrlarning bir qismi yo'qoladi
     if (f.n > 40 || this.queue.length > 6000) { if (this.time - (this._storm || -9) > 4) { this._storm = this.time; this.emit('log', "Broadcast storm: tarmoqda halqa (loop) bor va STP uni to'xtatmayapti"); this.emit('storm', port.dev); } return false; }
     this.inflight.push({ frame: f, from: port, to: peer, t0: this.time, t1: this.time + dt });
     this.schedule(dt, () => {
@@ -312,6 +323,7 @@ export function protoOf(f) {
 // ====================================================================
 function receive(dev, port, f) {
   if (!isOn(dev)) return;
+  if (dev.pass) { const q = passPeer(port); if (q && q.link) dev.net.transmit(q, f); return; }
   if (dev.type === 'sniffer') { (dev.cap = dev.cap || []).push({ t: dev.net.time, port: port.name, f }); if (dev.cap.length > 400) dev.cap.shift(); dev.net.emit('sniff', dev); }
   if (portKind(port) === 'usb') return;
   if (dev.type === 'switch' || port.esw) return f.pppoe && port.routed ? pppoeRx(dev, port, f) : switchRx(dev, port, f);
@@ -543,7 +555,22 @@ export const dynRoutes = d => (PROTOS.some(k => d[k]) ? dynTable(d.net).get(d) |
 // ====================================================================
 // quvvat: IP telefon — adapter yoki PoE switch porti orqali; qolganlar — quvvat tugmasi
 const poePeer = d => { const p = nic(d), l = p && p.link; if (!l) return false; const q = l.a === p ? l.b : l.a; return !!(q.dev.poe && q.adminUp && isOn(q.dev, true)); };
-export function isOn(d, noPoe) { if (d.power === false) return false; if (d.type === 'ipphone' && !noPoe) return !!(d.adapter || poePeer(d)); return true; }
+// devor ichidagi doimiy liniya: rozetka porti ↔ patch-paneldagi shu nomli port (rozetkaning ex.line — birinchi port raqami)
+export function passPeer(p) {
+  const d = p.dev, net = d.net; if (!d.pass) return null;
+  if (d.sku === 'Wall Outlet') { const pp = net.devices.find(x => x.sku === 'Wall Patch'), [r, n] = (d.ex.line || '').split('-'); return pp && r && pp.ifaces.get(`${r}-${+n + (p.name === 'Port 2' ? 1 : 0)}`) || null; }
+  const [r, n] = p.name.split('-'); for (const x of net.devices) { if (x.sku !== 'Wall Outlet' || !x.ex.line) continue; const [q, m] = x.ex.line.split('-'); if (q === r && (+n === +m || +n === +m + 1)) return x.ifaces.get(+n === +m ? 'Port 1' : 'Port 2'); } return null;
+}
+// kabel orqali quvvat: PoE kommutator, injektor yoki o'zi ham quvvat olayotgan uzaytirgichdan
+export function poeFeed(p, k = 0) {
+  const l = p && p.link; if (!l || k > 8 || !p.dev.net.cableOk(l)) return null; let q = l.a === p ? l.b : l.a;
+  for (let i = 0; i < 8 && q.dev.pass; i++) { const r = passPeer(q); if (!r || !r.link) return null; q = r.link.a === r ? r.link.b : r.link.a; }
+  const d = q.dev; if (d.power === false || q.adminUp === false) return null;
+  if (d.sku === 'PoE Injector') return q.name === 'PoE OUT' ? d : null;
+  if (d.sku === 'PoE Extender') return /^PoE OUT/.test(q.name) && poeFeed(d.ifaces.get('PoE IN'), k + 1) ? d : null;
+  return d.poe && d.type === 'switch' ? d : null;
+}
+export function isOn(d, noPoe) { if (d.power === false) return false; if (d.needPoe && !noPoe) return !!(d.adapter || poeFeed(d.ifaces.get(d.needPoe))); if (d.type === 'ipphone' && !noPoe) return !!(d.adapter || poePeer(d)); return true; }
 export function portKind(p) { return p.name === 'Console' || p.name === 'RS 232' ? 'console' : p.kind || 'eth'; }
 export const CABLE_KIND = { straight: 'eth', cross: 'eth', fiber: 'fiber', coax: 'coax', phone: 'phone', dce: 'serial', dte: 'serial', console: 'console', wireless: 'wireless', iot: 'iot', octal: 'async', usb: 'usb' };
 const kindOf = n => /^USB/.test(n) ? 'usb' : /^Async/.test(n) ? 'async' : /^Dot11/.test(n) ? 'dot11' : /^Serial/.test(n) ? 'serial' : /^Coaxial/.test(n) ? 'coax' : /^Modem|^Line/.test(n) ? 'phone' : /^Wireless/.test(n) ? 'wireless' : /^Radio /.test(n) ? 'radio' : /^[DA]\d+$/.test(n) ? 'iot' : 'eth';
@@ -962,8 +989,21 @@ export function dhcpRequest(dev, ifc = nic(dev)) {
   sendFrame(dev, ifc, { src: ifc.mac, dst: BCAST, ip: { src: '0.0.0.0', dst: '255.255.255.255', ttl: 128, app: 'dhcp', msg: { op: 'discover', xid, chaddr: ifc.mac } } });
   dev.net.schedule(dev.net.mode === 'sim' ? 30 : 3, () => { if (st.dhcpState !== 'ok') { st.dhcpState = 'fail'; dev.net.emit('dhcp', dev); if (dev.phone && dev.type === 'ipphone') { dev.phone.state = 'unreg'; dev.phone.why = 'DHCP'; dev.net.emit('phone', dev); } } });
 }
+const garp = (d, i) => sendFrame(d, i, { src: i.mac, dst: BCAST, arp: { op: 'req', sip: i.ip, smac: i.mac, tip: i.ip } });
 // interfeysdagi DHCP mijozi (uy routeri Internet porti, ASA outside, "ip address dhcp")
 function dhcpClientTick(net) {
+  // kompyuterlar: kabel yoki Wi-Fi ulangach manzilsiz qolgan bo'lsa DHCP qayta so'raladi; karta yoki IP o'zgarsa — gratuitous ARP
+  // (aks holda qo'shnilar eski MAC manzilni eslab qoladi va javob noto'g'ri qurilmaga ketadi). Simulyatsiya rejimida jim turadi.
+  if (net.mode !== 'sim') for (const d of net.devices) {
+    if (!/^(pc|laptop|server)$/.test(d.type) || !isOn(d)) continue; const i = nic(d); if (i && i.link !== d._lnk) { d._lnk = i.link; d.arp.clear(); d._garp = ''; }      // kabel uzilsa, ARP jadvali tozalanadi (Windows ham shunday qiladi)
+    if (!i || !i.link || !net.linkUp(i.link) || net.now() - i.link.upSince < 3) continue;
+    if (!i.ip) { if (d.dhcp && d.dhcpState !== 'discover' && d.dhcpState !== 'request' && net.time - (i.dhcpT || -99) > 6) dhcpRequest(d, i); continue; }
+    const k = i.mac + '|' + i.ip; if (d._garp !== k) { d._garp = k; garp(d, i); }
+  }
+  // router, L3 kommutator, firewall: interfeys manzil bilan yonganda o'zini e'lon qiladi (qurilma almashtirilsa, kompyuterlar eski MAC da qolib ketmaydi)
+  if (net.mode !== 'sim') for (const d of net.devices) {
+    if (isHost(d) || !isOn(d)) continue; for (const i of d.l3()) { if (!i.ip || !i.mac || i.vk || pppUp(i) || isFr(i)) continue; const l = (i.base || i.parent || i).link, up = i.svi ? d.l3Up(i) : l && net.linkUp(l) && net.now() - l.upSince >= 1; if (!up) { i._garp = ''; continue; } const k = i.mac + '|' + i.ip; if (i._garp !== k) { i._garp = k; garp(d, i); } }
+  }
   for (const d of net.devices) for (const i of [...d.ifaces.values(), ...(d.svis ? d.svis.values() : [])]) {
     if (!i.dhcpClient || i.ip || i.pppc || !isOn(d)) continue;
     const up = i.svi ? d.l3Up(i) : net.linkUp(i.link);

@@ -1,21 +1,19 @@
-// "Human3D" — Mixamo skeletli haqiqiy inson modeli (models/human3D.glb, Mike Alger, CC-BY 4.0).
-// Suyak nomlari 'mixamorig_Hips_01' ko'rinishida; AvatarStudent esa 'Hips' kabi nomlarni kutadi — shu yerda moslashtiramiz.
+// Talaba modeli: tools/model/student.mjs noldan chizib beradi (models/talaba.glb). Barcha VR laboratoriyalar va xonadagi do'stlar shu modeldan foydalanadi.
 import * as THREE from 'three';
 import { loadGLBScene } from '../vrlab/glb.js';
 
-export const HUMAN_URL = 'models/human3D.glb';
-export async function loadHuman(url = HUMAN_URL) {
-  const { root } = await loadGLBScene(url);
-  const byName = {};
-  root.traverse(o => { if (!o.isBone) return; const m = /^mixamorig[_:](.+?)_(\d+)$/.exec(o.name); if (m && !byName[m[1]]) byName[m[1]] = o; });
-  // Sketchfab eksporti: skinli meshlar masshtablangan tugun ichida. glTF qoidasiga ko'ra skinli mesh tugunining o'z matritsasi
-  // inobatga olinmaydi — meshlarni ildizga (birlik matritsa) ko'chirib, shunday bog'laymiz.
-  const meshes = []; root.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
-  root.updateMatrixWorld(true);
-  for (const m of meshes) {
-    m.removeFromParent(); root.add(m); m.position.set(0, 0, 0); m.quaternion.set(0, 0, 0, 1); m.scale.set(1, 1, 1);
-    m.updateMatrixWorld(true); m.bind(m.skeleton, new THREE.Matrix4());
-    m.frustumCulled = false; m.castShadow = true;
-  }
+export const HUMAN_URL = 'models/talaba.glb';
+const HOODIE = 0xe4e6ea, logoSrc = 'img/oxu-logo.webp'; let logo = null;
+// do'stlar kiyimi rangidan ajraladi: rang taxallusdan olinadi, har safar bir xil chiqadi
+const TINTS = [0x3f7ad6, 0x2f9e7e, 0xd9822b, 0x8a63c9, 0xc94f5d, 0x3aa3b5, 0x6f8f3a, 0xb3548f];
+export const tintOf = nick => { let h = 0; for (const c of String(nick || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TINTS[h % TINTS.length]; };
+
+export async function loadHuman({ url = HUMAN_URL, tint = HOODIE, onProgress } = {}) {
+  const { root, byName } = await loadGLBScene(url, onProgress);
+  root.traverse(o => {
+    if (!o.isSkinnedMesh) return; o.frustumCulled = false; const m = o.material; m.metalness = 0;
+    if (m.name === 'kiyim' || o.name === 'kiyim') m.color.setHex(tint);
+    if (o.name === 'belgi') { logo ||= new THREE.TextureLoader().load(logoSrc, t => { t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; t.needsUpdate = true; }); logo.flipY = false; m.map = logo; m.vertexColors = false; m.transparent = true; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.needsUpdate = true; }
+  });
   return { root, byName };
 }

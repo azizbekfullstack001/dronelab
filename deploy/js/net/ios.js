@@ -22,6 +22,8 @@ const IOSV = {
   C2950: ['C2950 Software (C2950-I6Q4L2-M), Version 12.1(22)EA4', 'c2950-i6q4l2-mz.121-22.EA4.bin', 'WS-C2950-24'],
   C3560: ['C3560 Software (C3560-ADVIPSERVICESK9-M), Version 12.2(37)SE1', 'c3560-advipservicesk9-mz.122-37.SE1.bin', 'WS-C3560-24PS'],
   C3650: ['IOS-XE Software, Catalyst L3 Switch Software (CAT3K_CAA-UNIVERSALK9-M), Version 16.3.2', 'cat3k_caa-universalk9.16.03.02.SPA.bin', 'WS-C3650-24PS'],
+  C9300: ['IOS-XE Software, Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.9.4, RELEASE SOFTWARE (fc1)', 'cat9k_iosxe.17.09.04.SPA.bin', 'C9300-24P'],
+  C1000: ['C1000 Software (C1000-UNIVERSALK9-M), Version 15.2(7)E8, RELEASE SOFTWARE (fc1)', 'c1000-universalk9-mz.152-7.E8.bin', 'C1000-8T-2G-L'],
   C800: ['C800 Software (C800-UNIVERSALK9-M), Version 15.5(3)M', 'c800-universalk9-mz.SPA.155-3.M.bin', 'C819G'],
   CGR1000: ['CGR1000 Software (CGR1000-UNIVERSALK9-M), Version 15.4(3)M', 'cgr1000-universalk9-mz.SPA.154-3.M.bin', 'CGR1240/K9'],
   IE2000: ['IE2000 Software (IE2000-UNIVERSALK9-M), Version 15.2(4)EA', 'ie2000-universalk9-mz.152-4.EA.bin', 'IE-2000-8TC'],
@@ -174,6 +176,7 @@ const SUFFIX = { user: '>', priv: '#', config: '(config)#', if: '(config-if)#', 
 export function parseIf(dev, s) {
   const t = s.replace(/\s+/g, '').toLowerCase();
   let m = t.match(/^(g|gi|gig|giga|gigabit|gigabitethernet)(\d+(?:\/\d+)*)(\.(\d+))?$/); if (m) return { name: 'GigabitEthernet' + m[2] + (m[3] || ''), sub: m[4] };
+  m = t.match(/^(fo|for|fort|forty|fortygig|fortygigabitethernet)(\d+(?:\/\d+)*)(\.(\d+))?$/); if (m) return { name: 'FortyGigabitEthernet' + m[2] + (m[3] || ''), sub: m[4] };
   m = t.match(/^(f|fa|fas|fast|fastethernet)(\d+(?:\/\d+)*)(\.(\d+))?$/); if (m) return { name: 'FastEthernet' + m[2] + (m[3] || ''), sub: m[4] };
   m = t.match(/^(s|se|ser|seri|seria|serial)(\d+(?:\/\d+)*)(\.(\d+))?$/); if (m) return { name: 'Serial' + m[2] + (m[3] || ''), sub: m[4] };
   m = t.match(/^(e|et|eth|ethe|ether|ethernet)(\d+(?:\/\d+)*)$/); if (m) return { name: 'Ethernet' + m[2] };
@@ -186,7 +189,7 @@ export function parseIf(dev, s) {
   m = t.match(/^(modem|mod|dot11radio|dot11|async|as)(\d+(?:\/\d+)*)$/); if (m) { const nm = (/^m/.test(m[1]) ? 'Modem' : /^d/.test(m[1]) ? 'Dot11Radio' : 'Async') + m[2]; return { name: nm }; }
   return null;
 }
-const isIfTok = s => /^(g|gi|gig|giga|gigabit|gigabitethernet|f|fa|fas|fast|fastethernet|v|vl|vla|vlan|s|se|ser|seri|seria|serial|e|et|eth|ethe|ether|ethernet|lo|loop|loopback|tu|tun|tunnel|po|port-channel|null|vi|virtual-t|virtual-temp|virtual-template|mod|modem|dot11|dot11radio|as|async)?[\d/.]*$/i.test(s);
+const isIfTok = s => /^(g|gi|gig|giga|gigabit|gigabitethernet|f|fa|fas|fast|fastethernet|fo|forty|fortygig|fortygigabitethernet|v|vl|vla|vlan|s|se|ser|seri|seria|serial|e|et|eth|ethe|ether|ethernet|lo|loop|loopback|tu|tun|tunnel|po|port-channel|null|vi|virtual-t|virtual-temp|virtual-template|mod|modem|dot11|dot11radio|as|async)?[\d/.]*$/i.test(s);
 
 let remoteConnect = null;
 // telnet / SSH mijozi (kompyuter buyruq satri ham ishlatadi)

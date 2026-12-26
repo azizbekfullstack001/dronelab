@@ -517,6 +517,17 @@ Keyingi qadam|Next step|Следующий шаг
 Fast Forward Time — vaqtni 30 soniyaga oldinga surish|Fast Forward Time — advance time by 30 seconds|Ускорить время на 30 секунд
 PDU ro'yxati (Scenario) — ochish / yopish|PDU list (Scenario) — show / hide|Список PDU (сценарий) — показать / скрыть
 Hodisalar ro'yxati (Event List)|Event List|Список событий
+Oldingi qurilma|Last Device|Предыдущее устройство
+Hozirgi qurilma|At Device|Текущее устройство
+Hech biri|None|Ничего
+Simulyatsiya rejimi: paket faqat ▶ (Play) yoki ⏭ (qadam) bosilganda yuradi.|Simulation mode: packets move only when you press ▶ (Play) or ⏭ (step).|Режим симуляции: пакеты движутся только по ▶ (Play) или ⏭ (шаг).
+Ijro etilmoqda|Playing|Воспроизведение
+To'xtatilgan|Paused|Пауза
+Avto-ijro|Auto play|Автовоспроизведение
+Paket tayyor turibdi — ▶ (Play) yoki ⏭ ni bosing.|A packet is ready — press ▶ (Play) or ⏭.|Пакет готов — нажмите ▶ (Play) или ⏭.
+Hozircha hodisa yo'q. Paket yuboring (konvert belgisi yoki Command Prompt'da ping), so'ng ▶ ni bosing.|No events yet. Send a packet (the envelope tool or ping in Command Prompt), then press ▶.|Событий пока нет. Отправьте пакет (значок конверта или ping в Command Prompt), затем нажмите ▶.
+Paket faqat ▶ yoki ⏭ bosilganda yuradi. Qatorni bossangiz, paketning har bir qatlami ko'rinadi.|Packets move only when you press ▶ or ⏭. Click a row to see every layer of the packet.|Пакеты движутся только по ▶ или ⏭. Нажмите на строку, чтобы увидеть все уровни пакета.
+Navbatda paket yo'q — avval paket yuboring (konvert belgisi yoki ping)|No packets in the queue — send a packet first (the envelope tool or ping)|В очереди нет пакетов — сначала отправьте пакет (значок конверта или ping)
 Hammasini o'chirish|Delete all|Удалить все
 Tarixni tozalash|Clear history|Очистить историю
 Paketlar tarixini tozalash|Clear packet history|Очистить историю пакетов
@@ -769,3 +780,6 @@ addRx([[/^(.+) — bo'sh$/, { en: '$1 — free', ru: '$1 — свободен' }
 addRx([[/^(\d+)\. (.+)$/, { en: '$1. $2', ru: '$1. $2' }], [/^(.+) — ulanmagan$/, { en: '$1 — not connected', ru: '$1 — не подключён' }]]);
 
 addRx([[/^Ulangan: (.+)$/, { en: 'Connected: $1', ru: 'Подключено: $1' }], [/^VPN ulandi: (.+)$/, { en: 'VPN connected: $1', ru: 'VPN подключён: $1' }], [/^Ulandi: (.+)$/, { en: 'Connected: $1', ru: 'Подключено: $1' }], [/^(.+) ga yuborildi$/, { en: 'Sent to $1', ru: 'Отправлено на $1' }], [/^Routerda: ip flow ingress \(interfeysda\), ip flow-export destination (.+)$/, { en: 'On the router: ip flow ingress (on the interface), ip flow-export destination $1', ru: 'На маршрутизаторе: ip flow ingress (на интерфейсе), ip flow-export destination $1' }], [/^([A-Z][\w.\/-]+) — (.+)$/, { en: '$1 — $2', ru: '$1 — $2' }]]);
+addRx([[/^Hodisalar ro'yxati \((\d+)\)$/, { en: 'Event List ($1)', ru: 'Список событий ($1)' }], [/^Filtrlar: (\d+) \/ (\d+)$/, { en: 'Filters: $1 / $2', ru: 'Фильтры: $1 / $2' }],
+  [/^Vaqt: ([\d.]+) s · navbatda: (\d+)$/, { en: 'Time: $1 s · queued: $2', ru: 'Время: $1 с · в очереди: $2' }],
+  [/^Paketlar tarixidagi (\d+) ta paket simulyatsiyada yuborildi$/, { en: '$1 packet(s) from the packet history were sent in simulation', ru: 'Пакетов из истории отправлено в симуляции: $1' }]]);

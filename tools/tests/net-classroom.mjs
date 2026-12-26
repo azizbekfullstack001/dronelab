@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 const three = pathToFileURL(process.argv[3] || 'vendor/three/three.module.js').href;
 registerHooks({ resolve: (s, c, n) => s === 'three' ? { url: three, shortCircuit: true } : n(s, c) });
 const mem = new Map(); globalThis.localStorage = { getItem: k => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };
-globalThis.document ??= { createElement: () => ({ getContext: () => null, style: {} }), addEventListener() { } }; globalThis.window ??= globalThis;
+globalThis.location ??= { search: '' }; globalThis.document ??= { createElement: () => ({ getContext: () => null, style: {} }), addEventListener() { } }; globalThis.window ??= globalThis;
 const H = await import('./helper.mjs'), { createNet, saveNet } = await import('../../js/oxu/devices.js'), { LESSONS } = await import('../../js/oxu/lessons.js');
 const { S, T, D, conf, run, can, wire, nic, show, http, done } = H;
 T('Birinchi ochilish', ck => { S.net = createNet(); run(1); ck('7 ta ulanish: ' + S.net.links.length, S.net.links.length === 7); for (const n of ['PC3', 'PC4', 'Oqituvchi-PC']) ck('PC2 → ' + n, can('PC2', nic(D(n)).ip)); });

@@ -8,7 +8,7 @@ Qayta boshlash|Restart|Начать заново
 Tarmoq laboratoriyasi (2D)|Network lab (2D)|Лаборатория сетей (2D)
 OXU · Kompyuter tarmoqlari laboratoriyasi (3D)|OXU · Computer networks lab (3D)|ОХУ · Лаборатория компьютерных сетей (3D)
 Kompyuter tarmoqlari laboratoriyasi yuklanmoqda…|Loading the computer networks lab…|Загрузка лаборатории компьютерных сетей…
-Inson modeli (models/human3D.glb) — skelet qo'yilmoqda…|Human model (models/human3D.glb) — fitting the skeleton…|Модель человека (models/human3D.glb) — установка скелета…
+Talaba modeli yuklanmoqda…|Loading the student model…|Загружается модель студента…
 Qo'lqopli qo'llar…|Gloved hands…|Руки в перчатках…
 Xonalar qurilmoqda…|Building the rooms…|Строим комнаты…
 Tarmoq qurilmalari…|Network devices…|Сетевые устройства…
@@ -267,6 +267,29 @@ Shassi|Chassis|Шасси
 Suv tizimi|Water system|Водная система
 Xonada sinov|Test in the room|Испытание в комнате
 Ovoz|Sound|Звук
+10. Serverni 0 dan yig'ish|10. Building a server from scratch|10. Сборка сервера с нуля
+Serverni 0 dan yig'ish|Building a server from scratch|Сборка сервера с нуля
+Server oddiy kompyuterdan ishonchliligi bilan farq qiladi: xotirasi xatoni o'zi tuzatadi (|A server differs from an ordinary computer in reliability: its memory corrects errors by itself (|Сервер отличается от обычного компьютера надёжностью: память сама исправляет ошибки (
+), disklari|), its drives sit in|), диски стоят в
+da turadi, quvvat bloki va ventilyatori zaxira bilan qo'yiladi. Bu mashg'ulotda uni bo'sh korpusdan boshlab o'zingiz yig'asiz. Dastur har bir qismning mosligini tekshiradi, narxini va parametrlarini hisoblab boradi.|, and it has spare power supplies and fans. In this lesson you build one yourself, starting from an empty chassis. The program checks that each part fits and keeps track of the price and specifications.|, а блоки питания и вентиляторы ставят с запасом. В этой работе вы соберёте его сами, начиная с пустого корпуса. Программа проверяет совместимость деталей и считает цену и параметры.
+Yig'ish stolida korpus va ona platani o'rnating|Fit the chassis and the motherboard at the bench|Поставьте на столе корпус и материнскую плату
+215-xona, OXU yozuvi ostidagi|Room 215, under the OXU sign: look at the|Кабинет 215, под надписью OXU: посмотрите на
+Server yig'ish stoli|Server assembly bench|Стол сборки серверов
+. Avval korpus (1U yoki 2U), keyin ona plata: protsessor soketi va xotira turi shunga bog'liq.|. First the chassis (1U or 2U), then the motherboard: it sets the processor socket and the memory type.|. Сначала корпус (1U или 2U), затем плата: от неё зависят сокет процессора и тип памяти.
+Protsessor, termopasta va sovutgichni qo'ying|Fit the processor, thermal paste and heatsink|Поставьте процессор, термопасту и радиатор
+Protsessor soketi platanikiga teng bo'lishi kerak. Termopastani sovutgichdan oldin surting.|The processor socket must match the board. Apply the paste before the heatsink.|Сокет процессора должен совпадать с платой. Пасту наносят до радиатора.
+Kamida 32 GB ECC xotira o'rnating|Fit at least 32 GB of ECC memory|Поставьте не менее 32 ГБ памяти ECC
+Xeon Scalable platasiga RDIMM, kichik platasiga UDIMM mos keladi. Ikkita modul bitta moduldan tezroq ishlaydi.|Xeon Scalable boards take RDIMM, the small board takes UDIMM. Two modules run faster than one.|К платам Xeon Scalable подходит RDIMM, к малой плате UDIMM. Два модуля работают быстрее одного.
+Disklarni qo'ying va RAID 1, 5, 6 yoki 10 ni tanlang|Fit the drives and choose RAID 1, 5, 6 or 10|Поставьте диски и выберите RAID 1, 5, 6 или 10
+SAS disklar uchun «Kartalar» bosqichidan RAID kontroller ham qo'ying.|For SAS drives also add a RAID controller at the “Cards” step.|Для дисков SAS добавьте RAID-контроллер на шаге «Карты».
+4 ta ventilyator, 2 ta quvvat bloki va hamma kabelni ulang|Fit 4 fans, 2 power supplies and connect every cable|Поставьте 4 вентилятора, 2 блока питания и подключите все кабели
+Ikkinchi quvvat bloki zaxira: bittasi kuysa ham server o'chmaydi.|The second power supply is a spare: the server stays on even if one burns out.|Второй блок питания запасной: если один сгорит, сервер не выключится.
+Serverni yoqing va POST sinovidan o'tkazing|Power the server on and pass POST|Включите сервер и пройдите POST
+Xato chiqsa, ekran ostida sababi va qaysi bosqichda tuzatish yoziladi. O'tgach parametrlar va narx jadvali ochiladi.|If something fails, the reason and the step to fix it appear below the screen. After that you get the specifications and the price list.|При ошибке под экраном будет причина и шаг для исправления. После успеха откроются параметры и таблица цен.
+Serverni 42U shkafga o'rnating va mahkamlang|Mount the server in the 42U rack and fasten it|Поставьте сервер в шкаф 42U и закрепите
+«Serverni olish» tugmasidan keyin server qo'lingizda bo'ladi. Shkafda pastroq joyni tanlang. So'ng shkafga qarab|After “Take the server” it is in your hands. Pick a low place in the rack. Then look at the rack and press|После кнопки «Взять сервер» он окажется в руках. Выберите место пониже. Затем посмотрите на шкаф и нажмите
+→ KVM konsolda|→ in the KVM console type|→ в консоли KVM введите
+yozsangiz, o'zingiz qo'ygan qismlar ko'rinadi.|and you will see the parts you fitted.|и увидите установленные вами детали.
 `;
 export const RXS = [
   [/^(\d+) \/ (\d+)$/, { en: '$1 / $2', ru: '$1 / $2' }],
