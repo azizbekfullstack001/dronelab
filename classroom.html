@@ -22,28 +22,6 @@
   .tb { border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.1); color: #fff; border-radius: 10px; transition: background-color .16s, scale .16s; padding: 6px 12px; font: 13px var(--ui); cursor: pointer; text-decoration: none; }
   .tb { white-space: nowrap; flex: none; } @media (max-width: 1500px) { .top .tb { padding: 6px 9px; font-size: 12.5px; } }
   .tb:hover { background: rgba(255,255,255,.2); }
-  /* topshiriqlar */
-  #mis { position: fixed; left: 14px; top: 64px; width: 330px; background: rgba(255,255,255,.96); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.25); z-index: 9; font-size: 13px; overflow: hidden; }
-  #mis header { display: flex; align-items: center; gap: 8px; background: var(--navy); color: #fff; padding: 8px 6px 8px 12px; font-weight: 600; }
-  #mis header .x { margin-left: auto; width: 32px; height: 28px; border: 0; background: transparent; color: #fff; font-size: 16px; cursor: pointer; border-radius: 4px; } #mis header .x:hover { background: #e81123; }
-  #mis ol { margin: 0; padding: 10px 12px 10px 32px; max-height: calc(100vh - 220px); overflow: auto; }
-  #mis li { margin: 0 0 7px; line-height: 1.4; color: #374151; } #mis li.ok { color: #15803d; } #mis li.ok::marker { content: '✔  '; color: #16a34a; }
-  #mis { width: 360px; }
-  #mis ol { counter-reset: st; padding: 10px 12px 12px 14px; list-style: none; }
-  #mis li { counter-increment: st; position: relative; padding: 6px 8px 6px 30px; border-radius: 8px; margin: 0 0 4px; }
-  #mis li::before { content: counter(st); position: absolute; left: 6px; top: 7px; width: 18px; height: 18px; border-radius: 50%; background: #e5e7eb; color: #374151; font: 700 11px/18px var(--ui); text-align: center; }
-  #mis li.ok { color: #15803d; } #mis li.ok::before { content: '✓'; background: #16a34a; color: #fff; } #mis li.ok::marker { content: ''; }
-  #mis li.cur { background: #ecfdf5; border: 1px solid #34d399; color: #064e3b; } #mis li.cur::before { background: #059669; color: #fff; }
-  #mis li.next { color: #9ca3af; }
-  .ls-head { margin-bottom: 8px; } .ls-sel { width: 100%; height: 30px; border: 1px solid #cbd5e1; border-radius: 6px; font: 600 13px var(--ui); padding: 0 6px; }
-  .ls-intro { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; line-height: 1.5; color: #334155; } .ls-intro summary { cursor: pointer; font-weight: 600; color: #1e3a8a; }
-  .ls-ex { margin-top: 5px; font-size: 12.5px; line-height: 1.5; color: #065f46; }
-  .ls-hint { margin-top: 6px; border: 1px solid #059669; background: #fff; color: #065f46; border-radius: 5px; padding: 3px 8px; font: 12px var(--ui); cursor: pointer; }
-  .ls-cmd { margin: 6px 0 0; background: #0c0c0c; color: #d1fae5; border-radius: 6px; padding: 6px 8px; font: 12px var(--mono); white-space: pre-wrap; }
-  .ls-done { margin: 8px 0; padding: 10px; border-radius: 8px; background: #dcfce7; color: #14532d; font-weight: 600; display: flex; flex-direction: column; gap: 8px; }
-  .ls-foot { margin-top: 8px; text-align: right; } .ls-foot .btn { font-size: 12px; padding: 5px 10px; }
-  #mis li code { background: #eef2ff; color: #1e3a8a; border-radius: 3px; padding: 0 4px; font: 12px var(--mono); }
-  #mis .bar { height: 5px; background: #e5e7eb; } #mis .bar i { display: block; height: 100%; background: #16a34a; transition: width .4s; }
   #misOpen { position: fixed; left: 14px; top: 64px; z-index: 9; display: none; }
   #misOpen.on { display: block; }
   body:has(#mod.on) :is(.prefs.float, .auth-chip.float, .room-btn.float) { visibility: hidden; }
@@ -63,11 +41,10 @@
   /* telefonda ochiq mashg'ulot oynasi ustiga chiqmaydi: oyna yopilganda yana ko'rinadi */
   @media (max-width: 860px), (pointer: coarse) { body:has(#mis:not([style*="none"])) #hold { display: none; } }
   #toast { position: fixed; left: 50%; top: 66px; transform: translateX(-50%); z-index: 420; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
-  #toast div { background: #111827; color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 13.5px; box-shadow: 0 6px 20px rgba(0,0,0,.3); animation: tin .25s ease both; }
   .toasts { position: fixed; left: 50%; top: 66px; transform: translateX(-50%); z-index: 420; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; width: max-content; max-width: min(560px, calc(100vw - 24px)); }
-  body:has(.bg-hud.on) .toasts { top: 172px; } @media (max-width: 860px), (pointer: coarse) { body:has(.bg-hud.on) .toasts { top: 264px; } } @media (max-height: 520px) and (orientation: landscape) { body:has(.bg-hud.on) .toasts { top: 128px; left: 46%; } }
+  body:has(.bg-hud.on) :is(.toasts, #toast) { top: 172px; } @media (max-width: 860px), (pointer: coarse) { body:has(.bg-hud.on) :is(.toasts, #toast) { top: 264px; } } @media (max-height: 520px) and (orientation: landscape) { body:has(.bg-hud.on) :is(.toasts, #toast) { top: 128px; left: 46%; } }
   .toast { background: #111827; color: #fff; padding: 10px 16px; border-radius: 8px; font: 600 14.5px/1.35 Archivo, system-ui, sans-serif; box-shadow: 0 6px 20px rgba(0,0,0,.35); animation: tin .25s ease both; } .toast.ok { background: #166534; } .toast.warn { background: #92400e; } .toast.err { background: #991b1b; }
-  #toast div.ok { background: #166534; } #toast div.warn { background: #92400e; }
+  
   @keyframes tin { from { opacity: 0; transform: translateY(-6px); } }
   /* modal (port tanlash, kabel tanlash) */
   .modal { position: fixed; inset: 0; background: rgba(10,14,28,.45); display: none; place-items: center; z-index: 40; }
@@ -231,8 +208,6 @@
     .top::-webkit-scrollbar { display: none; }
     .top > * { flex: none; } .top img { height: 32px; } .top .t2 { display: none; }
     .top .tb, .top .btn, .top a { padding: 7px 10px; font-size: 13px; white-space: nowrap; }
-    #mis { left: 0; right: 0; top: auto; bottom: 0; width: auto !important; border-radius: 12px 12px 0 0; display: flex; flex-direction: column; max-height: 52dvh; }
-    #mis ol { max-height: none; flex: 1; overflow: auto; }
     #misOpen { left: 8px; top: 56px; padding: 8px 12px; }
     #hint { bottom: 236px; max-width: calc(100% - 20px); width: max-content; white-space: normal; line-height: 1.7; text-align: center; font-size: 13px; padding: 7px 12px; }
     .dlg, .dlg.wide { width: 100vw; max-width: 100vw; max-height: 100dvh; height: 100dvh; border-radius: 0; }
@@ -245,11 +220,14 @@
 <link rel="stylesheet" href="fonts/archivo.css">
 <link rel="stylesheet" href="css/map3d.css">
 <link rel="stylesheet" href="css/bonus.css">
+<link rel="stylesheet" href="css/oxu-ui.css">
+<link rel="stylesheet" href="css/board.css">
+<link rel="stylesheet" href="css/gear.css">
 <script>try{var __t=localStorage.getItem("lab.theme");if(__t==="dark"||(__t===null&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
 <link rel="stylesheet" href="css/theme.css">
 <style>
   /* telefon: yordam satri asboblar paneli va yo'riqnomani yopmaydi */
-  @media (pointer: coarse) and (orientation: portrait), (max-width: 860px) and (orientation: portrait) { #hint { bottom: 232px !important; font-size: 12.5px !important; } .bld-belt { bottom: calc(278px + env(safe-area-inset-bottom, 0px)) !important; width: max-content; flex-wrap: nowrap !important; gap: 4px !important; padding: 4px !important; } .bld-belt .carry { flex-basis: auto !important; min-width: 0; } }
+  @media (pointer: coarse) and (orientation: portrait), (max-width: 860px) and (orientation: portrait) { #hint { bottom: 232px !important; font-size: 12.5px !important; } .bld-belt { bottom: calc(306px + env(safe-area-inset-bottom, 0px)) !important; width: max-content; flex-wrap: nowrap !important; gap: 4px !important; padding: 4px !important; } .bld-belt .carry { flex-basis: auto !important; min-width: 0; } }
   @media (max-height: 520px) and (orientation: landscape) { .bld-belt { left: 42.5% !important; gap: 4px !important; padding: 4px !important; } .bld-belt { flex-wrap: nowrap !important; } .bld-belt .carry { font-size: 10.5px !important; padding: 2px 6px !important; white-space: normal !important; max-width: 150px !important; flex-basis: auto !important; line-height: 1.15; } .bld-belt .carry img { width: 72px !important; } #hint { bottom: 68px !important; left: 42.5% !important; max-width: calc(100vw - 424px) !important; width: max-content; white-space: normal; font-size: 12px !important; line-height: 1.6; text-align: center; padding: 4px 10px !important; } }
 </style>
 </head>
@@ -259,22 +237,23 @@
   <img src="img/oxu-logo.webp" alt="OXU">
   <div><div class="t1">Osiyo Xalqaro Universiteti</div><div class="t2">214 — Kompyuter tarmoqlari laboratoriyasi · 216 — Kafedra · 215 — Server xonasi</div></div>
   <span class="sp"></span>
-  <button class="tb" id="bCam" title="Kamerani almashtirish (V)">Kamera: 1-shaxs</button>
-  <button class="tb" id="bHelp">Boshqaruv</button>
-  <button class="tb" id="bReset" title="Kabellar va sozlamalarni boshlang'ich holatga qaytarish">Qayta boshlash</button>
-  <a class="tb" href="network.html">Tarmoq laboratoriyasi (2D)</a>
-  <a class="tb" href="oyinlar.html">O'yinlar</a>
-  <a class="tb" href="index.html">Bosh sahifa</a>
+  <button class="tb" id="bCam" data-ic="person" title="Kamerani almashtirish (V)"><span>Kamera: 1-shaxs</span></button>
+  <button class="tb" id="bHelp" data-ic="keyboard" title="Boshqaruv"><span>Boshqaruv</span></button>
+  <button class="tb" id="bReset" title="Kabellar va sozlamalarni boshlang'ich holatga qaytarish" data-ic="reset"><span>Qayta boshlash</span></button>
+  <i class="tb-l"></i>
+  <a class="tb" href="network.html" data-ic="network" title="Tarmoq laboratoriyasi (2D)"><span>Tarmoq laboratoriyasi (2D)</span></a>
+  <a class="tb" href="oyinlar.html" data-ic="game"><span title="O'yinlar">O'yinlar</span></a>
+  <a class="tb" href="index.html" data-ic="home" title="Bosh sahifa"><span>Bosh sahifa</span></a>
 </div>
-<section id="mis"><header>Amaliy mashg'ulot <span id="misCnt" style="font-weight:400;opacity:.85"></span><button class="x" id="misX" title="Yopish">✕</button></header><div class="bar"><i id="misBar"></i></div><ol id="misList"></ol></section>
-<button class="tb dark" id="misOpen">Amaliy mashg'ulot ▸</button>
+<section id="mis" aria-label="Amaliy mashg'ulot"><header><div class="lp-ring" aria-hidden="true"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18"/><circle cx="22" cy="22" r="18" id="misBar"/></svg><b id="misCnt"></b></div><div class="lp-h"><small id="misMod"></small><b id="misT"></b></div><button type="button" class="x" id="misAll" data-ic="list" data-s="20" title="Barcha mashg'ulotlar" aria-label="Barcha mashg'ulotlar"></button><button type="button" class="x" id="misX" data-ic="close" data-s="20" title="Yopish" aria-label="Yopish"></button></header><div id="misList"></div></section>
+<button class="tb dark" id="misOpen" data-ic="list"><span>Amaliy mashg'ulot</span></button>
 <div id="hold"></div>
 <div id="hint"></div>
 <div id="cross"></div>
 <div id="lock">Sichqoncha bilan qarash uchun ekranni bosing</div>
 <div id="toast"></div>
-<div class="modal" id="mod"><div class="dlg"><header><span id="modT"></span><button class="x" id="modX" title="Yopish">✕</button></header><div class="body" id="modB"></div></div></div>
-<div id="help"><div class="dlg"><header>Boshqaruv<button class="x" id="helpX" title="Yopish">✕</button></header><div class="body">
+<div class="modal" id="mod"><div class="dlg"><header><span id="modT"></span><button class="x" id="modX" title="Yopish" aria-label="Yopish" data-ic="close" data-s="20"></button></header><div class="body" id="modB"></div></div></div>
+<div id="help"><div class="dlg"><header>Boshqaruv<button class="x" id="helpX" title="Yopish" aria-label="Yopish" data-ic="close" data-s="20"></button></header><div class="body">
   <table>
     <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>Yurish (<kbd>Shift</kbd> — tez)</td></tr>
     <tr><td>Ekranni bosing · sichqoncha</td><td>Atrofga qarash (1-shaxs). <kbd>Esc</kbd> — sichqonchani bo'shatish</td></tr>
@@ -295,6 +274,7 @@
   <p style="font-size:13px;color:#475569">Kompyuterda: <b>Command Prompt</b> — <code>ipconfig</code>, <code>netsh interface ip set address</code>, <code>ping</code>, <code>tracert</code>, <code>arp -a</code>. <b>PuTTY (COM1)</b> — konsol kabeli bilan ulangan router/kommutatorning Cisco IOS CLI si. O'ngdagi «Namuna buyruqlar» satrini bossangiz, u klaviaturada yozilgandek terib chiqiladi.</p>
   <div class="set-row"><span>Qarash sezgirligi</span><input type="range" id="sens" min="0.3" max="2.5" step="0.1"><b id="sensV"></b></div>
   <label class="set-row"><input type="checkbox" id="invY"> Yuqori/pastga qarashni teskari qilish</label>
+  <p style="font-size:12px;color:#475569"><span>Derazadagi manzara: Buxoro, Poi Kalon.</span> <span class="notr">Euyasik, <a href="https://commons.wikimedia.org/wiki/File:Kalon-Ensemble_Buchara.jpg" target="_blank" rel="noopener">Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a></span></p>
   <div style="text-align:right"><button class="btn" id="helpOk">Boshlash</button></div>
 </div></div></div>
 <div id="os">

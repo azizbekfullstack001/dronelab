@@ -5,6 +5,10 @@ import { FH, LEVELS, LEVEL_NAME, SW, LAND, MID, LANE, RISER, HALL, levelOf } fro
 import { PC_LOCAL } from './pcmodel.js';
 import { nic, isOn } from '../net/engine.js';
 import { t } from '../common/i18n.js';
+import { createPeople } from './mappeople.js';
+import { ACTS } from './live.js';
+import { lessonById } from './lessons.js';
+import { tintOf } from '../common/human3d.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const el = (n, a = {}, ...k) => { const e = document.createElement(n); for (const [x, v] of Object.entries(a)) { if (v == null || v === false) continue; if (x.startsWith('on')) e[x] = v; else if (x === 'html') e.innerHTML = v; else e.setAttribute(x, v); } for (const c of k.flat()) if (c != null && c !== false) e.append(c); return e; };
@@ -13,23 +17,25 @@ const ic = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" str
 export const KIND = {
   pc: ['Kompyuterlar', '#2f5bea', ic('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>')],
   rack: ['Tarmoq shkaflari', '#0f8a7e', ic('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M5 9h14M5 15h14M8.500 6h.01M8.500 12h.01M8.500 18h.01"/>')],
+  gear: ['Boshqa qurilmalar', '#4338ca', ic('<rect x="3" y="5" width="18" height="11" rx="2"/><path d="M2 19.500h20M9 9h6M9 12h3"/>')],
   wifi: ['Wi-Fi joylari', '#7a4fd0', ic('<path d="M4 9.500a12 12 0 0 1 16 0M7 13a7.500 7.500 0 0 1 10 0M10 16.500a3 3 0 0 1 4 0M12 20h.01"/>')],
   cable: ['Kabel stendlari', '#d9480f', ic('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 4v5M20 12h-5"/>')],
   shop: ["Do'kon va asboblar", '#c27803', ic('<path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/>')],
   cam: ['Kameralar', '#be185d', ic('<rect x="3" y="8" width="12" height="8" rx="2"/><path d="M15 11l6-3v8l-6-3"/>')],
   out: ['Devor rozetkalari', '#475569', ic('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M7.500 10h3.500v4H7.500zM13 10h3.500v4H13z"/>')],
   lad: ['Narvonlar', '#8a5a0b', ic('<path d="M9 3 6 21M15 3l3 18M8.300 8h7.400M7.600 12.500h8.800M6.900 17h10.200"/>')],
+  board: ['Doska va ekranlar', '#0e7490', ic('<rect x="2.500" y="4" width="19" height="12.500" rx="1.800"/><path d="M6 12.500c1.500-4 3-4 4.200-1s2.300 2.500 3.800-1.500M8.500 20h7M12 16.500V20"/>')],
   riser: ['Kabel lotogi', '#64748b', ic('<path d="M8 3v18M16 3v18M8 7h8M8 12h8M8 17h8"/>')]
 };
-export const kindOf = it => it.kind === 'wall' ? (it.sub === 'lad' ? 'lad' : !it.dev ? null : it.sub === 'cam' ? 'cam' : it.sub === 'out' ? 'out' : 'rack') : it.kind === 'pc' ? 'pc' : it.kind === 'cablebox' ? 'cable' : it.kind === 'shop' || it.kind === 'toolbox' || it.kind === 'bench' ? 'shop' : it.kind === 'rack' ? (/^ap\d/.test(it.id) ? 'wifi' : 'rack') : null;
+export const kindOf = it => it.kind === 'board' ? 'board' : it.kind === 'gear' ? 'gear' : it.kind === 'wall' ? (it.sub === 'lad' ? 'lad' : !it.dev ? null : it.sub === 'cam' ? 'cam' : it.sub === 'out' ? 'out' : 'rack') : it.kind === 'pc' ? 'pc' : it.kind === 'cablebox' ? 'cable' : it.kind === 'shop' || it.kind === 'toolbox' || it.kind === 'bench' ? 'shop' : it.kind === 'rack' ? (/^ap\d/.test(it.id) ? 'wifi' : 'rack') : null;
 const FLOOR = { class: [0xc9dbf6, 0x35558c], office: [0xecd9bd, 0x7d6248], server: [0xbfe5dd, 0x1f6d66], hall: [0xe3e7ee, 0x3b4763], stair: [0xd5dae4, 0x46506a] };
-const GAP = 7.4, WALL = 1.1, WALK = 1.75;
+const WALL = 1.1, WALK = 1.75;
 const PIN = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.200 7 13 7 13s7-7.800 7-13a7 7 0 0 0-7-7Zm0 9.600A2.600 2.600 0 1 1 12 6.400a2.600 2.600 0 0 1 0 5.200Z"/></svg>';
 const ARROW = ic('<path d="M19 12H5M11 6l-6 6 6 6"/>'), CROSS = ic('<path d="M6 6l12 12M18 6 6 18"/>'), GO = ic('<path d="M13 4.500a1.500 1.500 0 1 1-.01 0M9 21l3-6-3-3 1-5 4 2 2 3M10 7l-3 2v3M12 15l3 2 1 4"/>');
 
-// ctx: { player(), items, doors, cables, peers(), occ(), bld, world, rooms, findPath(S, T), route: { get(), set(d), clear() }, inside(it) → jihozlar, linksOf, walk(v), toast }
+// ctx: { player(), items, doors, cables, peers(), occ(), bld, world, rooms, findPath(S, T), route: { get(), set(d), clear() }, inside(it) → jihozlar, linksOf, walk(v), toast, me() → { nick, sp, sit }, admin() → bool, live (live.js) }
 export function createMap3D(ctx) {
-  let root = null, R = null, scene, cam, floors, link, me, raf = 0, sel = null, mode = 'all', hide = new Set(), q = '', last = 0, gap = FH, labels = [], hits = [], keepFocus = null, dirty = true, sheet = false, routeSig = '', cabSig = '';
+  let root = null, R = null, scene, cam, floors, link, raf = 0, sel = null, mode = 'all', hide = new Set(), q = '', last = 0, gap = FH, labels = [], hits = [], keepFocus = null, dirty = true, sheet = false, routeSig = '', cabSig = '', GAP = 7.4, adm = false, tab = 'rooms', folk = [], crew = null, follow = false, folkSig = '', folkT = 0, wide = false;
   const view = { th: -0.42, ph: 0.92, r: 34, at: V(0.5, 0, -1.6) }, goal = { th: -0.42, ph: 0.92, r: 34, at: V(0.5, 0, -1.6) }, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, small = () => innerWidth < 760;
   const dark = () => document.documentElement.classList.contains('dark');
   const mats = {}; const mat = (k, light, night, o = {}) => mats[k] || (mats[k] = new THREE.MeshLambertMaterial({ color: dark() ? night : light, ...o }));
@@ -73,7 +79,7 @@ export function createMap3D(ctx) {
     const st = []; for (const L of [-1, 0]) { const b = L * FH; for (let k = 1; k < 10; k++) { st.push([(LANE + SW.x1) / 2, b + k * 0.18 - 0.06, LAND + (k - 0.5) * 0.3, SW.x1 - LANE - 0.1, 0.12, 0.3], [(SW.x0 + LANE) / 2, b + 1.8 + k * 0.18 - 0.06, MID - (k - 0.5) * 0.3, LANE - SW.x0 - 0.1, 0.12, 0.3]); } st.push([(SW.x0 + SW.x1) / 2, b + 1.74, (MID + SW.z1) / 2, SW.x1 - SW.x0, 0.12, SW.z1 - MID]); }
     inst(link, stepM, st); inst(link, mat('riser', 0x94a3b8, 0x7f90b5), [[RISER.x - 0.12, 0, RISER.z, 0.05, FH * 2, 0.05], [RISER.x + 0.12, 0, RISER.z, 0.05, FH * 2, 0.05]]);
     // o'quvchining o'zi
-    me = new THREE.Group(); const blue = new THREE.MeshLambertMaterial({ color: 0x2f5bea }), body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.55, 6, 16), blue), hd = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), new THREE.MeshLambertMaterial({ color: 0xf0c39c })), nose = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.5, 4), blue), ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 48), new THREE.MeshBasicMaterial({ color: 0x2f5bea, transparent: true, side: THREE.DoubleSide, depthWrite: false })); body.position.y = 0.62; hd.position.y = 1.3; nose.rotation.x = Math.PI / 2; nose.position.set(0, 0.12, 0.62); nose.scale.z = 0.3; ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; me.add(body, hd, nose, ring); me.userData.ring = ring; scene.add(me);
+    crew = createPeople(scene);
     scene.background = new THREE.Color(n ? 0x141c33 : 0xe9eef7);
   }
 
@@ -86,11 +92,24 @@ export function createMap3D(ctx) {
     const path = [p.clone(), ...(ctx.findPath(p.clone(), d.stand.clone()) || [])], den = []; path.forEach((v, i) => { if (i) { const a = path[i - 1], n = Math.max(1, Math.ceil(a.distanceTo(v) / 0.4)); for (let k = 1; k < n; k++) den.push(a.clone().lerp(v, k / n)); wayLen += Math.hypot(v.x - a.x, v.y - a.y, v.z - a.z); } den.push(v.clone()); }); if (den.length > 1) tube(den, 0.11, wayM, wayBag, 0.14); paintWay();
   }
 
+  // ---------- odamlar: administratorga hamma, qolganlarga faqat xonadoshlari ----------
+  const roomAt = p => { const L = levelOf(p.y + 0.3), hit = r => r.L === L && p.x >= r.r.x0 - 0.05 && p.x <= r.r.x1 + 0.05 && p.z >= r.r.z0 - 0.2 && p.z <= r.r.z1 + 0.05; return ctx.rooms.find(r => r.no && hit(r)) || ctx.rooms.find(r => !r.no && hit(r)) || null; };
+  // xonaning qaysi qismida: eng yaqin jihoz
+  const nearOf = p => { const r = roomAt(p), L = levelOf(p.y + 0.3); let b = null, bd = 2.4; for (const i of ctx.items) { if (!kindOf(i) || levelOf(i.stand.y + 0.05) !== L || roomOf(i) !== r) continue; const d = Math.min(Math.hypot(i.center.x - p.x, i.center.z - p.z), Math.hypot(i.stand.x - p.x, i.stand.z - p.z)); if (d < bd) { bd = d; b = i; } } return b; };
+  const actOf = f => ['look', 'idle', 'work'].includes(f.act) && f.sp > 0.25 ? 'walk' : f.act;
+  function readFolk() {
+    const by = new Map(); if (adm) for (const f of ctx.live.people()) by.set(f.nick, f);
+    for (const f of ctx.peers()) { const o = by.get(f.nick); by.set(f.nick, { act: 'look', what: '', ...o, nick: f.nick, x: f.x, y: f.y, z: f.z, ry: f.ry ?? (o ? o.ry : 0), sp: f.sp ?? 0, sit: f.sit ?? 0, mate: true }); }
+    folk = [...by.values()].filter(f => adm || !q || f.nick.includes(q.toLowerCase())).sort((a, b) => a.nick < b.nick ? -1 : 1);
+  }
+  const folkHit = f => { if (!q || !adm) return true; const r = roomAt(f), s = `${f.nick} ${f.name || ''} ${f.grp || ''} ${r ? r.no + ' ' + r.name + ' ' + t(r.name) : ''} ${t(ACTS[actOf(f)] || '')}`.toLowerCase(); return q.toLowerCase().replace(/^@/, '').split(/\s+/).every(x => s.includes(x)); };
+  const tint = n => '#' + tintOf(n).toString(16).padStart(6, '0');
+
   // ---------- belgilar va yozuvlar ----------
   const layer = el('div', { class: 'm3-l' });
   function makeLabels() {
     labels = []; layer.replaceChildren();
-    for (const r of ctx.rooms) { if (!r.no && r.kind !== 'stair') continue; const b = el('button', { type: 'button', class: 'm3-r keepc' + (r.no ? '' : ' s'), onclick: () => pick({ room: r }) }, r.no ? el('b', {}, r.no) : null, el('span', {}, r.name)); layer.append(b); b.classList.toggle('sm', r.r.x1 - r.r.x0 < 7); labels.push({ e: b, room: r, L: r.L, p1: V((r.r.x0 + r.r.x1) / 2, 0, 5.7), p: V(r.kind === 'stair' ? 11.2 : (r.r.x0 + r.r.x1) / 2, r.no ? WALL + 0.5 : 0.7, r.kind === 'stair' ? -7 : (r.r.z0 + r.r.z1) / 2) }); }
+    for (const r of ctx.rooms) { if (!r.no && r.kind !== 'stair') continue; const b = el('button', { type: 'button', class: 'm3-r keepc' + (r.no ? '' : ' s'), onclick: () => pick({ room: r }) }, r.no ? el('b', {}, r.no) : null, el('span', {}, r.name), el('em', { class: 'm3-cn', hidden: '' })); layer.append(b); b.classList.toggle('sm', r.r.x1 - r.r.x0 < 7); labels.push({ e: b, room: r, L: r.L, p1: V((r.r.x0 + r.r.x1) / 2, 0, 5.7), p: V(r.kind === 'stair' ? 11.2 : (r.r.x0 + r.r.x1) / 2, r.no ? WALL + 0.5 : 0.7, r.kind === 'stair' ? -7 : (r.r.z0 + r.r.z1) / 2) }); }
     for (const it of ctx.items) { const k = kindOf(it); if (!k) continue; const L = levelOf(it.stand.y + 0.05), b = el('button', { type: 'button', class: 'm3-d keepc', style: `--c:${KIND[k][1]}`, title: t(nameOf(it)), 'aria-label': t(nameOf(it)), onclick: () => pick({ it }), html: KIND[k][2] }); layer.append(b); labels.push({ e: b, it, k, L, p: /^(cab|ap)\d/.test(it.id) ? V(it.center.x * 0.65 + it.stand.x * 0.35, 1.55, it.center.z) : V(it.center.x, 1.55, it.center.z) }); }
     for (const L of LEVELS) { const b = el('button', { type: 'button', class: 'm3-f keepc', onclick: () => setMode(L) }, el('b', {}, String(L + 2)), el('span', {}, 'qavat')); layer.append(b); labels.push({ e: b, floor: 1, L, p: V(-13.2, 0.4, 4.6) }); }
     const e = el('div', { class: 'm3-g keepc', html: PIN }); layer.append(e); labels.push({ e, pin: 1 });
@@ -98,23 +117,30 @@ export function createMap3D(ctx) {
   const P0 = V(); let peerEl = new Map();
   function putLabels() {
     const w = R.domElement.clientWidth, h = R.domElement.clientHeight, put = (e, p, on, front = 0) => { P0.copy(p).project(cam); const x = (P0.x + 1) / 2 * w, y = (1 - P0.y) / 2 * h, v = on && P0.z < 1 && x > -80 && x < w + 80 && y > -60 && y < h + 60; if (e._v !== v) { e.style.display = v ? '' : 'none'; e._v = v; } if (v) { e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`; e.style.zIndex = front ? 900 : Math.round((1 - P0.z) * 20000) % 800; } };
+    const tight = small() || innerHeight <= 520;          // kichik ekranda «Hammasi» ko'rinishida faqat xona raqamlari
     for (const l of labels) {
       if (l.pin) { const d = wayDest; put(l.e, d ? place(d.at || d.stand, d.at ? 0.8 : 1.4) : P0, !!d && (mode === 'all' || levelOf(d.stand.y + 0.05) === mode), 1); continue; }
       const F = floors[l.L], here = mode === 'all' || mode === l.L; let on = here && F.g.visible;
-      if (l.it) on = on && !hide.has(l.k) && match(l.it) && (mode !== 'all' || l.k !== 'pc' && l.k !== 'wifi' || !!q || sel && sel.it === l.it || sel && sel.room && roomOf(l.it) === sel.room);
+      if (l.it) on = on && (tab !== 'folk' || sel && (sel.it === l.it || sel.room && roomOf(l.it) === sel.room)) && !hide.has(l.k) && match(l.it) && (mode !== 'all' || !tight && l.k !== 'pc' && l.k !== 'wifi' || !!q || sel && sel.it === l.it || sel && sel.room && roomOf(l.it) === sel.room);
       if (l.floor) on = on && mode === 'all' && !small(); if (l.room && l.room.kind === 'stair' && mode === 'all') on = false;
       const s = sel && (l.it && sel.it === l.it || l.room && sel.room === l.room); if (l._s !== s) { l.e.classList.toggle('on', !!s); l._s = s; } const p = l.p1 && l.room.no && mode !== 'all' ? l.p1 : l.p; put(l.e, V(p.x, F.g.position.y + p.y, p.z), on, s);
     }
-    const seen = new Set(); for (const f of ctx.peers()) { let e = peerEl.get(f.nick); if (!e) { e = el('div', { class: 'm3-u keepc notr' }, el('i'), '@' + f.nick); peerEl.set(f.nick, e); layer.append(e); } seen.add(f.nick); put(e, place(f, 1.2), mode === 'all' || levelOf(f.y + 0.05) === mode, 1); } for (const [k, e] of peerEl) if (!seen.has(k)) { e.remove(); peerEl.delete(k); }
+    const seen = new Set(); for (const f of folk) {
+      let e = peerEl.get(f.nick); if (!e) { e = el(adm ? 'button' : 'div', { class: 'm3-u keepc', style: `--c:${tint(f.nick)}`, ...(adm ? { type: 'button', onclick: () => pick({ man: f.nick }) } : {}) }, el('b', { class: 'notr' }, '@' + f.nick), el('span', {})); peerEl.set(f.nick, e); layer.append(e); }
+      const a = ACTS[actOf(f)]; if (adm && e._a !== a) { e._a = a; e.lastChild.textContent = a; } const s = !!sel && sel.man === f.nick; if (e._s !== s) { e._s = s; e.classList.toggle('on', s); }
+      seen.add(f.nick); put(e, place(f, f.sit > 0.5 ? 2.2 : 2.65), (mode === 'all' || levelOf(f.y + 0.05) === mode) && folkHit(f), 1);
+    } for (const [k, e] of peerEl) if (!seen.has(k)) { e.remove(); peerEl.delete(k); }
   }
 
   // ---------- tanlash ----------
   const match = it => { if (!q) return true; const r = roomOf(it), s = `${nameOf(it)} ${it.id} ${t(it.label)} ${r ? r.no + ' ' + r.name + ' ' + t(r.name) : ''} ${(ctx.inside(it) || []).map(d => d.name).join(' ')} ${it.dev && nic(it.dev) && nic(it.dev).ip || ''}`.toLowerCase(); return q.toLowerCase().split(/\s+/).every(x => s.includes(x)); };
   function setMode(m, fly = true) { mode = m; for (const L of LEVELS) floors[L].to = m === 'all' || L === m ? 0 : L > m ? 16 : -16; root.classList.toggle('all', m === 'all'); root.querySelectorAll('.m3-s button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === String(m)))); if (fly) home(); dirty = true; if (!sel) panel(); }
-  const fit = (w, d) => { const a = R.domElement.clientWidth / Math.max(1, R.domElement.clientHeight), side = small() ? 0.98 : (1 - 340 / Math.max(700, R.domElement.clientWidth)) * 0.93; return Math.max(w / (0.574 * a * side), d / (0.574 * (small() ? (sheet ? 0.5 : 0.74) : 0.86))); };
+  const fit = (w, d) => { const a = R.domElement.clientWidth / Math.max(1, R.domElement.clientHeight), side = small() ? 0.98 : (1 - bar() / Math.max(700, R.domElement.clientWidth)) * 0.93; return Math.max(w / (0.574 * a * side), d / (0.574 * (small() ? (sheet ? 0.5 : 0.74) : 0.86))) * (adm && !small() ? 0.9 : 1); }, bar = () => wide ? 0 : 340;
   // tik ekranda bino uzunasiga buriladi: maket kattaroq ko'rinadi
   function home() { const tallS = small() && R.domElement.clientHeight > R.domElement.clientWidth; if (tallS) { Object.assign(goal, mode === 'all' ? { th: -0.95, ph: 0.95, r: fit(30.5, 33) } : { th: -1.42, ph: 0.5, r: fit(17, 28) }); goal.at.set(0.8, mode === 'all' ? 0 : mode * GAP, -1.4); return; } if (mode === 'all') Object.assign(goal, { th: -0.42, ph: 0.98, r: fit(33, 29) }), goal.at.set(0.6, 0, -1.6); else Object.assign(goal, { th: -0.1, ph: 0.62, r: fit(29.5, 18) }), goal.at.set(0.9, mode * GAP, -1.1); }
   function pick(s, fly = true) {
+    follow = !!s.man; if (s.man) { const f = folk.find(x => x.nick === s.man); if (!f) return; sel = s; if (tab !== 'folk') { tab = 'folk'; pressTab(); } if (wide) setWide(false); setMode(levelOf(f.y + 0.05), false); goal.at.copy(place(f)); goal.r = fit(9.5, 8.5); goal.ph = 0.78; sheet = true; panel(); paint(); return; }
+    if (tab === 'folk' && s.room) { sel = null; paint(); flyRoom(s.room); panel(); return; }
     sel = s; const L = s.room ? s.room.L : levelOf(s.it.stand.y + 0.05); if (mode !== 'all' && mode !== L) setMode(L, false); else if (mode === 'all' && s.it) setMode(L, false);
     if (fly) { const c = s.room ? [(s.room.r.x0 + s.room.r.x1) / 2, s.room.kind === 'stair' ? -6 : (s.room.r.z0 + s.room.r.z1) / 2] : [s.it.center.x, s.it.center.z]; goal.at.set(c[0], (mode === 'all' ? L : mode) * GAP, c[1]); goal.r = Math.min(goal.r, s.room ? fit(15, 13) : fit(9, 8)); goal.ph = 0.72; }
     sheet = true; panel(); paint();
@@ -127,10 +153,47 @@ export function createMap3D(ctx) {
   const row = (icon, c, name, sub, on, key) => el('button', { type: 'button', class: 'm3-i', onclick: on, 'data-k': key }, el('i', { class: 'keepc', style: `--c:${c}`, html: icon }), el('span', {}, el('b', {}, name), sub ? el('small', {}, ...[].concat(sub)) : null));
   const devSub = it => { if (it.kind === 'pc') { const i = nic(it.dev); return [i && i.ip ? el('span', { class: 'notr' }, i.ip) : 'IP manzil berilmagan', ' · ', i && i.link ? 'tarmoqqa ulangan' : 'kabel ulanmagan'].map(x => typeof x === 'string' && x !== ' · ' ? el('span', {}, x) : x); } const n = (ctx.inside(it) || []).length; return it.kind === 'rack' ? [el('span', {}, n ? `${n} ta qurilma` : "Bo'sh")] : null; };
   function panel() {
-    const box = root.querySelector('.m3-b'); root.classList.toggle('open', sheet); root.classList.toggle('det', !!sel);  box.classList.remove('in'); void box.offsetWidth; box.classList.add('in'); box.scrollTop = 0;
+    const box = root.querySelector('.m3-b'); root.classList.toggle('open', sheet); root.classList.toggle('det', !!sel);  box.classList.remove('in'); void box.offsetWidth; box.classList.add('in'); box.scrollTop = 0; folkSig = ''; root.classList.toggle('fk', tab === 'folk');
+    if (tab === 'folk' && (!sel || sel.man)) { folkPanel(box); return; }
     if (sel) { box.replaceChildren(details()); return; }
     const L = mode, out = []; for (const r of ctx.rooms) { if (L !== 'all' && r.L !== L) continue; const its = ctx.items.filter(i => roomOf(i) === r && kindOf(i) && !hide.has(kindOf(i)) && match(i)), nm = `${r.no} ${r.name} ${t(r.name)}`.toLowerCase().includes(q.toLowerCase()); if ((q && !nm || !r.no) && !its.length) continue; out.push(el('section', {}, el('button', { type: 'button', class: 'm3-h', onclick: () => pick({ room: r }) }, el('b', {}, r.no || `${r.L + 2}-qavat`), el('span', {}, r.name), el('small', { class: 'notr' }, String(its.length))), q || L !== 'all' ? its.map(i => row(KIND[kindOf(i)][2], KIND[kindOf(i)][1], el('span', { class: i.kind === 'pc' ? 'notr' : null }, nameOf(i)), devSub(i), () => pick({ it: i }), i.id)) : null)); }
     box.replaceChildren(...(out.length ? out : [el('p', { class: 'm3-e' }, 'Hech narsa topilmadi. Boshqa nom yozing yoki filtrni yoqing.')]));
+  }
+  // odamlar ro'yxati va bitta odam haqida: ma'lumot o'zgargandagina qayta chiziladi, o'qiyotgan joyingiz siljimaydi
+  const lesOf = f => { const L = f.les && lessonById(f.les.id); return L ? { t: L.title, k: Math.min(f.les.k, L.steps.length), n: L.steps.length } : null; };
+  const placeOf = f => { const r = roomAt(f), i = nearOf(f); return [r ? (r.no ? [el('span', { class: 'notr' }, r.no + ' '), el('span', {}, r.name)] : [el('span', {}, `${r.L + 2}-qavat`), ' ', el('span', {}, r.name)]) : [el('span', {}, "Yo'lak")], i]; };
+  const face = f => el('i', { class: 'm3-av keepc notr', style: `--c:${tint(f.nick)}` }, (f.name || f.nick)[0].toUpperCase());
+  function folkPanel(box) {
+    const man = sel && sel.man && folk.find(f => f.nick === sel.man), err = ctx.live.error, sig = man ? JSON.stringify([man.nick, actOf(man), man.what, man.les, man.mins, (roomAt(man) || {}).no, (nearOf(man) || {}).id, follow, man.ago > 15]) : sel ? 'gone' + sel.man : err + ctx.live.loaded + q + mode + JSON.stringify(folk.map(f => [f.nick, actOf(f), f.what, f.les, (roomAt(f) || {}).no, levelOf(f.y + 0.05), (nearOf(f) || {}).id]));
+    if (sig === folkSig) return; folkSig = sig; const top = box.scrollTop, fk = document.activeElement && box.contains(document.activeElement) && document.activeElement.dataset.k;
+    if (sel) {
+      const back = el('button', { type: 'button', class: 'm3-bk', 'data-k': 'back', onclick: () => { sel = null; follow = false; paint(); setMode('all'); panel(); }, html: ARROW }, el('span', {}, 'Hamma odamlar'));
+      if (!man) box.replaceChildren(el('div', { class: 'm3-det' }, back, el('p', { class: 'm3-e' }, el('b', { class: 'notr' }, '@' + sel.man), ' ', el('span', {}, 'laboratoriyadan chiqdi.')))); else {
+        const [pl, it] = placeOf(man), L = lesOf(man), a = actOf(man);
+        box.replaceChildren(el('div', { class: 'm3-det' }, back, el('div', { class: 'm3-who' }, face(man), el('div', {}, el('h2', { class: 'notr' }, man.name || '@' + man.nick), el('small', { class: 'notr' }, [man.name ? '@' + man.nick : '', man.grp].filter(Boolean).join(', ')))),
+          el('p', { class: 'm3-act a-' + a }, el('span', {}, ACTS[a]), man.what && a !== 'walk' ? el('b', { class: 'notr' }, man.what) : null),
+          el('div', { class: 'm3-a' }, el('button', { type: 'button', 'data-k': 'fol', class: 'm3-go' + (follow ? ' off' : ''), 'aria-pressed': String(follow), onclick: () => { follow = !follow; if (follow) goal.r = fit(9.5, 8.5); folkPanel(box); } }, el('i', { html: ic('<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z"/><circle cx="12" cy="12" r="3"/>') }), el('span', {}, follow ? "Kuzatishni to'xtatish" : 'Kuzatish')), el('button', { type: 'button', class: 'm3-w', 'data-k': 'go', onclick: () => { const v = V(man.x, levelOf(man.y + 0.05) * FH, man.z); close(); ctx.walk(v); } }, el('i', { html: GO }), el('span', {}, 'Yoniga borish'))),
+          el('dl', {}, line('Xona', el('span', {}, ...pl)), it ? line('Yonida', el('span', { class: it.kind === 'pc' ? 'notr' : null }, nameOf(it))) : null, L ? line("Mashg'ulot", el('span', {}, L.t)) : null, L ? line('Bajarilgan qadam', el('span', { class: 'notr' }, `${L.k} / ${L.n}`), L.k >= L.n ? 'ok' : '') : null, man.room ? line('Jamoaviy xona', el('span', { class: 'notr' }, man.room)) : null, man.mins != null ? line('Laboratoriyada', el('span', {}, man.mins < 1 ? 'hozir kirdi' : `${man.mins} daqiqa`)) : null),
+          man.ago > 15 ? el('p', { class: 'm3-e' }, 'Aloqa sust: oxirgi joyi ko\'rsatilmoqda.') : null, L ? el('div', { class: 'm3-bar', role: 'img', 'aria-label': `${L.k} / ${L.n}` }, el('i', { style: `width:${L.n ? L.k / L.n * 100 : 0}%` })) : null, el('a', { class: 'm3-pr', 'data-k': 'prof', href: 'profil.html?u=' + encodeURIComponent(man.nick), target: '_blank', rel: 'noopener' }, 'Profilini ochish')));
+      }
+    } else {
+      const F = folk.filter(f => folkHit(f) && (mode === 'all' || levelOf(f.y + 0.05) === mode)), out = [], groups = new Map(); for (const f of F) { const r = roomAt(f), k = r || 'hall'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(f); }
+      for (const [r, list] of [...groups].sort((a, b) => ctx.rooms.indexOf(a[0]) - ctx.rooms.indexOf(b[0]))) out.push(el('section', {}, el('button', { type: 'button', class: 'm3-h', 'data-k': 'r' + (r.no || r.kind) + r.L, onclick: () => r !== 'hall' && flyRoom(r) }, el('b', {}, r === 'hall' ? '' : r.no || `${r.L + 2}-qavat`), el('span', {}, r === 'hall' ? "Yo'lak" : r.name), el('small', { class: 'notr' }, String(list.length))), ...list.map(f => { const L = lesOf(f), a = actOf(f), i = nearOf(f); return el('button', { type: 'button', class: 'm3-i m3-fi', 'data-k': 'f' + f.nick, onclick: () => pick({ man: f.nick }) }, face(f), el('span', {}, el('b', { class: 'notr' }, f.name || '@' + f.nick), el('small', {}, el('span', {}, ACTS[a]), f.what && a !== 'walk' ? el('span', { class: 'notr' }, ' ' + f.what) : i && a !== 'walk' ? [', ', el('span', { class: i.kind === 'pc' ? 'notr' : null }, nameOf(i))] : null), L ? el('span', { class: 'm3-bar', role: 'img', 'aria-label': `${L.k} / ${L.n}` }, el('i', { style: `width:${L.n ? L.k / L.n * 100 : 0}%` })) : null)); })));
+      if (!out.length) out.push(err === 'sql' ? el('div', { class: 'm3-e' }, el('p', {}, "Jonli kuzatuv hali yoqilmagan. Supabase SQL Editor'da shu faylni ishga tushiring:"), el('p', {}, el('b', { class: 'notr' }, 'supabase/jonli_xarita.sql'))) : el('p', { class: 'm3-e' }, err === 'net' ? "Serverga ulanib bo'lmadi. Internetni tekshiring: ro'yxat o'zi yangilanadi." : !ctx.live.loaded ? 'Yuklanmoqda…' : q || mode !== 'all' ? "Bu yerda hozir hech kim yo'q." : "Laboratoriyada hozir sizdan boshqa hech kim yo'q. Kimdir kirsa, shu yerda va xaritada darhol ko'rinadi."));
+      box.replaceChildren(...out);
+    }
+    box.scrollTop = top; if (fk) { const e = [...box.querySelectorAll('[data-k]')].find(x => x.dataset.k === fk); if (e) e.focus({ preventScroll: true }); }
+  }
+  const flyRoom = r => { setMode(r.L, false); goal.at.set((r.r.x0 + r.r.x1) / 2, r.L * GAP, r.kind === 'stair' ? -6 : (r.r.z0 + r.r.z1) / 2); goal.r = fit(15, 13); goal.ph = 0.72; };
+  function setTab(k) { tab = k; sel = null; follow = false; paint(); pressTab(); panel(); home(); }
+  const pressTab = () => root.querySelectorAll('.m3-tb button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === tab)));
+  function setWide(v) { wide = v; root.classList.toggle('wide', v); const b = root.querySelector('.m3-fo'); if (b) { b.setAttribute('aria-expanded', String(!v)); b.setAttribute('aria-label', t(v ? "Ro'yxatni ko'rsatish" : "Ro'yxatni yashirish")); } if (!sel) home(); }
+  function folkTick(dt) {
+    readFolk(); const p = ctx.player(), m = ctx.me(), L = levelOf(p.position.y + 0.05), pulse = calm() ? 0.2 : (last / 1600) % 1;
+    crew.update([{ key: '@me', me: true, at: place(p.position), ry: p.rotation.y, sp: 0, sit: m.sit, act: m.act, show: mode === 'all' || mode === L }, ...folk.map(f => ({ key: f.nick, at: place(f), ry: f.ry, sp: f.sp, sit: f.sit, act: actOf(f), on: !!sel && sel.man === f.nick, show: (mode === 'all' || levelOf(f.y + 0.05) === mode) && folkHit(f) }))], dt, pulse);
+    if (sel && sel.man && follow) { const f = folk.find(x => x.nick === sel.man); if (f) { const l = levelOf(f.y + 0.05); if (mode !== 'all' && mode !== l) setMode(l, false); goal.at.copy(place(f)); } }
+    if ((folkT -= dt) > 0) return; folkT = 0.4; if (!adm) return; const n = root.querySelector('.m3-tb small'); if (n.textContent !== String(folk.length)) n.textContent = String(folk.length); if (tab === 'folk' && (!sel || sel.man)) folkPanel(root.querySelector('.m3-b'));
+    for (const l of labels) if (l.room) { const c = folk.filter(f => roomAt(f) === l.room).length, e = l.e.querySelector('.m3-cn'); if (l._c !== c) { l._c = c; e.hidden = !c; e.textContent = `${c} kishi`; } }
   }
   const line = (k, v, c) => el('div', { class: 'm3-v' + (c ? ' ' + c : '') }, el('dt', {}, k), el('dd', {}, v));
   function details() {
@@ -165,27 +228,28 @@ export function createMap3D(ctx) {
     link.scale.y = gap / FH; link.visible = mode === 'all' && Math.abs(floors[1].off) + Math.abs(floors[-1].off) < 1.5;
     view.th += (goal.th - view.th) * k; view.ph += (goal.ph - view.ph) * k; view.r += (goal.r - view.r) * k; root.classList.toggle('far', view.r > (small() ? 52 : 60)); view.at.lerp(goal.at, k); cam.position.set(view.at.x + view.r * Math.sin(view.ph) * Math.sin(view.th), view.at.y + view.r * Math.cos(view.ph), view.at.z + view.r * Math.sin(view.ph) * Math.cos(view.th)); cam.lookAt(view.at);
     // panel yopib turgan joy hisobga olinadi: maket bo'sh joyning o'rtasida turadi
-    const bx = small() ? 0 : 340, by = small() ? (sheet ? h * 0.36 : 96) : 0; cam.setViewOffset(w, h, -bx / 2, by / 2, w, h); cam.updateMatrixWorld();
-    const p = ctx.player(), ph = place(p.position), L = levelOf(p.position.y + 0.05); me.position.copy(ph); me.rotation.y = p.rotation.y; me.visible = mode === 'all' || mode === L; const z = (now => (now / 1600) % 1)(last), rg = me.userData.ring; rg.scale.setScalar(calm() ? 1 : 0.7 + z * 1.1); rg.material.opacity = calm() ? 0.8 : 1 - z;
+    const bx = small() ? 0 : bar(), by = small() ? (sheet ? h * 0.36 : 96) : 0; cam.setViewOffset(w, h, -bx / 2, by / 2, w, h); cam.updateMatrixWorld();
+    folkTick(dt);
     drawCables(); drawWay(); if (wayTex && !calm()) wayTex.offset.x -= dt * 0.9; putLabels(); R.render(scene, cam);
   }
 
   // ---------- ochish va yopish ----------
   function open(L) {
-    if (root) return; if (document.pointerLockElement) document.exitPointerLock(); keepFocus = document.activeElement; sel = null; q = ''; sheet = !small(); cabSig = routeSig = '?'; gap = calm() ? GAP : FH; ctx.occ().furn.length || ctx.occ().measure();
+    if (root) return; adm = !!ctx.admin(); GAP = adm ? 8.6 : 7.4; tab = adm ? 'folk' : 'rooms'; wide = follow = false; folk = []; folkSig = ''; folkT = 0; if (adm) ctx.live.watch(true); if (document.pointerLockElement) document.exitPointerLock(); keepFocus = document.activeElement; sel = null; q = ''; sheet = !small(); cabSig = routeSig = '?'; gap = calm() ? GAP : FH; ctx.occ().furn.length || ctx.occ().measure();
     const cv = el('canvas', { class: 'm3-c', 'aria-label': t('Bino xaritasi'), role: 'img' });
-    try { R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); } catch { ctx.toast('3D xarita bu qurilmada ochilmadi', 'warn'); return; }
-    const inp = el('input', { type: 'search', placeholder: t('Xona, qurilma yoki IP'), 'aria-label': t('Qidirish'), oninput: () => { q = inp.value.trim(); sel = null; paint(); panel(); }, onfocus: () => { if (small() && !sheet) { sheet = true; panel(); } } });
+    try { R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); } catch { ctx.toast('3D xarita bu qurilmada ochilmadi', 'warn'); ctx.live.watch(false); return; }
+    const inp = el('input', { type: 'search', placeholder: t(adm ? 'Odam, xona yoki qurilma' : 'Xona, qurilma yoki IP'), 'aria-label': t('Qidirish'), oninput: () => { q = inp.value.trim(); sel = null; paint(); panel(); }, onfocus: () => { if (small() && !sheet) { sheet = true; panel(); } } });
     const cnt = k => ctx.items.filter(i => kindOf(i) === k).length, chip = (k, name, c, n) => { const b = el('button', { type: 'button', 'aria-pressed': String(!hide.has(k)), style: `--c:${c}`, onclick: () => { hide.has(k) ? hide.delete(k) : hide.add(k); b.setAttribute('aria-pressed', String(!hide.has(k))); if (!sel) panel(); } }, el('i', { class: 'keepc' }), el('span', {}, name), n == null ? null : el('small', { class: 'notr' }, String(n))); return b; };
     const zoomBtn = {}, seg = el('div', { class: 'm3-s', role: 'group', 'aria-label': t('Qavat') }, ...[['all', 'Hammasi'], [1, '3'], [0, '2'], [-1, '1']].map(([m, n]) => el('button', { type: 'button', 'data-m': String(m), 'aria-pressed': 'false', title: m === 'all' ? null : t(LEVEL_NAME[m]), 'aria-label': m === 'all' ? null : t(LEVEL_NAME[m]), onclick: () => { sel = null; paint(); setMode(m); panel(); } }, n)));
-    root = el('div', { id: 'map3', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Bino xaritasi') }, cv, layer,
+    root = el('div', { id: 'map3', class: adm ? 'adm' : null, role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Bino xaritasi') }, cv, layer,
       el('div', { class: 'm3-t' }, el('h1', {}, 'Bino xaritasi'), seg, el('button', { type: 'button', class: 'm3-q', 'aria-label': t('Yopish'), onclick: () => close(), html: CROSS })),
-      el('aside', { class: 'm3-p' }, el('button', { type: 'button', class: 'm3-hd', 'aria-label': t("Ro'yxatni ochish yoki yopish"), onclick: () => { sheet = !sheet; root.classList.toggle('open', sheet); if (!sel) home(); } }), el('div', { class: 'm3-n' }, inp, el('div', { class: 'm3-k', role: 'group', 'aria-label': t("Xaritada ko'rsatish") }, ...Object.entries(KIND).filter(([k]) => k !== 'riser').map(([k, [n, c]]) => chip(k, n, c, cnt(k))), chip('cab', 'Kabellar', '#2563eb', ctx.cables.size))), el('div', { class: 'm3-b' })),
+      el('aside', { class: 'm3-p' }, el('button', { type: 'button', class: 'm3-hd', 'aria-label': t("Ro'yxatni ochish yoki yopish"), onclick: () => { sheet = !sheet; root.classList.toggle('open', sheet); if (!sel) home(); } }), el('div', { class: 'm3-n' }, adm ? el('div', { class: 'm3-tb', role: 'group', 'aria-label': t("Ro'yxat turi") }, ...[['folk', 'Odamlar'], ['rooms', 'Xonalar']].map(([k, n]) => el('button', { type: 'button', 'data-t': k, 'aria-pressed': String(k === tab), onclick: () => setTab(k) }, el('span', {}, n), k === 'folk' ? el('small', { class: 'notr' }, '0') : null))) : null, inp, el('div', { class: 'm3-k', role: 'group', 'aria-label': t("Xaritada ko'rsatish") }, ...Object.entries(KIND).filter(([k]) => k !== 'riser').map(([k, [n, c]]) => chip(k, n, c, cnt(k))), chip('cab', 'Kabellar', '#2563eb', ctx.cables.size))), el('div', { class: 'm3-b' })),
+      adm ? el('button', { type: 'button', class: 'm3-fo', 'aria-expanded': 'true', 'aria-label': t("Ro'yxatni yashirish"), onclick: () => setWide(!wide), html: ic('<path d="M15 5l-7 7 7 7"/>') }) : el('p', { class: 'm3-pv' }, "Laboratoriyadagi joyingiz administratorga ko'rinadi"),
       el('div', { class: 'm3-y' }),
       el('div', { class: 'm3-z' }, el('button', { type: 'button', 'aria-label': t('Yaqinlashtirish'), onclick: () => zoomBtn.f(0.8), html: ic('<path d="M12 5v14M5 12h14"/>') }), el('button', { type: 'button', 'aria-label': t('Uzoqlashtirish'), onclick: () => zoomBtn.f(1.25), html: ic('<path d="M5 12h14"/>') }), el('button', { type: 'button', 'aria-label': t('Men turgan joy'), title: t('Men turgan joy'), onclick: () => { const p = ctx.player().position, l = levelOf(p.y + 0.05); sel = null; paint(); setMode(l, false); goal.at.set(p.x, l * GAP, p.z); goal.r = fit(11, 9); goal.ph = 0.7; panel(); }, html: ic('<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>') })));
     document.body.append(root); document.body.classList.add('map3-on'); build(); makeLabels(); zoomBtn.f = controls(cv); setMode(L === undefined ? 'all' : L); Object.assign(view, { th: goal.th - (calm() ? 0 : 0.5), ph: goal.ph, r: goal.r * (calm() ? 1 : 1.18) }); view.at.copy(goal.at); panel(); drawWay(); last = performance.now(); raf = requestAnimationFrame(frame); addEventListener('keydown', keys, true); if (!small()) root.querySelector('.m3-q').focus({ preventScroll: true });
   }
-  const keys = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (sel) { sel = null; paint(); home(); panel(); } else close(); return; } if (/INPUT/.test(e.target.tagName)) { e.stopPropagation(); return; } if (e.code === 'KeyM') { e.preventDefault(); close(); } else if (/^Arrow/.test(e.code)) { e.preventDefault(); const k = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, -0.08], ArrowDown: [0, 0.08] }[e.code]; goal.th += k[0]; goal.ph = clamp(goal.ph + k[1], 0.08, 1.38); } if (e.key !== 'Tab' && e.key !== 'Enter' && e.key !== ' ') e.stopPropagation(); if (e.key === 'Tab') { const f = [...root.querySelectorAll('.m3-t button, .m3-p input, .m3-p button, .m3-y button, .m3-z button')].filter(x => x.offsetParent), a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } } };
-  function close() { if (!root) return; cancelAnimationFrame(raf); removeEventListener('keydown', keys, true); drop(cabBag); drop(wayBag); scene.traverse(o => { if (o.isMesh && o.geometry !== unit) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) o.material.dispose(); }); R.dispose(); R.forceContextLoss(); R = null; wayTex && wayTex.dispose(); wayTex = null; for (const e of peerEl.values()) e.remove(); peerEl.clear(); root.remove(); root = null; document.body.classList.remove('map3-on'); keepFocus && keepFocus.focus && keepFocus.focus({ preventScroll: true }); }
-  return { open, close, get isOpen() { return !!root; }, pick, setMode, tick, place, roomOf, get sel() { return sel; }, get mode() { return mode; }, get wayLen() { return wayLen; }, get labels() { return labels; }, get info() { return R && R.info.render; }, split };
+  const keys = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (sel) { sel = null; follow = false; paint(); home(); panel(); } else close(); return; } if (/INPUT/.test(e.target.tagName)) { e.stopPropagation(); return; } if (e.code === 'KeyM') { e.preventDefault(); close(); } else if (/^Arrow/.test(e.code)) { e.preventDefault(); const k = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, -0.08], ArrowDown: [0, 0.08] }[e.code]; goal.th += k[0]; goal.ph = clamp(goal.ph + k[1], 0.08, 1.38); } if (e.key !== 'Tab' && e.key !== 'Enter' && e.key !== ' ') e.stopPropagation(); if (e.key === 'Tab') { const f = [...root.querySelectorAll('.m3-t button, .m3-p input, .m3-p button, .m3-y button, .m3-z button')].filter(x => x.offsetParent), a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } } };
+  function close() { if (!root) return; cancelAnimationFrame(raf); ctx.live.watch(false); crew.dispose(); crew = null; removeEventListener('keydown', keys, true); drop(cabBag); drop(wayBag); scene.traverse(o => { if (o.isMesh && o.geometry !== unit) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) o.material.dispose(); }); R.dispose(); R.forceContextLoss(); R = null; wayTex && wayTex.dispose(); wayTex = null; for (const e of peerEl.values()) e.remove(); peerEl.clear(); root.remove(); root = null; document.body.classList.remove('map3-on'); keepFocus && keepFocus.focus && keepFocus.focus({ preventScroll: true }); }
+  return { open, close, get isOpen() { return !!root; }, pick, setMode, setTab, setWide, tick, place, roomOf, get folk() { return folk; }, get crew() { return crew; }, get view() { return { ...view, at: view.at.clone() }; }, get tab() { return tab; }, get follow() { return follow; }, get sel() { return sel; }, get mode() { return mode; }, get wayLen() { return wayLen; }, get labels() { return labels; }, get info() { return R && R.info.render; }, split };
 }

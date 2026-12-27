@@ -28,7 +28,7 @@ export function initRooms(cfg0) {
   const ctrl = {
     get inRoom() { return !!S.ch; }, get code() { return S.code; }, get members() { return S.members; }, get owner() { return S.owner; },
     get isOwner() { return !!S.ch && isOwner(me()); },
-    get canEdit() { return !S.ch || canEditNick(me()); },
+    get canEdit() { return !S.ch || canEditNick(me()); }, mayEdit: n => canEditNick(n),
     get role() { return S.ch ? roleOf(me()) : 'owner'; },
     cursorVisible(nick) { return !S.hideAll && !S.ctl.hideCur.includes(nick) && !S.ctl.kicked.includes(nick); },
     // tahrirlash ruxsati yo'q bo'lsa — ogohlantiradi (labdagi harakatlar shu orqali to'xtatiladi)
@@ -40,9 +40,10 @@ export function initRooms(cfg0) {
       clearTimeout(S.tSend);
       S.tSend = setTimeout(() => {
         const state = cfg.getState(), js = JSON.stringify(state); if (js === S.lastJson) return; S.lastJson = js; S.authState = state;
-        const ts = Date.now(); S.lastTs = ts; S.ch.send('state', { ts, sid: S.sid, n: ++S.seq, state }); saveSoon(state);
+        const ts = Date.now(); S.lastTs = ts; S.ch.send('state', { ts, sid: S.sid, n: ++S.seq, state: cfg.slim ? cfg.slim(state) : state }); saveSoon(state);      // slim — alohida kanal xabarlari bilan yuriladigan og'ir qismlarsiz
       }, 250);
     },
+    persist() { if (!S.ch || !ctrl.canEdit) return; S.authState = cfg.getState(); saveSoon(S.authState); },
     send(ev, payload = {}) { S.ch && S.ch.send(ev, payload); },
     track(meta) { S.ch && S.ch.track(meta); },
     async create() {
@@ -60,7 +61,7 @@ export function initRooms(cfg0) {
   function pushCtl(extra) { // faqat xona egasi
     if (!isOwner(me()) || !S.ch) return; if (extra) Object.assign(S.ctl, extra);
     S.ctl.editors = [...new Set(S.ctl.editors)]; S.ctl.hideCur = [...new Set(S.ctl.hideCur)]; S.ctl.kicked = [...new Set(S.ctl.kicked)];
-    S.ch.send('ctl', { ctl: S.ctl }); saveSoon(S.authState || cfg.getState(), true); roleChanged(); draw();
+    S.ch.send('ctl', { ctl: S.ctl }); saveSoon(cfg.getState(), true); roleChanged(); draw();
   }
   const grant = n => { S.reqs = S.reqs.filter(x => x !== n); pushCtl({ editors: [...S.ctl.editors, n] }); };
   function roleChanged() {

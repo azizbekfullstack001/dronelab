@@ -15,7 +15,7 @@ export function plate(w, h, r, d, bev = 0.0012) {
 const WHITE = [0xf4f5f7, 0.02, 0.42], GREY = [0xd9dde3, 0.05, 0.5];
 
 // devorga tegib turgan chet: oq jihoz oq devorda ajralib tursin (tutash soya o'rnida)
-function rim(g, w, h, r) { const q = add(g, plate(w, h, Math.min(r, w / 2 - 0.001), 0.0014, 0.0003), M(0x7f8791, 0, 0.9)); q.castShadow = false; }
+function rim(g, w, h, r) { const q = add(g, plate(w, h, Math.min(r, w / 2 - 0.001), 0.0014, 0.0003), M(0x7f8791, 0, 0.9)); q.castShadow = false; q.name = 'rim'; }
 
 // ---------------- rozetka ----------------
 export const OUT_PORT = [[-0.0165, 0.001], [0.0165, 0.001]];         // ikki portning o'rni (m)
@@ -60,7 +60,7 @@ export function cameraMesh(kind) {
     eye(p = new THREE.Vector3(), d = new THREE.Vector3()) { tilt.updateWorldMatrix(true, false); p.set(0, 0, at).applyMatrix4(tilt.matrixWorld); d.set(0, 0, 1).transformDirection(tilt.matrixWorld); return { p, d }; } };
 }
 // kamera joyi: bo'sh oq montaj qutisi (kabel shu yerga keladi)
-export function camBase() { const g = new THREE.Group(); rim(g, 0.1, 0.1, 0.012); add(g, plate(0.09, 0.09, 0.01, 0.016), M(...WHITE)); add(g, plate(0.074, 0.074, 0.007, 0.0025, 0.0006), M(0xe3e7ec, 0.02, 0.5), 0, 0, 0.016); for (const [x, y] of [[-0.029, 0.029], [0.029, -0.029]]) add(g, cyl(0.0028, 0.0028, 0.0015, 12), M(0x9aa3af, 0.7, 0.35), x, y, 0.0188, Math.PI / 2); return g; }
+export function camBase(screws = true) { const g = new THREE.Group(); rim(g, 0.1, 0.1, 0.012); add(g, plate(0.09, 0.09, 0.01, 0.016), M(...WHITE)); add(g, plate(0.074, 0.074, 0.007, 0.0025, 0.0006), M(0xe3e7ec, 0.02, 0.5), 0, 0, 0.016); if (screws) for (const [x, y] of [[-0.029, 0.029], [0.029, -0.029]]) add(g, cyl(0.0028, 0.0028, 0.0015, 12), M(0x9aa3af, 0.7, 0.35), x, y, 0.0188, Math.PI / 2); return g; }
 // ---------------- kuchaytirgichlar ----------------
 export const EXT_PORT = { 'PoE Extender': { 'PoE IN': -0.031, 'PoE OUT 1': 0.004, 'PoE OUT 2': 0.031 }, SG105E: Object.fromEntries([1, 2, 3, 4, 5].map((n, i) => ['GigabitEthernet0/' + n, -0.052 + i * 0.026])) };
 export function boosterMesh(sku) {

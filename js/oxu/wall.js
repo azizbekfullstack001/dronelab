@@ -7,6 +7,7 @@ import { zoneAt } from './zones.js';
 import { bakeStatic } from './bake.js';
 import { outletMesh, emptyBox, cameraMesh, camBase, boosterMesh, ladderMesh, EXT_PORT, OUT_PORT, LADDER, rung } from './wallart.js';
 import { nic, isOn, poeFeed, passPeer, port as portOf, shortIf } from '../net/engine.js';
+import { openCamMount } from './cammount3d.js';
 import { el, toast } from '../common/ui.js';
 import { sfx } from '../common/audio.js';
 
@@ -63,6 +64,16 @@ export function setupWall(ctx) {
     on: s => !!s.w || !!(lab.carrying && lab.carrying.fit === 'cam') || inHand() >= 0 || ladAt(s) >= 0,
     hint: (s, held) => camHint(s, held), act: (s, k, held) => camAct(s, k, held) }); }
 
+  // istalgan devordagi kamera joyi: montajchi o'zi belgilaydi. w: { id, at: [qavat, x, y, z, normal x, z] }
+  const ROOM = (L, k) => k === 'H' ? `${L + 2}-qavat yo'lagi` : k === 'A' ? `${L + 2}14-xona` : k === 'M' ? '216-xona' : `${L + 2}15-xona`;
+  const okAt = a => Array.isArray(a) && a.length === 6 && a.every(v => typeof v === 'number' && Number.isFinite(v)) && [-1, 0, 1].includes(a[0]) && Math.abs(Math.abs(a[4]) + Math.abs(a[5]) - 1) < 1e-6 && Math.abs(a[2] - a[0] * FH - CAM_H) < 0.05 && near(RECT(zoneAt(a[1] + a[4] * 0.3, a[3] + a[5] * 0.3, a[0]), a[0]), { x: a[1], z: a[3] }).d < 0.2;
+  function camAny(w) {
+    if (sp.has(w.id)) return sp.get(w.id); const [L, x, y, z, nx, nz] = w.at;
+    const s = spot({ id: w.id, sub: 'cam', any: 1, at: w.at, L, x, z, nx, nz, y, fy: L * FH, out: STAND, label: `${ROOM(L, zoneAt(x + nx * 0.3, z + nz * 0.3, L))} devori`, tx: x + nx * 5, tz: z + nz * 5, on: s => !!s.w || !!(lab.carrying && lab.carrying.fit === 'cam') || inHand() >= 0 || ladAt(s) >= 0, hint: (s, held) => camHint(s, held), act: (s, k, held) => camAct(s, k, held) }); return s;
+  }
+  const mine = new Set(), begun = s => !!s.m && (s.m.k > 0 || (s.m.c || []).length > 0);      // mine — shu odam belgilagan, hali bo'sh joylar
+  function unmark(s) { W.marks = (W.marks || []).filter(m => m.id !== s.id); mine.delete(s.id); dropSpot(s); }
+
   // ================= qurilmalar bilan bog'lash =================
   const dev = w => net.byName(w.name);
   function ensure(w, s) {
@@ -88,12 +99,12 @@ export function setupWall(ctx) {
 
   // ================= holat =================
   function load() {
-    W = net.extra.wall; W.items = (W.items || []).filter(w => { const p = prod(w.pid), d = p && net.byName(w.name); return p && p.fit && (!d || d.sku === p.sku); }); W.lad = [0, 1, 2].map(i => (W.lad || [])[i] || 'home'); W.seq ||= 0;
+    W = net.extra.wall; W.items = (W.items || []).filter(w => { const p = prod(w.pid), d = p && net.byName(w.name); return p && p.fit && (!d || d.sku === p.sku); }); const isCam = w => /^cam/.test(w.pid), free = w => !(w.at && isCam(w)) || okAt(w.at); W.items = W.items.filter(free); W.marks = (Array.isArray(W.marks) ? W.marks : []).filter(m => m && typeof m.id === 'string' && /^u\d+$/.test(m.id) && okAt(m.at) && !W.items.some(w => w.id === m.id)).slice(0, 20); if (perch && perch.s.any && ![...W.items, ...W.marks].some(w => w.id === perch.s.id)) W.marks.push({ id: perch.s.id, at: perch.s.at }); W.lad = [0, 1, 2].map(i => (W.lad || [])[i] || 'home'); W.seq ||= 0;
     if (!W.seed) { W.seed = 1; for (const [id, room] of OUTS) if (/^[1-3]\d\d-1$/.test(id)) W.items.push({ id, pid: 'roz2', name: 'ROZ-' + room, s: 1 }); W.items.push({ id: 'c215f', pid: 'camdome', name: 'CAM215', s: 1, ad: 1, rec: 'Server0' }); W.fresh = 1; }
     for (const w of W.items) if (w.s && w.id === 'c215f' && w.rec === undefined) w.rec = 'Server0';
     if (!net.byName('PP215')) { const d = net.add('hub', 780, -160, 'PP215', 'Wall Patch'); d.hostname = 'PP215'; }
-    for (const s of [...sp.values()]) if (s.sub === 'ext' && !W.items.some(w => w.id === s.id)) dropSpot(s);
-    for (const s of sp.values()) s.w = null; for (const w of W.items) { const s = w.at ? boosterSpot(w) : sp.get(w.id); if (s) { s.w = w; if (w.at && !s.it.pickM) ctx.pick(s.it); } }
+    for (const s of [...sp.values()]) if ((s.sub === 'ext' || s.any) && ![...W.items, ...W.marks].some(w => w.id === s.id)) dropSpot(s); for (const m of W.marks) { const s = camAny(m); if (!s.it.pickM) ctx.pick(s.it); }
+    for (const s of sp.values()) s.w = null; for (const w of W.items) { const s = w.at ? isCam(w) ? camAny(w) : boosterSpot(w) : sp.get(w.id); if (s) { s.w = w; if (w.at && !s.it.pickM) ctx.pick(s.it); } }
     for (const s of sp.values()) draw(s);
     if (W.fresh) { delete W.fresh; const c = net.byName('CAM215'), i = nic(c), sw = net.byName('SW2'), q = sw && portOf(sw, 'FastEthernet0/20'); Object.assign(i, { ip: '192.168.10.215', mask: '255.255.255.0' }); c.gateway = '192.168.10.1'; if (q && !q.link && !i.link) net.connect(i, q, 'straight'); }
     for (const [i, a] of W.lad.entries()) if (a !== 'home' && a !== 'hand' && !sp.has(a)) W.lad[i] = 'home';
@@ -103,7 +114,7 @@ export function setupWall(ctx) {
   const save = () => { net.emit('topo'); ctx.save(); };
   function put(s, w) { W.items.push(w); s.w = w; draw(s); save(); dispatchEvent(new CustomEvent('oxu:act', { detail: { t: 'wall', sub: s.sub } })); }
   function take(s) {        // devordan yechish: kabellar uziladi, jihoz do'kon stoliga qaytadi
-    const w = s.w, d = dev(w); if (d) { for (const p of d.ifaces.values()) if (p.link) ctx.unplug(p.link); net.remove(d); } W.items = W.items.filter(x => x !== w); s.w = null; if (w.at) dropSpot(s); else draw(s); lab.give(w.pid); save(); toast(`${w.name} yechildi va do'kon stoliga qaytdi`, 'info', 2800);
+    const w = s.w, d = dev(w); if (d) { for (const p of d.ifaces.values()) if (p.link) ctx.unplug(p.link); net.remove(d); } W.items = W.items.filter(x => x !== w); s.w = null; if (s.any) { (W.marks ||= []).push({ id: s.id, at: s.at }); mine.add(s.id); draw(s); } else if (w.at) dropSpot(s); else draw(s); lab.give(w.pid); save(); toast(`${w.name} yechildi va do'kon stoliga qaytdi`, 'info', 2800);
   }
 
   // ================= rozetkani o'rnatish =================
@@ -122,7 +133,7 @@ export function setupWall(ctx) {
     render();
   }
   const svg = s => { const d = document.createElement('div'); d.innerHTML = s; return d.firstElementChild; };
-  const HOLE = (x, y, r, on) => on ? `<circle cx="${x}" cy="${y}" r="${r}" fill="#1b1f26"/><circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#8d97a6" stroke-width="2"/>` : '', DOW = (x, y, on) => on ? `<circle cx="${x}" cy="${y}" r="9" fill="#e2574c" stroke="#a5332a" stroke-width="2"/><circle cx="${x}" cy="${y}" r="3.4" fill="#5e1914"/>` : '', SCR = (x, y, k) => k ? `<g transform="translate(${x} ${y}) rotate(${Math.round(k * 160)})"><circle r="9" fill="#c6ccd5" stroke="#6b7684" stroke-width="2"/><path d="M-5.5 0h11M0-5.5v11" stroke="#59636f" stroke-width="2.6"/></g>` : '';
+  const SCR = (x, y, k) => k ? `<g transform="translate(${x} ${y}) rotate(${Math.round(k * 160)})"><circle r="9" fill="#c6ccd5" stroke="#6b7684" stroke-width="2"/><path d="M-5.5 0h11M0-5.5v11" stroke="#59636f" stroke-width="2.6"/></g>` : '';
   const WIRES = ['#f4b98a', '#f97316', '#b9e6b4', '#2563eb', '#b8cdfb', '#16a34a', '#d9b79b', '#7c4a1e'];
   function outPic(k, c) {
     const on = i => k > 0 || c[i] >= 1; let o = `<svg viewBox="0 0 640 330" role="img"><circle cx="320" cy="165" r="104" fill="#2a2f37" stroke="#d8792b" stroke-width="7"/>`;
@@ -154,8 +165,10 @@ export function setupWall(ctx) {
   }
   function ladderSpot(i) {
     const L = i - 1, h = LHOME[i], it = { id: 'narvon' + (i + 1), kind: 'wall', sub: 'lad', level: L, label: 'Narvon', stand: V(h.x, h.y, h.z - 0.75), center: V(h.x, h.y + 0.95, h.z), devs: [], n: V(0, 0, -1), pickBox: { s: V(0.7, 1.8, 0.5), p: V(h.x, h.y + 0.9, h.z - 0.05) }, fits: () => false,
-      on: () => W.lad[i] === 'home' && inHand() < 0 && !lab.carrying && !ctx.held(), hint: () => "<b>Narvon</b> &nbsp; <kbd>E</kbd> Olib ketish", onInteract: k => { if (k === 'E') grab(i); return true; } }; items.push(it);
+      on: () => W.lad[i] === 'home' && inHand() < 0 && canLad(), hint: () => "<b>Narvon</b> &nbsp; <kbd>E</kbd> Olib ketish", onInteract: k => { if (k === 'E') grab(i); return true; } }; items.push(it);
   }
+  // qo'lda kamera bo'lsa, narvonni baribir olsa bo'ladi: kamera yelkadagi sumkaga solinadi
+  const canLad = () => !ctx.held() && (!lab.carrying || lab.carrying.fit === 'cam');
   [0, 1, 2].forEach(ladderSpot);
   const clearCol = q => { if (q.col) { const k = world.colliders.indexOf(q.col); if (k >= 0) world.colliders.splice(k, 1); q.col = null; } };
   function placeLadders() {
@@ -165,9 +178,9 @@ export function setupWall(ctx) {
       if (q.col) world.colliders.push(q.col); if (had || q.col) ch = true; });
     if (ch) ctx.clearGrids();
   }
-  function grab(i) { if (lab.carrying || ctx.held()) return toast("Qo'lingiz band: avval qo'ldagi narsani qo'ying", 'warn'); W.lad[i] = 'hand'; W.mine = undefined; placeLadders(); sfx.click(); toast("Narvon qo'lingizda. Kamera joyiga olib boring: devordagi sariq belgi", 'info', 3600); save(); }
-  function putBack() { const i = inHand(); if (i < 0) return false; W.lad[i] = 'home'; placeLadders(); toast("Narvon joyiga qaytarildi", 'info', 2200); save(); return true; }
-  function setLadder(s) { const i = inHand(); if (i < 0) return; W.lad[i] = s.id; placeLadders(); sfx.place(); toast(lab.carrying ? 'Narvon turdi. Endi chiqing' : "Narvon o'rnatildi", 'ok', 2400); save(); }
+  function grab(i) { if (!canLad()) return toast("Qo'lingiz band: avval qo'ldagi narsani qo'ying (Q)", 'warn'); const cam = lab.stash(), was = sp.get(W.lad[i]); if (was && was.any && !was.w && !begun(was)) unmark(was); W.lad[i] = 'hand'; W.mine = undefined; placeLadders(); sfx.click(); toast(cam ? "Kamera sumkaga solindi, narvon qo'lingizda. Devordagi sariq belgi ostiga olib boring" : "Narvon qo'lingizda. Kamera joyiga olib boring: devordagi sariq belgi", 'info', 3600); save(); }
+  function putBack() { const i = inHand(); if (i < 0) return false; W.lad[i] = 'home'; placeLadders(); lab.unstash(); toast("Narvon joyiga qaytarildi", 'info', 2200); save(); return true; }
+  function setLadder(s) { const i = inHand(); if (i < 0) return; W.lad[i] = s.id; placeLadders(); lab.unstash(); sfx.place(); toast(lab.carrying ? 'Narvon turdi. Endi chiqing' : "Narvon o'rnatildi", 'ok', 2400); save(); }
   let perch = null;           // { s, pos } — narvonda turgan odam
   function climb(s) {
     return ctx.act(async ({ tween, ease }) => {
@@ -190,8 +203,8 @@ export function setupWall(ctx) {
     if (up) return nm + ' &nbsp; ' + (!s.w ? (lab.carrying ? k('E', "Kamerani o'rnatish") : "Kamera qo'lingizda emas") : held ? k('E', 'Kabelni ulash') : k('E', 'Burchak va sozlash') + j + k('B', 'Kabel va yechish')) + j + (document.body.classList.contains('touch') ? '<b>Sakrash</b>: tushish' : k('S', 'Tushish'));
     if (s.fixed) return nm + ' &nbsp; ' + k('E', "Tasvir va sozlash");
     if (inHand() >= 0) return nm + ' &nbsp; ' + k('E', "Narvonni qo'yish") + j + k('Q', 'Joyiga qaytarish');
-    if (ladAt(s) >= 0) return nm + ' &nbsp; ' + k('E', 'Narvonga chiqish') + (lab.carrying || held ? '' : j + k('B', 'Narvonni olish'));
-    return nm + ' &nbsp; ' + (s.w && !held && !lab.carrying ? k('E', 'Tasvir va sozlash') + j : '') + "<span>Yetish uchun narvon kerak</span>";
+    if (ladAt(s) >= 0) return nm + ' &nbsp; ' + k('E', 'Narvonga chiqish') + (canLad() ? j + k('B', 'Narvonni olish') : '');
+    return nm + ' &nbsp; ' + (s.w && !held && !lab.carrying ? k('E', 'Tasvir va sozlash') : k('E', 'Narvon keltirish') + (s.any && !s.w ? j + k('B', "Belgini o'chirish") : ''));
   }
   function camAct(s, k, held) {
     if (perch && perch.s === s) {
@@ -199,20 +212,21 @@ export function setupWall(ctx) {
       if (held && k === 'E') return ctx.plugAt(nic(s.it.dev)); if (k === 'E' || k === 'C') return ctx.camSetup(s); return camMenu(s);
     }
     if (s.fixed) return ctx.camSetup(s);
-    if (inHand() >= 0) return k === 'E' ? setLadder(s) : null; if (ladAt(s) >= 0) { if (k === 'B' && !lab.carrying && !held) return grab(ladAt(s)); return k === 'E' ? climb(s) : null; }
-    if (s.w && !lab.carrying && !held) return ctx.camSetup(s); toast("Kamera 2,7 m balandlikda. Yo'lakdagi narvonni olib keling", 'info', 3200);
+    if (inHand() >= 0) return k === 'E' ? setLadder(s) : null; if (ladAt(s) >= 0) { if (k === 'B' && canLad()) return grab(ladAt(s)); return k === 'E' ? climb(s) : null; }
+    if (s.w && !lab.carrying && !held) return ctx.camSetup(s); if (k === 'B' && s.any && !s.w) { unmark(s); save(); return; } if (k === 'E') askLadder(s);
   }
-  function camPic(k, c) {
-    const on = i => (c[i] || 0) >= 1, P = [[250, 115], [390, 215]]; let o = `<svg viewBox="0 0 640 330" role="img"><path d="M0 300h640v30H0z" fill="#c3cad6"/><path d="M320 0v62" stroke="#f4f5f7" stroke-width="30"/><path d="M320 0v62" stroke="#b9c1cd" stroke-width="2" transform="translate(-15 0)"/><path d="M320 0v62" stroke="#b9c1cd" stroke-width="2" transform="translate(15 0)"/>`;
-    if (k >= 2) o += `<rect x="215" y="60" width="210" height="210" rx="20" fill="#f8f9fb" stroke="#b4bdca" stroke-width="3"/><circle cx="320" cy="165" r="26" fill="#2a2f37"/>`;
-    P.forEach(([x, y], i) => { if (k < 2) o += HOLE(x, y, 10, k > 0 || on(i)); if (k === 1) o += DOW(x, y, on(i)); if (k >= 2) o += SCR(x, y, k > 2 ? 1 : c[i] || 0) || ''; }); if (k === 0) o += P.map(([x, y]) => `<path d="M${x - 16} ${y}h32M${x} ${y - 16}v32" stroke="#4b5a78" stroke-width="2"/>`).join('');
-    if (k === 3) o += `<path d="M320 165v44" stroke="#2f6fdd" stroke-width="8" stroke-linecap="round"/>`; return o + '</svg>';
+  // narvon uzoqda: olib kelib qo'yish yoki yo'lini ko'rsatish
+  function askLadder(s) {
+    const free = [s.L + 1, 0, 1, 2].find(i => W.lad[i] === 'home') ?? [0, 1, 2].find(i => W.lad[i] !== 'hand' && !(sp.get(W.lad[i]) || {}).m), at = free == null ? null : items.find(i => i.id === 'narvon' + (free + 1));
+    if (free == null) return toast('Hamma narvonlar band', 'warn');
+    ctx.openModal('Narvon kerak', [el('p', { style: 'margin:0 0 12px;font-size:15px;line-height:1.55' }, "Kamera 2,7 m balandlikda turadi, yerdan qo'l yetmaydi."), el('div', { class: 'wl' },
+      el('button', { class: 'cbtn', type: 'button', 'data-k': 'here', onclick: () => { ctx.closeModal(); W.lad[free] = s.id; placeLadders(); sfx.place(); save(); toast("Narvon shu yerga qo'yildi. Endi E bilan yuqoriga chiqing", 'ok', 3400); } }, el('div', {}, el('b', {}, "Narvonni shu yerga keltirish"), el('small', {}, "Narvon darhol kamera joyi ostida paydo bo'ladi"))),
+      el('button', { class: 'cbtn', type: 'button', 'data-k': 'go', onclick: () => { ctx.closeModal(); ctx.goTo(at); } }, el('div', {}, el('b', {}, "Narvonni o'zim olib kelaman"), el('small', {}, "Talaba yo'lakdagi narvon oldiga boradi va uni oladi, kamera sumkaga solinadi"))))]);
   }
   function mountCam(s) {
     const p = lab.carrying; if (!p || p.fit !== 'cam') return toast("Kamera qo'lingizda emas: tushib, uni do'kon stolidan oling", 'warn');
-    s.m ||= {}; const pos = [[39, 34.8], [61, 65.2]];
-    wizard(`${p.name} ni devorga o'rnatish`, [{ b: 'Teshik', say: "Shurupovyort bilan belgilangan ikki joyni teshing.", tool: ['drill'], snd: 'drill', n: 2, pos }, { b: 'Dyubel', say: "Teshiklarga plastik dyubel kiriting.", tool: null, n: 2, pos }, { b: 'Montaj qutisi', say: "Qutini ikkita vint bilan torting.", tool: ['screwdriver', 'drill'], turn: 1, n: 2, pos }, { b: 'Kamera', say: "Kamerani qutiga kiritib, burab qulflang.", tool: null, n: 1, pos: [[50, 50]] }], s.m, camPic, () => {
-      if (!lab.consume(p.id)) return; delete s.m; put(s, { id: s.id, pid: p.id, name: fresh('CAM') }); toast(`${s.w.name} o'rnatildi. Endi kabel ulang: PoE kommutator yoki injektordan keladi`, 'ok', 5000); });
+    s.m ||= {}; openCamMount({ title: `${p.name} ni devorga o'rnatish`, kind: p.cam, m: s.m, lab, onDone: () => {
+      if (!lab.consume(p.id)) return; delete s.m; W.marks = (W.marks || []).filter(m => m.id !== s.id); mine.delete(s.id); put(s, { id: s.id, pid: p.id, name: fresh('CAM'), ...(s.any ? { at: s.at } : {}) }); toast(`${s.w.name} o'rnatildi. Endi kabel ulang: PoE kommutator yoki injektordan keladi`, 'ok', 5000); } });
   }
   function camMenu(s) {
     const d = s.it.dev, l = cable(d), q = l && (l.a.dev === d ? l.b : l.a);
@@ -241,7 +255,7 @@ export function setupWall(ctx) {
     if (s && w.d < 0.4) { const f = V(s.sub === 'out' ? q.x : s.p.x, 0, s.sub === 'out' ? q.z : s.p.z), wall = near(R, f), t = wall.p.clone().setY(y), dn = q.y < y; const b = wall.p.clone().setY(s.p.y + (s.sub === 'out' ? 0.055 : s.sub === 'ext' ? 0.055 : 0.045)); if (s.sub === 'out') { pts.push(q.clone().addScaledVector(A.n, 0.05).add(V(0, -0.012, 0)), q.clone().addScaledVector(A.n, 0.045).add(V(0, 0.05, 0))); b.y = s.p.y + 0.11; } pts.push(b.clone().addScaledVector(wall.n, 0.008), t); segs.push([b, t, wall.n]); return { L, k: kk, w: t, pts, segs, n: wall.n, dn }; }
     // shkaf: kanal devordan shkaf tepasigacha tushadi, kabel oldidan portga keladi; boshqa qurilma: devordan polga
     if (it && it.kind === 'rack' && w.d < 1.5 && Math.abs(w.n.x * A.n.x + w.n.z * A.n.z) > 0.7) { const big = it.pos ? false : w.d > 0.7, yt = Math.min(y - 0.1, L * FH + (big ? 2.12 : Math.max(1.62, q.y - L * FH + 0.12))), b = w.p.clone().setY(yt); segs.push([b, top, w.n]); const fr = q.clone().addScaledVector(A.n, 0.09); pts.push(fr, fr.clone().setY(yt - 0.03), q.clone().addScaledVector(A.n, -0.12).setY(yt + 0.012), b.clone().addScaledVector(w.n, 0.02), top); return { L, k: kk, w: top, pts, segs }; }
-    const b = w.p.clone().setY(L * FH + 0.12), fl = b.clone().addScaledVector(w.n, 0.12).setY(L * FH + 0.012); segs.push([b, top, w.n]); pts.push(q.clone().addScaledVector(A.n, 0.09), ctx.drop(A), ...ctx.floorRoute(ctx.toFloor(A), fl), b.clone().addScaledVector(w.n, 0.01), top); return { L, k: kk, w: top, pts, segs };
+    const b = w.p.clone().setY(L * FH + 0.12), fl = b.clone().addScaledVector(w.n, 0.12).setY(L * FH + 0.012); segs.push([b, top, w.n]); pts.push(...ctx.lead(A).slice(1), ...ctx.floorRoute(ctx.toFloor(A), fl), b.clone().addScaledVector(w.n, 0.01), top); return { L, k: kk, w: top, pts, segs };
   }
   function run(L, k, a, L2, k2, b) {            // yo'lakchalar: xona → eshik usti → yo'lak → (tik lotok) → xona
     const pts = [], segs = [], walk = (R, l, p, q) => { const r = around(R, l, p, q); r.forEach((c, i) => { pts.push(c.p); if (i) segs.push([r[i - 1].p, c.p, c.n]); }); }, over = (kk, l) => { const d = backDoors(l).find(x => x.k === kk); return d ? d.x : 0; };
@@ -322,8 +336,32 @@ export function setupWall(ctx) {
   // ================= belgilar: kamera yoki narvon qo'lda bo'lsa, bo'sh joylar ko'rinadi =================
   const ringG = new THREE.RingGeometry(0.075, 0.098, 40), marks = new THREE.InstancedMesh(ringG, new THREE.MeshBasicMaterial({ color: 0xffb82e, transparent: true, opacity: 0.95, side: THREE.DoubleSide, toneMapped: false }), 40); marks.count = 0; marks.frustumCulled = false; marks.userData.hand = 1; marks.name = 'wallMarks'; scene.add(marks);
   const M4 = new THREE.Matrix4(), one = V(1, 1, 1); let t = 0;
+  // ---- qaralgan devorda yangi joy: yashil halqa va kameraning shaffof nusxasi ----
+  const anyG = new THREE.Group(), gMat = new THREE.MeshBasicMaterial({ color: 0x3ddc84, transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false }), ring2 = new THREE.Mesh(new THREE.RingGeometry(0.09, 0.105, 48), new THREE.MeshBasicMaterial({ color: 0x1fe08a, side: THREE.DoubleSide, toneMapped: false })), gLine = new THREE.Mesh(new THREE.BoxGeometry(0.012, 1, 0.004), gMat), foot = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 1.0), gMat); ring2.position.z = 0.02; foot.rotation.x = -Math.PI / 2; anyG.add(ring2, gLine, foot); anyG.visible = false; anyG.userData.hand = 1; anyG.name = 'camGhost'; scene.add(anyG);
+  let anyAt = null, anyWhy = '', anyT = 0, gKind = '', gCam = null;
+  const wantCam = () => !perch && !ctx.using() && !ctx.held() && ((lab.carrying && lab.carrying.fit === 'cam') || inHand() >= 0);
+  function findAny() {
+    anyWhy = ''; const P = ctx.P.position, L = levelOf(P.y + 0.05), k = zoneAt(P.x, P.z, L); if (k === 'S') return null; const R = RECT(k, L), d = ctx.camera.getWorldDirection(V()), h = Math.hypot(d.x, d.z); if (h < 0.05) return null; d.x /= h; d.z /= h;
+    const tx = Math.abs(d.x) < 1e-4 ? 99 : ((d.x > 0 ? R[1] : R[0]) - P.x) / d.x, tz = Math.abs(d.z) < 1e-4 ? 99 : ((d.z > 0 ? R[3] : R[2]) - P.z) / d.z, t = Math.min(tx, tz); if (!(t > 0.2 && t < 4.2)) return null;
+    const n = tx < tz ? V(-Math.sign(d.x), 0, 0) : V(0, 0, -Math.sign(d.z)), q = V(P.x + d.x * t, L * FH + CAM_H, P.z + d.z * t), side = V(n.z, 0, -n.x), o = q.clone().addScaledVector(n, 0.5), back = n.clone().negate();
+    if ([...sp.values()].some(s => s.sub === 'cam' && Math.abs(s.p.y - q.y) < 1 && s.p.distanceTo(q) < 0.55)) return null;
+    const hs = [[0, 0], [-0.07, 0.07], [0.07, 0.07], [-0.07, -0.07], [0.07, -0.07]].map(([a, b]) => hit(o.clone().addScaledVector(side, a).setY(q.y + b), back, 0.9)); if (Math.max(...hs) - Math.min(...hs) > 0.012 || hs[0] > 0.68 || hs[0] < 0.32) return anyWhy = "Bu yerga bo'lmaydi: devorning tekis va bo'sh joyiga qarang", null;
+    if (n.z && backDoors(L).some(d => Math.abs(d.x - q.x) < 0.85) && (k === 'H' ? n.z < 0 : n.z > 0)) return anyWhy = "Eshik ustiga bo'lmaydi: narvon yo'lni to'sadi", null;
+    const y = L * FH, busy = (c, r) => world.colliders.some(b => !b.door && y + 1 > (b.y0 ?? -1) && y + 0.4 < (b.y1 ?? 2.6) && c.x + r > b.x0 && c.x - r < b.x1 && c.z + r > b.z0 && c.z - r < b.z1); if (busy(q.clone().addScaledVector(n, 0.72), 0.3) || busy(q.clone().addScaledVector(n, STAND), 0.24)) return anyWhy = "Narvon sig'maydi: pastda mebel yoki jihoz turibdi", null;
+    const p = q.addScaledVector(n, 0.5 - hs[0] + 0.0006); return { L, k, p, n };
+  }
+  const any = { id: 'camAny', kind: 'wall', sub: 'cam', level: 0, label: '', devs: [], dev: null, n: V(0, 0, 1), stand: V(), center: V(), ports: () => [], fits: p => p.fit === 'cam', on: () => true, get ready() { return wantCam() && !!(anyAt || anyWhy); }, get at() { return anyAt; },
+    hint: () => { const q = ` &nbsp;|&nbsp; <kbd>Q</kbd> ${inHand() >= 0 ? 'Joyiga qaytarish' : "Do'konga qaytarish"}`; return anyAt ? `<b>Yangi kamera joyi</b> · ${ROOM(anyAt.L, anyAt.k)} &nbsp; <kbd>E</kbd> ${inHand() >= 0 ? "Narvonni qo'yish" : "Shu yerga o'rnatish"}${q}` : `<b>Kamera joyi</b> &nbsp; ${anyWhy}${q}`; },
+    onInteract: k => { if (k !== 'E') return true; if (!anyAt) { toast(anyWhy, 'info', 2600); return true; } const { L, p, n } = anyAt, m = { id: 'u' + ++W.seq, at: [L, +p.x.toFixed(3), +(L * FH + CAM_H).toFixed(3), +p.z.toFixed(3), n.x, n.z] }; (W.marks ||= []).push(m); const s = camAny(m); draw(s); ctx.pick(s.it); mine.add(m.id); anyAt = null; if (inHand() >= 0) setLadder(s); else { save(); askLadder(s); } return true; } };
+  function updateAny(dt) {
+    if (!wantCam()) { anyG.visible = false; anyAt = null; anyWhy = ''; if (!perch && mine.size && !lab.bagged) for (const id of [...mine]) { const s = sp.get(id); if (!s || s.w) mine.delete(id); else if (ladAt(s) < 0 && !begun(s) && !document.querySelector('#mod.on')) { unmark(s); ctx.save(); } } return; }
+    if ((anyT += dt) > 0.12) { anyT = 0; anyAt = findAny(); }
+    any.stand.copy(ctx.P.position); any.level = levelOf(ctx.P.position.y + 0.05); any.center.copy(anyAt ? anyAt.p : ctx.P.position); anyG.visible = !!anyAt; if (!anyAt) return;
+    const kd = (lab.carrying || lab.bagged || {}).cam || 'bullet'; if (kd !== gKind) { gKind = kd; if (gCam) gCam.removeFromParent(); gCam = cameraMesh(kd).group; gCam.position.z = 0.0185; gCam.traverse(o => { if (o.isMesh) { o.material = gMat; o.castShadow = false; } }); anyG.add(gCam); }
+    anyG.position.copy(anyAt.p); anyG.rotation.y = Math.atan2(anyAt.n.x, anyAt.n.z); gLine.scale.y = CAM_H - 0.12; gLine.position.set(0, -CAM_H / 2 - 0.05, 0.03); foot.position.set(0, -CAM_H + 0.015, 0.68);
+  }
   function update(dt) {
-    t += dt; const c = lab.carrying, want = c && c.fit === 'cam' ? 'cam' : c && c.fit === 'out' ? 'out' : inHand() >= 0 ? 'cam' : ''; let n = 0;
+    t += dt; updateAny(dt); const c = lab.carrying, want = c && c.fit === 'cam' ? 'cam' : c && c.fit === 'out' ? 'out' : inHand() >= 0 ? 'cam' : ''; let n = 0;
     if (want) { const k = 1 + 0.12 * Math.sin(t * 4), py = ctx.P.position.y; for (const s of sp.values()) if (s.sub === want && !s.w && Math.abs(s.it.stand.y - py) < 1.6 && n < 40) { M4.compose(V().copy(s.p).addScaledVector(s.n, 0.022), s.g.quaternion, one.setScalar(k)); marks.setMatrixAt(n++, M4); } marks.instanceMatrix.needsUpdate = true; } marks.count = n;
     // narvonlar: qavat ko'rinayotgan bo'lsa; qo'ldagisi yonboshda, uzunasiga
     lads.forEach((q, i) => { if (W.lad[i] === 'hand') { const P = ctx.P, f = V(Math.sin(P.rotation.y), 0, Math.cos(P.rotation.y)), r = V(-f.z, 0, f.x); q.g.visible = !ctx.using(); q.g.position.copy(P.position).add(V(0, 0.78, 0)).addScaledVector(r, 0.36).addScaledVector(f, -0.72); q.g.quaternion.setFromRotationMatrix(M4.makeBasis(V(0, 1, 0), f, r)); } else q.g.visible = q.L == null ? Math.abs(ctx.P.position.y - q.fy) < 2.6 && bld.stairG.visible : bld.levels[q.L].visible; });
@@ -331,7 +369,7 @@ export function setupWall(ctx) {
   }
   lab.setWallCost(() => W.items.filter(w => !w.s).reduce((a, w) => a + (prod(w.pid) || { price: 0 }).price, 0) + Math.round((lab.st.trunk || 0) * 2750));
   load();
-  return { sp, load, anchor, route, trunkMesh, count, span, spanOf, checkLen, boost, boosterFor, update, climb, climbDown, setLadder, grab, putBack, inHand, take, aim, defAim, camOf, camState, STATE, chan, mountCam, mountOut, put, prod, lads, LHOME, get perch() { return perch; }, get used() { return used; }, get W() { return W; }, get cams() { return [...sp.values()].filter(s => s.sub === 'cam' && s.w); }, names: () => W.items.filter(w => w.pid !== 'roz2').map(w => w.name),
+  return { any, sp, load, anchor, route, trunkMesh, count, span, spanOf, checkLen, boost, boosterFor, update, climb, climbDown, setLadder, grab, putBack, inHand, take, aim, defAim, camOf, camState, STATE, chan, mountCam, mountOut, put, prod, lads, LHOME, get perch() { return perch; }, get used() { return used; }, get W() { return W; }, get cams() { return [...sp.values()].filter(s => s.sub === 'cam' && s.w); }, names: () => W.items.filter(w => w.pid !== 'roz2').map(w => w.name),
     // qo'lda narvon turganda birinchi shaxs qo'llari uni ushlaydi
     grip() { const i = inHand(); if (i < 0) return null; const g = lads[i].g; g.updateMatrixWorld(); return { R: g.localToWorld(V(0.23, 0.98, 0)), L: g.localToWorld(V(0.23, 1.28, 0)) }; } };
 }

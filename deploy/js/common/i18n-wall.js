@@ -64,12 +64,28 @@ Yetish uchun narvon kerak|You need a ladder to reach it|Чтобы достат�
 Kamera 2,7 m balandlikda. Yo'lakdagi narvonni olib keling|The camera is 2.7 m up. Bring the ladder from the corridor|Камера на высоте 2,7 м. Принесите стремянку из коридора
 Kamera qo'lingizda emas: tushib, uni do'kon stolidan oling|You are not holding a camera: climb down and take it from the shop desk|Камеры нет в руках: спуститесь и возьмите её со стола магазина
 Teshik|Holes|Отверстия
-Shurupovyort bilan belgilangan ikki joyni teshing.|Drill the two marked points.|Просверлите две отмеченные точки.
 Dyubel|Wall plugs|Дюбели
-Teshiklarga plastik dyubel kiriting.|Put plastic wall plugs into the holes.|Вставьте в отверстия пластиковые дюбели.
 Montaj qutisi|Mounting box|Монтажная коробка
-Qutini ikkita vint bilan torting.|Fasten the box with two screws.|Закрепите коробку двумя винтами.
-Kamerani qutiga kiritib, burab qulflang.|Put the camera on the box and twist to lock.|Вставьте камеру в коробку и поверните до фиксации.
+Derazadagi manzara: Buxoro, Poi Kalon.|View from the window: Poi Kalon, Bukhara.|Вид из окна: Пои-Калян, Бухара.
+Burg'ini 1-belgiga tirab, tugmani bosib turing|Put the drill bit on mark 1 and hold the button|Приставьте сверло к метке 1 и удерживайте кнопку
+Endi 2-belgini teshing|Now drill mark 2|Теперь просверлите метку 2
+Diametri 6 mm, chuqurligi 38 mm. Qog'oz andaza ikki teshik orasini aniq ushlaydi.|6 mm wide, 38 mm deep. The paper template keeps the holes exactly the right distance apart.|Диаметр 6 мм, глубина 38 мм. Бумажный шаблон точно задаёт расстояние между отверстиями.
+1-teshikka plastik dyubelni kiriting|Push a plastic wall plug into hole 1|Вставьте пластиковый дюбель в отверстие 1
+2-teshikka ham dyubel kiriting|Push a wall plug into hole 2 as well|Вставьте дюбель и в отверстие 2
+Vint g'ishtda ushlanmaydi. Dyubel ichkarida kengayib, uni mahkam qisadi.|A screw does not hold in brick. The plug expands inside the hole and grips it firmly.|Винт в кирпиче не держится. Дюбель расширяется внутри и крепко его зажимает.
+Qutini birinchi vint bilan torting|Fasten the box with the first screw|Закрепите коробку первым винтом
+Ikkinchi vintni ham oxirigacha burang|Drive the second screw all the way in too|Закрутите до конца и второй винт
+Vint qiyalama joylashgan ikki teshikka tushadi, shuning uchun quti aylanib ketmaydi.|The two screws sit diagonally, so the box cannot turn.|Винты стоят по диагонали, поэтому коробка не провернётся.
+Kamerani qutiga kiritib, soat yo'nalishida burang|Put the camera on the box and turn it clockwise|Вставьте камеру в коробку и поверните по часовой стрелке
+Chertki eshitilsa, qulf yopildi va kamera mahkam turibdi.|A click means the lock has closed and the camera is held firmly.|Щелчок означает, что замок закрылся и камера держится крепко.
+Bosib turing|Press and hold|Удерживайте
+Devor kesimi|Inside the wall|Разрез стены
+Bu ish uchun shurupovyort kerak|This step needs the drill|Для этого нужен шуруповёрт
+Kamera devorda mahkam turibdi|The camera is firmly on the wall|Камера надёжно закреплена на стене
+Endi unga PoE kabelini ulaymiz.|Next, we connect a PoE cable to it.|Теперь подключим к ней кабель PoE.
+Sumkada|In the bag|В сумке
+Kamera sumkaga solindi, narvon qo'lingizda. Devordagi sariq belgi ostiga olib boring|The camera is in your bag and the ladder is in your hands. Take it to the yellow mark on the wall|Камера в сумке, стремянка в руках. Отнесите её под жёлтую метку на стене
+Qo'lingiz band: avval qo'ldagi narsani qo'ying (Q)|Your hands are full: put the item down first (Q)|Руки заняты: сначала положите предмет (Q)
 Kabel stendidan kabel olib, bir uchini PoE portga, ikkinchisini shu kameraga ulang.|Take a cable from the cable stand, plug one end into a PoE port and the other into this camera.|Возьмите кабель на стенде, один конец подключите к порту PoE, другой к этой камере.
 Kabelni chiqarish|Unplug the cable|Отключить кабель
 Kamerani yechish|Remove the camera|Снять камеру
@@ -239,10 +255,6 @@ const S = { "10 Gbit/s gacha": ['up to 10 Gbit/s', 'до 10 Гбит/с'], "1 Gb
 const esc = s => s.replace(/[/.*+?^${}()|[\]\\]/g, '\\$&');
 export const RXS = [
   ...Object.entries(S).flatMap(([k, [en, ru]]) => [[new RegExp(`^Mis kabel \\(CAT6, CAT7, CAT8\\) uchun chegara 100 m\\. Hozir: ${esc(k)}\\.$`), { en: `The limit for copper cable (CAT6, CAT7, CAT8) is 100 m. Now: ${en}.`, ru: `Предел для медного кабеля (CAT6, CAT7, CAT8) — 100 м. Сейчас: ${ru}.` }]]),
-  [/^Shurupovyort bilan belgilangan ikki joyni teshing\. Qoldi: (\d+)$/, { en: 'Drill the two marked points. Left: $1', ru: 'Просверлите две отмеченные точки. Осталось: $1' }],
-  [/^Teshiklarga plastik dyubel kiriting\. Qoldi: (\d+)$/, { en: 'Put plastic wall plugs into the holes. Left: $1', ru: 'Вставьте в отверстия пластиковые дюбели. Осталось: $1' }],
-  [/^Qutini ikkita vint bilan torting\. Qoldi: (\d+)$/, { en: 'Fasten the box with two screws. Left: $1', ru: 'Закрепите коробку двумя винтами. Осталось: $1' }],
-  [/^Kamerani qutiga kiritib, burab qulflang\. Qoldi: (\d+)$/, { en: 'Put the camera on the box and twist to lock. Left: $1', ru: 'Вставьте камеру в коробку и поверните до фиксации. Осталось: $1' }],
   [/^Devordan chiqqan ikkita kabel uchini modullarga bosing \(T568B rang tartibi\)\. Qoldi: (\d+)$/, { en: 'Press the two cable ends from the wall into the modules (T568B colour order). Left: $1', ru: 'Вставьте два конца кабеля из стены в модули (порядок цветов T568B). Осталось: $1' }],
   [/^Mexanizmni ikkita vint bilan qutiga torting\. Qoldi: (\d+)$/, { en: 'Fasten the mechanism to the box with two screws. Left: $1', ru: 'Закрепите механизм в коробке двумя винтами. Осталось: $1' }],
   [/^Oq ramkani bosib joylashtiring\. Qoldi: (\d+)$/, { en: 'Press the white frame into place. Left: $1', ru: 'Прижмите белую рамку на место. Осталось: $1' }],
@@ -279,5 +291,6 @@ export const RXS = [
   [/^(.+) qo'lingizda\. Uni xona devoridagi bo'sh qutiga olib boring$/, { en: 'You are holding $1. Take it to an empty box on a room wall', ru: 'У вас в руках $1. Отнесите к пустой коробке на стене комнаты' }],
   [/^(.+) qo'lingizda\. Kamera joyiga narvon qo'yib, uni devorga mahkamlang$/, { en: 'You are holding $1. Set a ladder at a camera spot and fasten it to the wall', ru: 'У вас в руках $1. Поставьте стремянку у места камеры и закрепите её на стене' }],
   [/^(.+) qo'lingizda\. Uzun kabel uchun «Kabellar» oynasidagi «Kuchaytirgich» tugmasi uni o'zi joylashtiradi$/, { en: 'You are holding $1. For a long cable, the “Booster” button in the “Cables” window places it for you', ru: 'У вас в руках $1. Для длинного кабеля кнопка «Усилитель» в окне «Кабели» установит его сама' }],
+  [/^(.+) sumkangizda\. Narvonni kamera joyiga olib boring$/, { en: '$1 is in your bag. Take the ladder to the camera spot', ru: '$1 в сумке. Отнесите стремянку к месту камеры' }],
   [/^(.+) shkafga emas, devorga o'rnatiladi$/, { en: '$1 goes on a wall, not in the rack', ru: '$1 ставится на стену, а не в шкаф' }]
 ];

@@ -29,7 +29,7 @@ const vlans = net => { rooms(net); wire(net, 'Oqituvchi-PC', 'RS 232', 'SW1', 'C
 
 // ---- tekshiruv yordamchilari ----
 const D = (net, n) => net.byName(n);
-// ---- 8-mashg'ulot yordamchilari: o'zingiz o'rnatgan (do'kondan olingan) jihozlar ----
+// ---- «Server xonasini noldan qurish» yordamchilari: o'zingiz o'rnatgan (do'kondan olingan) jihozlar ----
 const built = (n, pre) => ((n.extra.build || {}).slots || []).filter(x => !pre || x.name.startsWith(pre));
 const bdev = (n, pre) => built(n, pre).map(x => n.byName(x.name)).filter(Boolean);
 const bLinked = (n, preA, preB) => n.links.some(l => { if (!n.cableOk(l)) return false; const a = l.a.dev.name, b = l.b.dev.name; return (a.startsWith(preA) && b.startsWith(preB) && built(n, preA).some(x => x.name === a) && built(n, preB).some(x => x.name === b)) || (a.startsWith(preB) && b.startsWith(preA) && built(n, preB).some(x => x.name === a) && built(n, preA).some(x => x.name === b)); });
@@ -202,3 +202,20 @@ export const LESSONS = [
     ]
   }
 ];
+
+// ---- tartib: oddiydan murakkabga, har bo'lim oldingisiga tayanadi. Qadamlar va id lar o'zgarmaydi (tangalar shularga bog'langan) ----
+export const MODULES = [
+  { id: 'lan', icon: 'cable', color: '#1677ff', title: 'Kabel va lokal tarmoq', sub: "Kabel, port, IP manzil va ping", ids: ['L1', 'L2', 'L3'] },
+  { id: 'sw', icon: 'switch', color: '#13a8a8', title: 'Switch va VLAN', sub: "Cisco IOS buyruqlari, VLAN va trunk", ids: ['LSW', 'L4', 'L5', 'L6'] },
+  { id: 'srv', icon: 'server', color: '#722ed1', title: 'Server va shkaf', sub: "Serverni yig'ish, shkafga o'rnatish, sozlash", ids: ['L8', 'L7'] },
+  { id: 'bld', icon: 'building', color: '#d46b08', title: "Bino bo'ylab tarmoq", sub: 'Qavatlararo kabel va videokuzatuv', ids: ['L9', 'L10'] }
+];
+const OLD = LESSONS.map(l => l.id);                    // eski saqlangan holatlarda mashg'ulot shu tartibdagi raqam bilan yozilgan
+{ const at = new Map(MODULES.flatMap(m => m.ids).map((id, i) => [id, i])); LESSONS.sort((a, b) => at.get(a.id) - at.get(b.id)); }
+export const lessonById = id => LESSONS.find(l => l.id === id), moduleOf = id => MODULES.find(m => m.ids.includes(id)), numberOf = id => LESSONS.findIndex(l => l.id === id) + 1;
+// saqlangan holat: { id, done }. Eski { i, done } yozuvi id ga o'tkaziladi
+export function lessonState(extra) {
+  let s = extra.lesson; if (!s || typeof s !== 'object') s = extra.lesson = { id: LESSONS[0].id, done: [] };
+  if (!lessonById(s.id)) { s.id = OLD[s.i] || LESSONS[0].id; } delete s.i; if (!Array.isArray(s.done)) s.done = [];
+  const L = lessonById(s.id); if (s.done.length > L.steps.length) s.done.length = L.steps.length; return s;
+}
