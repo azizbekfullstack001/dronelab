@@ -1,0 +1,32 @@
+// Brauzerda (classroom.html?test&demo=1): administrator uchun jonli xarita. Faqat demo bazada ishlaydi.
+// Uchta sinov foydalanuvchisi qo'shiladi: biri yuradi, biri kompyuterda, biri doskada; oxirida hammasi chiqariladi.
+import { rpc, configured } from '/js/common/supa.js'; import { auth, login, register, logout } from '/js/common/auth.js'; import { cleanRow } from '/js/oxu/live.js';
+const DB = 'demo.sandbox', nap = ms => new Promise(r => setTimeout(r, ms));
+export const role = (n, r) => { const d = JSON.parse(localStorage.getItem(DB)); d.users[n].role = r; localStorage.setItem(DB, JSON.stringify(d)); };
+const enter = async n => { try { return await rpc('app_login', { p_nick: n, p_pass: 'sinov1234' }); } catch { return rpc('app_register', { p_nick: n, p_pass: 'sinov1234' }); } };
+export async function actors(o) {
+  const N = ['sinov_aziz', 'sinov_dilnoza', 'sinov_kamol'], T = []; for (const n of N) T.push((await enter(n)).token); await rpc('profile_save', { p_token: T[1], p_name: 'Dilnoza Sinova', p_grp: '101-guruh', p_bio: '', p_hue: 120 });
+  const pc = o.items.find(i => i.kind === 'pc' && /^PC3/.test(i.dev.name)) || o.items.filter(i => i.kind === 'pc')[5], wb = o.boards.items ? o.items.find(i => i.kind === 'board' && Math.abs(i.stand.y) < 1) : null; let k = 0, tr = [], ph = 0;
+  const path = t => { const u = (t / 9000) % 2, x = u < 1 ? u : 2 - u; return [-8 + 14 * x, 0, -3, u < 1 ? Math.PI / 2 : -Math.PI / 2]; }, t0 = performance.now(), s = v => +v.toFixed(2);
+  const smp = setInterval(() => { tr.push([performance.now(), ...path(performance.now() - t0).map(s)]); if (tr.length > 10) tr.shift(); }, 200);
+  const send = async () => { k++; const now = performance.now(), R = [
+    { p: path(now - t0).map(s), s: 0, a: 'look', l: ['L4', 2, 9], tr: tr.map(q => [Math.round(now - q[0]), ...q.slice(1)]), n: k }, { p: [pc.stand.x, pc.stand.y, pc.stand.z, Math.atan2(pc.center.x - pc.stand.x, pc.center.z - pc.stand.z)].map(s), s: 1, a: 'pc', w: pc.dev.name, l: ['LSW', 5, 8], c: 'ABC234', n: k }, { p: (wb ? [wb.stand.x, wb.stand.y + 3.6, wb.stand.z, Math.atan2(wb.center.x - wb.stand.x, wb.center.z - wb.stand.z)] : [-6, 3.6, 0, 0]).map(s), s: 0, a: 'board', n: k }]; tr = []; await Promise.all(R.map((d, i) => rpc('live_ping', { p_token: T[i], p_lab: 'oxu', p_data: d }))); };
+  await send(); const iv = setInterval(send, 1000); return { T, N, pc, async stop() { clearInterval(iv); clearInterval(smp); for (const t of T) { await rpc('live_ping', { p_token: t, p_lab: 'oxu', p_data: null }).catch(() => {}); await rpc('app_logout', { p_token: t }); } } };
+}
+export default async function () {
+  if (configured) throw new Error('faqat ?demo=1'); const o = window.__oxu, M = o.map3, bad = [], ok = (c, m) => { if (!c) bad.push(m); }, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)]; if (M.isOpen) M.close();
+  // kelgan ma'lumotni tozalash
+  const evil = cleanRow({ nick: 'yomon', role: 'zzz', name: '<img src=x onerror=1>', data: { p: ['a', 1e9, null, {}], a: '__proto__', w: 'x'.repeat(500), l: ['<b>', 1, 2], c: '"><', tr: [[1, 2], 'z', null] } }); ok(evil && evil.act === 'look' && evil.what.length === 28 && !evil.les && !evil.room && evil.p.every(Number.isFinite) && evil.p[1] === 12 && evil.role === 'user' && evil.tr.length === 1, 'tozalash'); ok(!cleanRow({ nick: '<b>', data: {} }) && !cleanRow(null) && !cleanRow({ nick: 'abc' }), 'nick tekshiruvi');
+  try { await login('sinov_admin', 'sinov1234', false); } catch { await register('sinov_admin', 'sinov1234', false); }
+  role('sinov_admin', 'user'); auth.user.role = 'user'; let e = ''; try { await rpc('live_list', { p_token: auth.token, p_lab: 'oxu' }); } catch (x) { e = x.message; } ok(e === 'forbidden', "oddiy foydalanuvchi ro'yxatni oldi: " + e); role('sinov_admin', 'teacher'); e = ''; try { await rpc('live_list', { p_token: auth.token, p_lab: 'oxu' }); } catch (x) { e = x.message; } ok(e === 'forbidden', "o'qituvchi ro'yxatni oldi");
+  localStorage.removeItem('demo.live'); const A = await actors(o); try {
+    M.open(); await nap(300); ok(!$('.m3-tb') && !$('.m3-fo') && $('.m3-pv'), 'oddiy foydalanuvchiga admin qismi chiqdi'); await nap(1500); ok(!M.folk.length, "oddiy foydalanuvchi boshqalarni ko'rdi"); M.close();
+    role('sinov_admin', 'admin'); auth.user.role = 'admin'; M.open(); await nap(4200); ok($('#map3').classList.contains('adm') && M.tab === 'folk', 'admin rejimi'); ok(M.folk.length === 3, 'odamlar soni ' + M.folk.length); ok($$('.m3-fi').length === 3, "ro'yxat " + $$('.m3-fi').length); ok($$('.m3-u').length === 3, 'yozuvlar'); ok(M.crew.ready === 4, 'modellar ' + M.crew.ready); ok($('.m3-tb small').textContent === '3', 'hisoblagich');
+    ok(/Dilnoza Sinova/.test($('.m3-b').innerText) && $('.m3-b').innerText.includes(A.pc.dev.name), "ism yoki jihoz yo'q"); const seat = M.crew.get('sinov_dilnoza'); ok(seat.a.sit > 0.9, "o'tirmadi " + seat.a.sit);
+    const X = []; for (let i = 0; i < 14; i++) { const f = M.folk.find(f => f.nick === 'sinov_aziz'); X.push(f.x); ok(Math.abs(f.z + 3) < 0.05, "yo'ldan chiqdi"); await nap(200); } const st = X.slice(1).map((x, i) => Math.abs(x - X[i])); ok(Math.max(...X) - Math.min(...X) > 0.8, "yurmayapti"); ok(Math.max(...st) < 1.1, 'sakradi ' + Math.max(...st).toFixed(2)); ok(/Yuryapti/.test($('.m3-b').textContent), 'yurish yozuvi');
+    M.pick({ man: 'sinov_dilnoza' }); await nap(700); const tx = $('.m3-b').innerText; ok(/ABC234/.test(tx) && /5 \/ \d/.test(tx) && /101-guruh/.test(tx), 'tafsilot: ' + tx.slice(0, 90)); ok(M.follow, 'kuzatish yoqilmadi'); $('[data-k=fol]').click(); ok(!M.follow, "kuzatish to'xtamadi");
+    M.pick({ man: 'sinov_aziz' }); await nap(1800); const f = M.folk.find(f => f.nick === 'sinov_aziz'); ok(Math.abs(M.view.at.x - f.x) < 1.6, 'kamera ergashmadi'); $('.m3-bk').click();
+    M.setTab('rooms'); await nap(100); ok($$('.m3-h').length >= 7 && !$('.m3-fi'), 'xonalar bo\'limi'); M.setTab('folk'); M.setWide(true); await nap(600); ok(getComputedStyle($('.m3-p')).visibility === 'hidden', 'panel yopilmadi'); M.setWide(false);
+    const q = $('.m3-n input'); q.value = 'dilnoza'; q.dispatchEvent(new Event('input')); await nap(500); ok($$('.m3-fi').length === 1, 'qidiruv'); q.value = ''; q.dispatchEvent(new Event('input'));
+  } finally { await A.stop(); } await nap(2800); ok(!M.folk.length, 'chiqqanlar qoldi'); ok(/hech kim/.test($('.m3-b').innerText), "bo'sh holat"); const n0 = M.crew.size; ok(n0 === 1, 'model qoldi ' + n0); M.close(); ok(!$('#map3'), 'yopilmadi'); await logout(); return { bad };
+}

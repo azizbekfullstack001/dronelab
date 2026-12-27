@@ -58,5 +58,9 @@ export function gameDemo({ db, save, need, hash }) {
     admin_delete({ p_token, p_nick }) { const d = db(), me = staff(d, p_token, true), [n] = target(d, p_nick); if (n === me) err('self_admin'); delete d.users[n]; delete d.awards[n]; for (const t in d.sessions) if (d.sessions[t] === n) delete d.sessions[t]; log(d, me, n, 'delete'); save(d); },
     admin_journal({ p_token, p_nick, p_limit = 100 }) { const d = db(); staff(d, p_token); return (d.log || []).filter(x => !p_nick || x.nick === low(p_nick)).slice(0, p_limit).map(x => ({ ...x, at: new Date(x.at).toISOString() })); },
   };
+  // jonli xarita (supabase/jonli_xarita.sql ning nusxasi): alohida kalitda, asosiy bazaga tegmaydi
+  const LK = 'demo.live', lget = () => { try { return JSON.parse(localStorage.getItem(LK)) || { pos: {}, watch: 0 }; } catch { return { pos: {}, watch: 0 }; } }, lset = o => localStorage.setItem(LK, JSON.stringify(o));
+  F.live_ping = ({ p_token, p_lab, p_data }) => { const n = need(db(), p_token), o = lget(), now = Date.now(), was = o.pos[n]; if (p_lab !== 'oxu' || JSON.stringify(p_data).length > 2000) err('bad_items'); if (!p_data) { delete o.pos[n]; lset(o); return false; } o.pos[n] = { since: was && now - was.at < 12e4 ? was.since : now, at: now, data: p_data }; lset(o); return o.watch > now; };
+  F.live_list = ({ p_token, p_lab }) => { const d = db(); staff(d, p_token, true); if (p_lab !== 'oxu') err('bad_items'); const o = lget(), now = Date.now(); o.watch = now + 2e4; for (const k in o.pos) if (!d.users[k] || now - o.pos[k].at > 6e5) delete o.pos[k]; lset(o); return Object.entries(o.pos).filter(([, v]) => now - v.at < 9e4).map(([n, v]) => ({ nick: n, name: d.users[n].name || null, grp: d.users[n].grp || null, role: fix(d, n).role, ago: (now - v.at) / 1000, mins: Math.floor((now - v.since) / 6e4), data: v.data })); };
   return { F, fix, blocked, meOf };
 }

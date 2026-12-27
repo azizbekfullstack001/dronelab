@@ -1,7 +1,8 @@
 // OXU (Osiyo Xalqaro Universiteti) binosi: 214-xona — Kompyuter tarmoqlari laboratoriyasi, yo'lak,
 // 215-xona — Server xonasi. Hamma tekstura kod bilan chiziladi, logo — img/oxu-logo.webp.
 import * as THREE from 'three';
-import { hqCanvas, HQ, ANISO, windowView } from './quality.js';
+import { hqCanvas, HQ, ANISO } from './quality.js';
+import { buildWindow } from './window.js';
 import { networkBanner, worldBanner } from './banners.js';
 import { drawLines } from './textfit.js';
 
@@ -85,20 +86,13 @@ export function buildWorld(scene) {
   logo(1.35, -12 + 0.11, 2.2, 3.0, Math.PI / 2);
   plane(3.2, 0.5, signM([['OSIYO XALQARO UNIVERSITETI', 74, 800, 'Georgia, serif'], ['ASIA INTERNATIONAL UNIVERSITY', 40, 600]], 3.2, 0.5, { border: false }), -12 + 0.11, 2.75, -0.6, Math.PI / 2);
   // yon devorlarda logolar
-  logo(0.95, -6, 2.3, 4.5 - 0.11, Math.PI); logo(0.95, -6, 2.3, -4.5 + 0.11, 0);
+  logo(0.95, -4.75, 2.1, 4.5 - 0.11, Math.PI);       // ikki deraza orasidagi devorda logo(0.95, -6, 2.3, -4.5 + 0.11, 0);
   // 215-xona: logo va ogohlantirish
   logo(1.1, 9 - 0.11, 2.1, -2.6, -Math.PI / 2);
   plane(0.7, 0.42, signM([['DIQQAT!', 60, 800], ['Faqat ruxsat etilgan xodimlar', 26, 600]], 0.7, 0.42, { bg: '#f6c343', fg: '#1f2937' }), 9 - 0.11, 1.6, 2.6, -Math.PI / 2);
 
-  // ---- derazalar (tashqarida — kampus hovlisi) ----
-  const skyM = new THREE.MeshBasicMaterial({ color: 0xcfd8e2 });
-  const frameM = new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.4 });
-  for (const x of [-10, -6.5, -3]) {
-    windowView(plane(1.8, 1.5, skyM, x, 1.85, 4.5 - 0.09, Math.PI), Math.round(x * 3 + 1), 1.8, 1.5);
-    box(1.9, 0.07, 0.06, frameM, x, 1.1, 4.5 - 0.12, false); box(1.9, 0.07, 0.06, frameM, x, 2.6, 4.5 - 0.12, false); box(0.06, 1.55, 0.06, frameM, x, 1.85, 4.5 - 0.12, false);
-    box(0.07, 1.55, 0.06, frameM, x - 0.93, 1.85, 4.5 - 0.12, false); box(0.07, 1.55, 0.06, frameM, x + 0.93, 1.85, 4.5 - 0.12, false);
-    box(2.0, 0.04, 0.22, frameM, x, 1.06, 4.5 - 0.15, false);
-  }
+  // ---- derazalar (tashqarida — Buxoro, Poi Kalon) ----
+  for (const x of [-10, -6.5, -3]) buildWindow(scene, x, 1.85, 4.5 - 0.09, Math.PI);
 
   // ---- shiftdagi chiroqlar (LED panellar) ----
   const lampM = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -121,7 +115,7 @@ export function buildWorld(scene) {
     g.fillStyle = '#111827'; g.font = '26px Segoe Print, cursive'; g.fillText('cross-over', 1115, 320); g.fillText('konsol', 1210, 400);
   });
   plane(3.6, 1.5, new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.25 }), -12 + 0.12, 1.65, -2.4, Math.PI / 2);
-  box(0.05, 1.6, 3.7, metalM, -12 + 0.09, 1.65, -2.4, false);
+  box(0.05, 1.6, 3.7, metalM, -12 + 0.09, 1.65, -2.4, false); const boards = [{ id: 'wb-214', label: 'Marker doskasi', kind: 'white', w: 3.6, h: 1.5, pos: new THREE.Vector3(-11.88, 1.65, -2.4), ry: Math.PI / 2, off: 0.003, src: () => boardTex.image }];
   // o'qituvchi podiumi
   const podM = new THREE.MeshStandardMaterial({ color: 0x9c7a55, roughness: 0.7 });
   box(2.4, 0.12, 8.6, podM, -10.8, 0.06, 0, false);
@@ -193,5 +187,5 @@ export function buildWorld(scene) {
     ['Kompyuterlar matn almashadigan ASCII kodlash standartini yaratishda bosh rol o\'ynagan; ESC (Escape) belgisi va teskari chiziq ( \\ ) ni taklif qilgan.', 48, 400, '#1f2937', 'Segoe UI, Arial'],
     ['1971-yildayoq «2000-yil muammosi» (Y2K) haqida birinchilardan bo\'lib ogohlantirgan.', 48, 400, '#1f2937', 'Segoe UI, Arial']
   ]);
-  return { colliders, walls, wallList: [...walls.children], anchors, signM, logo, box, plane, tex, posters, doorM };
+  return { boards, colliders, walls, wallList: [...walls.children], anchors, signM, logo, box, plane, tex, posters, doorM };
 }

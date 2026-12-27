@@ -21,25 +21,40 @@ function portRects(svg) {
   return out;
 }
 
+// ulagich turlari: qulflisi (RJ45, RJ11, konsol) teskari kirmaydi, qolganlari boshqa usulda mahkamlanadi
+const LATCH = { straight: 1, cross: 1, console: 1, phone: 1 };
+const HOW = { coax: ["markaziy simni teshikka to'g'rilang", "gaykani burab mahkamlang"], serial: ["ulagichni port shakliga to'g'rilang", "ikki yon vintini qotiring"], usb: ["USB uchini portga to'g'rilang", "oxirigacha itaring"], iot: ["simlarni D, + va − oyoqlariga to'g'rilang", "oxirigacha itaring"], fiber: ["LC juftini portga to'g'rilang", "«klik»gacha itaring"] };
+const howOf = t => HOW[{ dce: 'serial', dte: 'serial', octal: 'serial' }[t] || t] || HOW.usb;
+const HEADS = {
+  coax: '<circle cx="32" cy="24" r="21" fill="#c9cfd6" stroke="#8b95a1" stroke-width="1.500"/><path d="M32 5l16.500 9.500v19L32 43 15.500 33.500v-19z" fill="#dfe4ea" stroke="#8b95a1"/><circle cx="32" cy="24" r="11" fill="#f4f1e8" stroke="#b9975b" stroke-width="2.500"/><circle cx="32" cy="24" r="2.200" fill="#b9732a"/>',
+  serial: `<path d="M3 8h58l-6 34H9z" fill="#c9cfd6" stroke="#7d8794" stroke-width="1.500"/><path d="M8 13h48l-4 24H12z" fill="#1f2630"/>${Array.from({ length: 24 }, (_, i) => `<circle cx="${13.500 + (i % 8) * 5.300}" cy="${18 + (i >> 3) * 7}" r="1.300" fill="#d9b45a"/>`).join('')}`,
+  usb: '<rect x="12" y="10" width="40" height="28" rx="2" fill="#d5dae0" stroke="#7d8794" stroke-width="1.500"/><rect x="16" y="15" width="32" height="9" fill="#2563a8"/><path d="M19 28h6v6h-6zM29 28h6v6h-6zM39 28h6v6h-6z" fill="#d9b45a"/>',
+  iot: '<rect x="8" y="12" width="14" height="28" rx="2" fill="#dc2626"/><rect x="25" y="12" width="14" height="28" rx="2" fill="#1f2937"/><rect x="42" y="12" width="14" height="28" rx="2" fill="#f59e0b"/><path d="M15 12V3M32 12V3M49 12V3" stroke="#d9b45a" stroke-width="3"/>',
+  fiber: '<rect x="6" y="8" width="24" height="34" rx="2" fill="#2f6fd0"/><rect x="34" y="8" width="24" height="34" rx="2" fill="#2f6fd0"/><circle cx="18" cy="20" r="6" fill="#f8fafc"/><circle cx="46" cy="20" r="6" fill="#f8fafc"/><circle cx="18" cy="20" r="1.300" fill="#111"/><circle cx="46" cy="20" r="1.300" fill="#111"/>'
+};
+
 export function openPortPanel(o) {
   // o: { title, devs, net, held: { type, label, color } | null, ok(port) → '' | sabab, onPlug(port), onUnplug(link), onClose(), sound(kind) }
-  closePortPanel();
+  closePortPanel(); const latch = !o.held || !!LATCH[o.held.type], how = o.held ? howOf(o.held.type) : null;
   const root = el('div', { id: 'pp', class: 'pp-ov' }), body = el('div', { class: 'pp-body' });
-  const hint = el('div', { class: 'pp-hint' }, o.held ? "1) Ulagichni portga olib boring  2) qulf pastda bo'lsin (R)  3) bosib turib itaring — «klik»  |  Esc: bekor" : "Band portni bosib turing — qulf bosiladi va kabel sug'uriladi (uchi qo'lingizda qoladi)  |  Esc: yopish");
+  const hint = el('div', { class: 'pp-hint' }, o.held && !latch ? `1) Ulagichni portga olib boring  2) ${how[0]}  3) bosib turing: ${how[1]}  |  Esc: bekor` : o.held ? "1) Ulagichni portga olib boring  2) qulf pastda bo'lsin (R)  3) bosib turib itaring — «klik»  |  Esc: bekor" : "Band portni bosib turing — qulf bosiladi va kabel sug'uriladi (uchi qo'lingizda qoladi)  |  Esc: yopish");
   root.append(el('div', { class: 'pp-top' }, el('b', {}, o.title), el('span', { class: 'pp-sp' }), el('button', { class: 'pp-x', title: 'Yopish (Esc)', onclick: () => close() }, '✕')), body, hint);
   const spots = [];
   for (const d of o.devs) {
     const svg = deviceArt(d, o.net); svg.removeAttribute('width'); svg.style.width = '100%'; svg.style.height = 'auto';
     const wrap = el('div', { class: 'pp-dev' }, svg), card = el('div', { class: 'pp-card' }, el('div', { class: 'pp-dh' }, d.name, el('small', {}, ' · ' + d.model)), wrap);
     body.append(card);
-    for (const r of portRects(svg)) {
-      const p = r.name === 'Console' ? d.console : r.name === 'RS 232' ? d.rs232 : d.ifaces.get(r.name); if (!p) continue;
+    // chizmada ko'rinmaydigan portlar (masalan orqadagi USB yoki RJ11) panel ostida alohida turadi
+    const rects = portRects(svg), P = r => r.name === 'Console' ? d.console : r.name === 'RS 232' ? d.rs232 : d.ifaces.get(r.name), seen = new Set(rects.map(P)), rest = [...d.ifaces.values(), d.console, d.rs232].filter(p => p && !seen.has(p) && !['wireless', 'radio'].includes(portKind(p)) && (o.held ? !o.ok(p) || p.link : p.link || d.ifaces.size < 14));
+    const row = rest.length ? el('div', { class: 'pp-rest' }) : null; if (row) card.append(row);
+    for (const r of [...rects, ...rest.map(p => ({ p, name: p.name }))]) {
+      const p = r.p || P(r); if (!p) continue;
       const why = o.held ? o.ok(p) : '', used = !!p.link;
-      const s = el('div', { class: 'pp-spot' + (used ? ' used' : '') + (o.held && !why ? ' can' : ''), style: `left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%` });
+      const s = el('div', { class: 'pp-spot' + (used ? ' used' : '') + (o.held && !why && !used ? ' can' : ''), style: `left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%` });
       s.dataset.label = `${d.name} · ${shortIf(p.name)}`;
       s.title = used ? `${p.name} — band (bosing: sug'urish)` : `${p.name}${portKind(p) === 'console' ? ' (konsol)' : ''}`;
       if (!o.held && used) s.onpointerdown = e => holdUnplug(e, s, p);
-      wrap.append(s); spots.push({ s, p, why });
+      if (r.p) { s.removeAttribute('style'); row.append(el('div', { class: 'pp-ro' }, s, el('span', {}, p.name))); } else wrap.append(s); spots.push({ s, p, why });
     }
   }
   // ---- kabelni sug'urish: qulfni bosib turib tortish ----
@@ -52,10 +67,11 @@ export function openPortPanel(o) {
     tick();
   }
   // ---- qo'ldagi RJ45 ulagich: uchidan ko'rinishi (8 ta oltin kontakt tepada, qulf pastda) ----
-  let drag = null, over = null, flip = Math.random() < 0.5, state = 'free', aimed = null, push = 0, pushT = null;
+  let drag = null, over = null, flip = latch && Math.random() < 0.5, state = 'free', aimed = null, push = 0, pushT = null;
   const cable = document.createElementNS(NS, 'svg'); cable.setAttribute('class', 'pp-cable'); const path = document.createElementNS(NS, 'path'); cable.append(path);
   const W = ['#f7d6b8', '#f97316', '#d9f2d0', '#2563eb', '#d6e4ff', '#16a34a', '#e8d6c8', '#7c4a1e'];
-  const head = `<svg viewBox="0 0 64 84" width="64" height="84"><defs><linearGradient id="ppb" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--c)"/><stop offset="1" stop-color="#0b1220"/></linearGradient></defs>
+  const HD = o.held && HEADS[{ dce: 'serial', dte: 'serial', octal: 'serial' }[o.held.type] || o.held.type];
+  const head = HD ? `<svg viewBox="0 0 64 84" width="64" height="84"><path d="M14 44h36l-4 38H18z" fill="var(--c)"/><path d="M18 52h28M19 60h26M20 68h24" stroke="rgba(0,0,0,.35)" stroke-width="2"/><g class="hd">${HD}</g></svg>` : `<svg viewBox="0 0 64 84" width="64" height="84"><defs><linearGradient id="ppb" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--c)"/><stop offset="1" stop-color="#0b1220"/></linearGradient></defs>
     <path d="M14 44h36l-4 38H18z" fill="url(#ppb)" opacity=".95"/><path d="M18 52h28M19 60h26M20 68h24" stroke="rgba(0,0,0,.35)" stroke-width="2"/>
     <g class="hd"><rect x="4" y="6" width="56" height="40" rx="3" fill="rgba(225,240,255,.55)" stroke="#9fb3c8" stroke-width="1.5"/>
     ${W.map((c, i) => `<rect x="${9.5 + i * 6}" y="14" width="3" height="28" fill="${c}" opacity=".9"/><rect x="${9 + i * 6}" y="7" width="4" height="7" fill="#d4a72c"/>`).join('')}
@@ -63,7 +79,7 @@ export function openPortPanel(o) {
   const plug = el('div', { class: 'pp-plug2', html: head }), glove = el('div', { class: 'pp-glove' }), tag = el('div', { class: 'pp-tag' });
   const rot = el('button', { class: 'pp-rot', title: 'Ulagichni aylantirish (R)', onclick: () => { flip = !flip; o.sound && o.sound('grab'); upd(); } }, '⟲ Aylantirish (R)');
   const ring = el('div', { class: 'pp-ring' });
-  if (o.held) { root.append(cable, glove, plug, tag, rot, ring); plug.style.setProperty('--c', o.held.color); path.setAttribute('stroke', o.held.color); } else root.append(tag);
+  if (o.held) { root.append(cable, glove, plug, tag, ...(latch ? [rot] : []), ring); plug.style.setProperty('--c', o.held.color); path.setAttribute('stroke', o.held.color); } else root.append(tag);
   const home = () => ({ x: innerWidth - 170, y: innerHeight - 150 });
   let pos = home();
   const upd = () => {
@@ -84,7 +100,7 @@ export function openPortPanel(o) {
   function startPush() { if (state !== 'aligned') return; state = 'push'; drag = { moved: 0 }; const t0 = performance.now() - push * 700;
       const tick = () => { if (state !== 'push') return; push = Math.min(1, (performance.now() - t0) / 700); const b = aimed.s.getBoundingClientRect(); pos = { x: b.left + b.width / 2, y: b.top + b.height / 2 + 14 * (1 - push) }; draw();
         if (push < 1) return requestAnimationFrame(tick);
-        state = 'in'; drag = null; o.sound && o.sound('in'); say('Klik! Qulf ilindi — ulandi', true); ring.classList.add('done'); const target = aimed.p; setTimeout(() => { close(true); o.onPlug(target); }, 420); };
+        state = 'in'; drag = null; o.sound && o.sound('in'); say(latch ? 'Klik! Qulf ilindi — ulandi' : 'Mahkamlandi — ulandi', true); ring.classList.add('done'); const target = aimed.p; setTimeout(() => { close(true); o.onPlug(target); }, 420); };
       say('Itaring… (bosib turing)', true); tick(); }
   function stopPush() { if (state !== 'push' || push >= 1) return; state = 'aligned'; drag = null; const t0 = performance.now(), p0 = push; const back = () => { if (state !== 'aligned') return; push = Math.max(0, p0 - (performance.now() - t0) / 400); const b = aimed.s.getBoundingClientRect(); pos = { x: b.left + b.width / 2, y: b.top + b.height / 2 + 14 * (1 - push) }; draw(); if (push > 0) requestAnimationFrame(back); }; back(); say("Oxirigacha itarilmadi — «klik» eshitilguncha bosib turing (sichqoncha yoki Space)", false); }
   plug.onpointerdown = e => {
@@ -110,7 +126,7 @@ export function openPortPanel(o) {
       say("To'g'rilandi. Endi ulagichni bosib turing (yoki Space ni bosib turing) — portga itaring", true, pos.x, pos.y);
     } else toHome();
   };
-  const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } else if (e.code === 'Space' && o.held && (state === 'aligned' || state === 'push')) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) startPush(); } else if ((e.key === 'r' || e.key === 'R') && o.held && state !== 'push') { e.preventDefault(); e.stopPropagation(); flip = !flip; o.sound && o.sound('grab'); upd(); if (state === 'aligned') toHome(); } };
+  const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } else if (e.code === 'Space' && o.held && (state === 'aligned' || state === 'push')) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) startPush(); } else if ((e.key === 'r' || e.key === 'R') && o.held && latch && state !== 'push') { e.preventDefault(); e.stopPropagation(); flip = !flip; o.sound && o.sound('grab'); upd(); if (state === 'aligned') toHome(); } };
   addEventListener('keydown', key, true);
   const keyUp = e => { if (e.code === 'Space' && state === 'push') { e.preventDefault(); stopPush(); } }; addEventListener('keyup', keyUp, true);
   function close(silent) { removeEventListener('keydown', key, true); removeEventListener('keyup', keyUp, true); root.classList.remove('on'); setTimeout(() => root.remove(), 220); if (!silent) o.onClose && o.onClose(); }

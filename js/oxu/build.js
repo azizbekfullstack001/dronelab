@@ -5,17 +5,22 @@ import { hqCanvas, HQ, ANISO } from './quality.js';
 import { drawLines } from './textfit.js';
 import { el, toast } from '../common/ui.js';
 import { sfx } from '../common/audio.js';
-import { TOOLS, toolById, toolMesh, productImage, carriedMesh } from './tools.js';
+import { TOOLS, toolById, toolMesh, productImage, carriedMesh, boxH } from './tools.js';
 import { decorPanel } from './devices.js';
 import { dressServerRoom, rackLights, shopScreen, place as putModel, Guide, STATIONS } from './serverroom.js';
 import { frontOf } from '../net/panels.js';
 import { installModule, nic } from '../net/engine.js';
 import { auth } from '../common/auth.js';
+import { ic, tile, slideInk } from './icons.js';
 import { T, PARTS, part, specOf, newBuild, clean, isEmpty, summary, titleOf, shortSpec, hwLines } from './serverparts.js';
 import { buildModel, panelFor, shotOf, partShots } from './server3d.js';
 import { openAssemble, specTable, billTable, money as cashText } from './assemble.js';
 import { bakeStatic } from './bake.js';
 import { shopDesk, shopMonitor, toolCabinet } from './workstation.js';
+import { GEAR, GEAR_CATS, GEAR_TXT } from './gearcat.js';
+import { mountsOf, gearSize } from './gear3d.js';
+import { addRaw } from '../common/i18n.js';
+addRaw(GEAR_TXT);
 
 const U = 0.04445, BASE = 0.09, NU = 42;           // 1U balandligi (m), shkaf tubi, jami U
 const V = (x, y, z) => new THREE.Vector3(x, y, z), FH = 3.6;
@@ -74,10 +79,12 @@ export const CATALOG = [
   { id: 'camdome', cat: 'cam', fit: 'cam', cam: 'dome', name: 'Hikvision DS-2CD1143G2-I', spec: "Gumbaz kamera · 4 MP · 2,8 mm, 97° · xona va yo'lak uchun · PoE", price: 500200, src: 'glotr.uz', u: 0, type: 'pc', sku: 'IP Camera', depth: 0.1, pre: 'CAM', w: 0.11, fov: 62, mbit: 4 },
   { id: 'cambullet', cat: 'cam', fit: 'cam', cam: 'bullet', name: 'Hikvision DS-2CD1043G2-I', spec: "Silindr kamera · 4 MP · tungi yoritgich 30 m · uzun yo'lak va zinapoya uchun · PoE", price: 507000, src: 'glotr.uz', u: 0, type: 'pc', sku: 'IP Camera', depth: 0.17, pre: 'CAM', w: 0.07, fov: 56, mbit: 4 },
   { id: 'camptz', cat: 'cam', fit: 'cam', cam: 'ptz', name: 'Hikvision DS-2DE2A404IW-DE3', spec: "Buriladigan PTZ kamera · 4 MP · 4× zum · masofadan buriladi · PoE+", price: 1388860, src: 'glotr.uz', u: 0, type: 'pc', sku: 'IP Camera', depth: 0.16, pre: 'CAM', w: 0.13, fov: 66, mbit: 6 },
-  { id: 'nvr8', cat: 'cam', name: 'Hikvision DS-7608NI-Q2 va 4 TB WD Purple', spec: "Tarmoq videoregistratori · 8 kamera · disk ichida · shkafga", price: 2054130, src: 'glotr.uz', u: 1, type: 'server', sku: 'NVR', depth: 0.32, pre: 'NVR', w: 0.385, tb: 4 }
+  { id: 'nvr8', cat: 'cam', name: 'Hikvision DS-7608NI-Q2 va 4 TB WD Purple', spec: "Tarmoq videoregistratori · 8 kamera · disk ichida · shkafga", price: 2054130, src: 'glotr.uz', u: 1, type: 'server', sku: 'NVR', depth: 0.32, pre: 'NVR', w: 0.385, tb: 4 },
+  ...GEAR
 ];
 const KIT = ['r4321', 's2960', 'srv640'];      // boshlang'ich to'plam
-const CATS = [['router', 'Routerlar'], ['switch', 'Kommutatorlar'], ['wifi', 'Simsiz tarmoq'], ['server', 'Serverlar'], ['parts', 'Server qismlari'], ['sec', 'Xavfsizlik devori va hub'], ['cable', 'Kabel va rozetka'], ['cam', 'Videokuzatuv'], ['infra', 'Shkaf jihozlari']];
+const CATS = [['router', 'Routerlar', 'router'], ['switch', 'Kommutatorlar', 'switch'], ['wifi', 'Simsiz tarmoq', 'wifi'], ['server', 'Serverlar', 'server'], ['parts', 'Server qismlari', 'cpu'], ['sec', 'Xavfsizlik devori va hub', 'shield'], ['cable', 'Kabel va rozetka', 'outlet'], ['cam', 'Videokuzatuv', 'camera'], ['infra', 'Shkaf jihozlari', 'rack'], ...GEAR_CATS];
+const PUT = { t: 'stol', w: 'devor', c: 'shift' }, putOf = p => ['t', 'w', 'c'].filter(k => mountsOf(p).includes(k)).map(k => PUT[k]).join(', ');
 const som = n => String(n).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
 const money = n => el('span', { class: 'som' }, el('span', { translate: 'no' }, som(n)), el('i', {}, "so'm"));
 // o'zi yig'ilgan serverlar: pid → katalogdagidek yozuv (narxi va tavsifi qismlaridan hisoblanadi)
@@ -124,7 +131,7 @@ const CSS = `
 .bld-prog { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; } .bld-prog div { border-top: 4px solid #d0d8ec; padding-top: 8px; font-size: 13px; color: #55618a; line-height: 1.4; } .bld-prog b { display: block; font-size: 15px; color: #16224a; } .bld-prog .ok { border-color: #2f9e6a; } .bld-prog .cur { border-color: #f5b71f; }
 .bld-belt { position: fixed; z-index: 24; left: 50%; bottom: 70px; transform: translateX(-50%); display: none; gap: 6px; padding: 6px; background: rgba(18,28,62,.93); border-radius: 12px; font-family: Archivo, system-ui, sans-serif; }
 .bld-belt.on { display: flex; } .bld-belt button { display: flex; align-items: center; gap: 7px; padding: 4px 10px 4px 4px; border: 2px solid transparent; background: rgba(255,255,255,.09); color: #e8edfb; border-radius: 9px; font: 600 12.5px Archivo, system-ui; cursor: pointer; } .bld-belt button img { width: 36px; height: 36px; object-fit: contain; background: #e8ecf4; border-radius: 6px; } .bld-belt button kbd { font: 700 11px Archivo, system-ui; color: #a9b8ea; } .bld-belt button.on { border-color: #f5b71f; }
-.bld-belt .carry { display: flex; align-items: center; gap: 10px; padding: 2px 10px 2px 4px; color: #ffd975; font: 700 13px Archivo, system-ui; max-width: 330px; line-height: 1.2; } .bld-belt .carry img { width: 150px; height: 30px; object-fit: contain; }
+.bld-belt .carry { display: flex; align-items: center; gap: 10px; padding: 2px 10px 2px 4px; color: #ffd975; font: 700 13px Archivo, system-ui; max-width: 330px; line-height: 1.2; } .bld-belt .carry small { display: block; font-size: 11.5px; font-weight: 600; color: #c3cdf0; } .bld-belt .carry img { width: 150px; height: 30px; object-fit: contain; }
 @media (max-width: 760px) { .bld-ov { padding: 0; } .bld, .bld:has(.bld-shop) { height: 100%; max-height: 100%; border-radius: 0; } .bld-b { padding: 14px; } .bld-shop { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } .bld-cats { flex-direction: row; padding: 8px; } .bld-cats button { white-space: nowrap; padding: 9px 12px; font-size: 13.5px; } .bld-list { padding: 12px; } .bld-kit { flex-wrap: wrap; } .bld-split { grid-template-columns: 1fr; } .bld-item .row { flex-wrap: wrap; gap: 10px; } .bld-item .row > div { flex-basis: 100%; } .bld-item .price { flex: 1; } .bld-item .pic { padding: 14px 8px; } .bld-prog div { font-size: 0; } .bld-prog b { font-size: 12.5px; } .bld-hole { width: 40px; height: 40px; margin: -20px 0 0 -20px; } .bld-hole svg { width: 22px; height: 22px; } }
 @media (max-height: 520px) and (orientation: landscape) { .bld-ov { padding: 0; } .bld, .bld:has(.bld-shop) { width: 100%; height: 100%; max-height: 100%; border-radius: 0; } .bld-h { padding: 7px 14px; } .bld-h h3 { font-size: 16px; } .bld-cats { padding: 6px; } .bld-cats button { padding: 8px 11px; } .bld-stage { padding: 34px 0; } }
 @media (max-width: 860px), (pointer: coarse) { .bld-belt { bottom: calc(284px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 16px); } .bld-belt button span, .bld-belt button kbd { display: none; } .bld-belt button { padding: 3px; } .bld-belt .carry img { width: 72px; } .bld-belt .carry { font-size: 11px; max-width: 150px; gap: 6px; } .bld-belt { flex-wrap: wrap; justify-content: center; } .bld-belt .carry { flex-basis: 100%; max-width: none; justify-content: center; } }
@@ -280,14 +287,15 @@ export function setupServerLab(ctx) {
   ov.addEventListener('pointerdown', e => { if (e.target === ov) close(); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && ov.classList.contains('on')) { close(); e.stopPropagation(); } }, true);
   let wallCost = () => 0;            // devordagi rozetka, kamera, kabel-kanal narxi (wall.js beradi)
-  const spent = () => [...st.slots, ...st.inv, ...(st.nics || [])].reduce((a, x) => a + (prod(x.pid) || { price: 0 }).price, 0) + Object.entries(st.parts).reduce((a, [k, n]) => a + part(k).price * n, 0) + summary(st.bench).cost + wallCost();
+  const spent = () => [...st.slots, ...st.inv, ...(st.nics || []), ...(st.free || [])].reduce((a, x) => a + (prod(x.pid) || { price: 0 }).price, 0) + Object.entries(st.parts).reduce((a, [k, n]) => a + part(k).price * n, 0) + summary(st.bench).cost + wallCost();
   const head = (title, withCash = true) => el('div', { class: 'bld-h' }, el('h3', {}, title), withCash && spent() ? el('span', { class: 'cash' }, el('small', {}, 'Jami xarid'), money(spent())) : null, el('button', { class: 'bld-x', type: 'button', 'aria-label': 'Yopish', onclick: close }, '×'));
-  const show = (...kids) => { box.replaceChildren(...kids); ov.classList.add('on'); if (document.pointerLockElement) document.exitPointerLock(); };
+  let page = '';                     // qaysi oyna ochiq: 'desk', 'shop:cam' va hokazo — mashg'ulot panelidagi mayda qadamlar uchun
+  const show = (...kids) => { page = ''; box.replaceChildren(...kids); ov.classList.add('on'); if (document.pointerLockElement) document.exitPointerLock(); };
   const img = (src, cls) => { const i = el('img', { class: cls || '', alt: '' }); i.src = src; return i; };
 
   // ---- qo'l: asbob yoki qurilma ----
   st.belt ||= [];
-  let tool = st.belt.includes(st.tool) ? st.tool : null, carry = null, handObj = null;
+  let tool = st.belt.includes(st.tool) ? st.tool : null, carry = null, bag = null, handObj = null;
   const belt = el('div', { class: 'bld-belt' }); document.body.append(belt);
   function setHand(quiet) {
     if (handObj) { handObj.removeFromParent(); handObj = null; }
@@ -299,7 +307,7 @@ export function setupServerLab(ctx) {
   function drawBelt() {
     st.belt.sort((a, b) => toolById(a).key - toolById(b).key);       // kamarda 1, 2, 3, 4, 5 tartibida turadi
     const kids = st.belt.map(id => { const t = toolById(id); return el('button', { type: 'button', class: tool === id ? 'on' : '', title: t.name, onclick: () => selectTool(id) }, img(t.img), el('span', {}, t.name.split(' (')[0]), el('kbd', {}, t.key)); });
-    if (carry) kids.push(el('div', { class: 'carry' }, img(productImage(prod(carry.pid))), prod(carry.pid).name));
+    const c = carry || bag; if (c) kids.push(el('div', { class: 'carry' }, img(productImage(prod(c.pid))), el('div', {}, prod(c.pid).name, bag ? el('small', {}, 'Sumkada') : null)));
     belt.replaceChildren(...kids); belt.classList.toggle('on', kids.length > 0);
   }
   addEventListener('keydown', e => {
@@ -321,19 +329,23 @@ export function setupServerLab(ctx) {
     render();
   }
 
+  // 3D modeldan olinadigan rasmlar birma-bir chiziladi: bo'lim ochilganda oyna qotib qolmaydi
+  const lazyQ = []; let lazyOn = false;
+  const lazyRun = () => { const n = lazyQ.shift(); if (!n) { lazyOn = false; return; } if (n[0].isConnected) n[0].src = productImage(n[1]); setTimeout(lazyRun, 0); };
+  function lazyImg(p) { if (p.fit !== 'free') return img(productImage(p)); const i = el('img', { alt: '', width: 420, height: 280 }); lazyQ.push([i, p]); if (!lazyOn) { lazyOn = true; requestAnimationFrame(lazyRun); } return i; }
   let shopCat = 'router';
   function openShop() {
-    const kitCost = KIT.reduce((a, id) => a + prod(id).price, 0), hasKit = st.slots.length + st.inv.length > 0;
+    const kitCost = KIT.reduce((a, id) => a + prod(id).price, 0), w = ctx.wantCat && ctx.wantCat(), hasKit = !!w || st.slots.length + st.inv.length > 0;
     const render = () => { const sc = box.querySelector('.bld-list'), y = sc && sc.dataset.c === shopCat ? sc.scrollTop : 0; show(head("Do'kon"), el('div', { class: 'bld-shop' },
-      el('div', { class: 'bld-cats' }, ...CATS.map(([k, t]) => el('button', { type: 'button', class: shopCat === k ? 'on' : '', onclick: () => { shopCat = k; render(); } }, t))),
+      el('div', { class: 'bld-cats' }, ...CATS.map(([k, t, i]) => el('button', { type: 'button', class: shopCat === k ? 'on' : '', 'data-n': k === 'parts' ? PARTS.length : CATALOG.filter(p => p.cat === k).length, 'aria-pressed': String(shopCat === k), onclick: () => { shopCat = k; render(); } }, ic(i, 20), el('span', {}, t)))),
       el('div', { class: 'bld-list', 'data-c': shopCat },
         !hasKit ? el('div', { class: 'bld-kit' }, el('div', {}, el('b', {}, "Birinchi marta qurayapsizmi?"), "Boshlang'ich to'plam: router, kommutator va server"), el('button', { class: 'bld-btn go', type: 'button', onclick: () => { for (const id of KIT) buy(prod(id), null, true); toast("Uchta quti stolga keldi. Birinchisini oching", 'ok', 3200); close(); } }, "To'plamni olish", money(kitCost))) : null,
-        shopCat === 'parts' ? partList(render) : null,
-        shopCat === 'parts' ? null : el('p', { class: 'bld-note' }, "Narxlar O'zbekiston do'konlaridan, 2026-yil dekabr. Aynan shu model topilmaganda taxminiy narx yozilgan. Xaridga cheklov yo'q."),
+        st.inv.length ? el('div', { class: 'bld-kit bld-got' }, tile('box', '#0958d9'), el('div', {}, el('b', {}, `Stoldagi qutilar: ${st.inv.length}`), "Xarid qilingan qurilma qutida, do'kon stolida turibdi"), el('button', { class: 'bld-btn', type: 'button', onclick: () => openDesk() }, 'Qutilarni ochish')) : null,
+        shopCat === 'parts' ? partList(render) : null,        shopCat === 'parts' ? null : el('p', { class: 'bld-note' }, "Narxlar O'zbekiston do'konlaridan, 2026-yil dekabr. Aynan shu model topilmaganda taxminiy narx yozilgan. Xaridga cheklov yo'q."),
         ...CATALOG.filter(p => p.cat === shopCat).map(p => el('div', { class: 'bld-item' },
-          el('div', { class: 'pic', style: p.w && !p.fit ? `padding:0 ${Math.round((1 - Math.max(0.24, p.w) / 0.4826) * 50)}%` : null }, img(productImage(p))),
-          el('div', { class: 'row' }, el('div', {}, el('b', {}, p.name), el('small', {}, p.spec)), el('span', { class: 'u', title: p.nic ? 'Kompyuterga' : p.ap || p.fit ? 'Devorga' : "Shkafda egallaydigan balandlik" }, p.nic ? 'PCIe' : p.metr ? p.metr + ' m' : p.ap || p.fit ? 'devor' : p.u + 'U'), el('span', { class: 'price' }, money(p.price), el('small', {}, p.est ? 'taxminiy' : p.src, p.old ? ', ishlatilgan' : '')), el('button', { class: 'bld-btn', type: 'button', onclick: () => buy(p, render) }, 'Sotib olish'))))))); box.querySelector('.bld-list').scrollTop = y; };
-    render();
+          el('div', { class: 'pic', style: p.w && !p.fit ? `padding:0 ${Math.round((1 - Math.max(0.24, p.w) / 0.4826) * 50)}%` : null }, lazyImg(p)),
+          el('div', { class: 'row' }, el('div', {}, el('b', {}, p.name), el('small', {}, p.spec)), el('span', { class: 'u', title: p.nic ? 'Kompyuterga' : p.fit === 'free' ? "Qayerga qo'yiladi" : p.ap || p.fit ? 'Devorga' : "Shkafda egallaydigan balandlik" }, p.nic ? 'PCIe' : p.fit === 'free' ? putOf(p) : p.metr ? p.metr + ' m' : p.ap || p.fit ? 'devor' : p.u + 'U'), el('span', { class: 'price' }, money(p.price), el('small', {}, p.est ? 'taxminiy' : p.src, p.old ? ', ishlatilgan' : '')), el('button', { class: 'bld-btn', type: 'button', onclick: () => buy(p, render) }, 'Sotib olish'))))))); box.querySelector('.bld-list').scrollTop = y; page = 'shop:' + shopCat; slideInk(box.querySelector('.bld-cats')); };
+    if (w) shopCat = w; render();
   }
   // server qismlari: xarid qilingani yig'ish stolining zaxirasiga tushadi
   const partList = render => { partShots(PARTS); return el('div', { class: 'bld-parts notr' }, el('div', { class: 'bld-kit' }, el('div', {}, el('b', {}, T("Serverni o'zingiz yig'ing", 'Build your own server', 'Соберите сервер сами')), T("Yig'ish stolida qismlarning mosligi tekshiriladi, narxi va parametrlari hisoblanadi", 'The bench checks that parts fit and works out the price and specifications', 'Стол проверяет совместимость и считает цену и параметры')), el('button', { class: 'bld-btn go', type: 'button', onclick: () => { close(); openBench(); } }, T("Yig'ish stolini ochish", 'Open the bench', 'Открыть стол сборки'))),
@@ -360,13 +372,13 @@ export function setupServerLab(ctx) {
       el('div', { class: 'bld-row', style: 'margin-bottom:14px;justify-content:space-between' }, toolSwitch(), el('button', { class: 'bld-btn sec', type: 'button', onclick: () => openShop() }, "Yana xarid qilish")),
       el('div', { class: 'bld-h4' }, `Yetkazilgan qutilar (${st.inv.length})`),
       el('div', { style: 'display:grid;gap:14px' }, ...st.inv.map(i => { const p = prod(i.pid); return el('div', { class: 'bld-item' }, el('div', { class: 'pic' }, img(productImage(p))),
-        el('div', { class: 'row' }, el('div', {}, el('b', {}, p.name), el('small', {}, i.open ? "Quti ochilgan, olib ketsa bo'ladi" : "Plastik tasma bilan bog'langan, ombur kerak")), el('button', { class: 'bld-btn go', type: 'button', disabled: !!carry, onclick: () => takeBox(i, render) }, i.open ? "Qo'lga olish" : 'Ochish va olish'))); })))); };
+        el('div', { class: 'row' }, el('div', {}, el('b', {}, p.name), el('small', {}, i.open ? "Quti ochilgan, olib ketsa bo'ladi" : "Plastik tasma bilan bog'langan, ombur kerak")), el('button', { class: 'bld-btn go', type: 'button', disabled: !!(carry || bag), onclick: () => takeBox(i, render) }, i.open ? "Qo'lga olish" : 'Ochish va olish'))); })))); page = 'desk'; };
     render();
   }
   function takeBox(i, render) {
-    if (carry) return toast("Qo'lingiz band", 'warn'); if (ctx.handsBusy && ctx.handsBusy()) return toast("Qo'lingizda narvon bor. Avval uni qo'ying (Q)", 'warn');
+    if (carry || bag) return toast("Qo'lingiz band", 'warn'); const lad = ctx.handsBusy && ctx.handsBusy(), keep = lad && prod(i.pid).fit === 'cam'; if (lad && !keep) return toast("Qo'lingizda narvon bor. Avval uni qo'ying (Q)", 'warn');
     if (!i.open) { if (!need(['pliers'], 'Tasmani kesish')) return; i.open = true; sfx.snap(); toast('Tasma kesildi, quti ochildi', 'ok', 1800); }
-    ctx.freeCable && ctx.freeCable(); tool = null; carry = i; setHand(); close(); const p = prod(i.pid); toast(p.nic ? `${p.name} qo'lingizda. Uni kompyuterga olib boring va E ni bosing` : p.fit ? { out: `${p.name} qo'lingizda. Uni xona devoridagi bo'sh qutiga olib boring`, cam: `${p.name} qo'lingizda. Kamera joyiga narvon qo'yib, uni devorga mahkamlang`, ext: `${p.name} qo'lingizda. Uzun kabel uchun «Kabellar» oynasidagi «Kuchaytirgich» tugmasi uni o'zi joylashtiradi` }[p.fit] : p.ap ? `${p.name} qo'lingizda. Uni xona devoridagi Wi-Fi kronshteyniga olib boring` : `${p.name} qo'lingizda. Uni shkafga olib boring`, 'info', 3600);
+    ctx.freeCable && ctx.freeCable(); tool = null; if (keep) bag = i; else carry = i; setHand(); close(); const p = prod(i.pid); if (keep) return toast(`${p.name} sumkangizda. Narvonni kamera joyiga olib boring`, 'info', 3600); toast(p.nic ? `${p.name} qo'lingizda. Uni kompyuterga olib boring va E ni bosing` : p.fit ? { out: `${p.name} qo'lingizda. Uni xona devoridagi bo'sh qutiga olib boring`, cam: `${p.name} qo'lingizda. Kamera joyiga narvon qo'yib, uni devorga mahkamlang`, free: `${p.name} qo'lingizda. Qo'yiladigan joyga qarang, yashil belgi chiqqach E ni bosing: ${putOf(p)}`, ext: `${p.name} qo'lingizda. Uzun kabel uchun «Kabellar» oynasidagi «Kuchaytirgich» tugmasi uni o'zi joylashtiradi` }[p.fit] : p.ap ? `${p.name} qo'lingizda. Uni xona devoridagi Wi-Fi kronshteyniga olib boring` : `${p.name} qo'lingizda. Uni shkafga olib boring`, 'info', 3600);
   }
 
   const slotAt = (u0, R = R3) => st.slots.find(s => { const p = prod(s.pid); return rackOf(s) === R && u0 >= s.u && u0 < s.u + p.u; });
@@ -381,7 +393,7 @@ export function setupServerLab(ctx) {
     }
     const r = el('div', { class: 'bld-rack' }, ...rows); requestAnimationFrame(() => { const tgt = r.querySelector('.full'); r.scrollTop = tgt ? Math.max(0, tgt.offsetTop - r.offsetTop - 120) : R.NU > 20 ? 14 * 26 : 0; }); return r;
   }
-  const noFit = (R, p) => toast(p.fit ? `${p.name} shkafga emas, devorga o'rnatiladi` : p.nic ? "Bu karta kompyuterga o'rnatiladi: kompyuter yoniga borib E ni bosing" : p.ap ? "Bu nuqta devorga o'rnatiladi: xona devoridagi Wi-Fi kronshteyniga olib boring" : R.ap ? "Kronshteynga faqat Wi-Fi nuqtasi o'rnatiladi" : `${p.name} devor shkafiga sig'maydi (og'ir yoki chuqur). Uni 215-xonadagi katta shkafga o'rnating.`, 'warn', 4200);
+  const noFit = (R, p) => toast(p.fit === 'free' ? `${p.name} shkafga o'rnatilmaydi. Qo'yiladigan joy: ${putOf(p)}` : p.fit ? `${p.name} shkafga emas, devorga o'rnatiladi` : p.nic ? "Bu karta kompyuterga o'rnatiladi: kompyuter yoniga borib E ni bosing" : p.ap ? "Bu nuqta devorga o'rnatiladi: xona devoridagi Wi-Fi kronshteyniga olib boring" : R.ap ? "Kronshteynga faqat Wi-Fi nuqtasi o'rnatiladi" : `${p.name} devor shkafiga sig'maydi (og'ir yoki chuqur). Uni 215-xonadagi katta shkafga o'rnating.`, 'warn', 4200);
   function openPlace(R = R3) {
     const p = prod(carry.pid); if (!wallFit(R, p)) return noFit(R, p);
     const tip = { server: "Og'ir jihoz: shkafning pastki yarmiga qo'ying", infra: p.decor === 'ups' ? "Eng og'ir jihoz: shkafning eng pastiga qo'ying" : 'Kommutator yoniga qo\'ysangiz kabellar qisqa chiqadi' }[p.cat] || "Router va kommutatorlar odatda shkafning yuqori qismida, ko'z balandligida turadi";
@@ -457,10 +469,12 @@ export function setupServerLab(ctx) {
     mtx.makeBasis(bx, by, bz); obj.quaternion.setFromRotationMatrix(mtx); obj.position.copy(f.pos);
   }
   let moving = null;                 // o'rnatish animatsiyasi: { pos, quat }
+  // erkin qurilma ko'rish markazini to'smasligi uchun balandligiga qarab pastroqda ushlanadi
+  const heldSize = () => { const p = carry && prod(carry.pid); if (!p || p.fit !== 'free') return null; if (p.g === 'box') return V(p.w, boxH(p), p.depth); return gearSize(p, mountsOf(p)[0]).getSize(V()); };
   function carryFrame() {            // qurilma markazi va yo'nalishi (tana yoki kamera oldida)
     if (moving) return { pos: moving.pos, quat: moving.quat, right: V(-1, 0, 0).applyQuaternion(moving.quat).negate(), front: V(0, 0, 1).applyQuaternion(moving.quat) };
     const cam = ctx.camera, av = ctx.avatar, fp = ctx.isFP ? ctx.isFP() : true;
-    if (fp || !av || !av.ready) { const q = cam.quaternion; return { pos: V(0, -0.185, -0.56).applyQuaternion(q).add(cam.position), quat: q.clone(), right: V(1, 0, 0).applyQuaternion(q) }; }
+    if (fp || !av || !av.ready) { const q = cam.quaternion, z = heldSize(); return { pos: (z ? V(0, -0.2 - z.y / 2, -0.52 - Math.max(0, z.z / 2 - 0.15)) : V(0, -0.185, -0.56)).applyQuaternion(q).add(cam.position), quat: q.clone(), right: V(1, 0, 0).applyQuaternion(q) }; }
     const ry = av.root.rotation.y, f = V(Math.sin(ry), 0, Math.cos(ry)), q = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), ry + Math.PI);
     return { pos: av.root.position.clone().addScaledVector(f, 0.34).add(V(0, 1.02, 0)), quat: q, right: V(-f.z, 0, f.x) };
   }
@@ -471,7 +485,7 @@ export function setupServerLab(ctx) {
   function nextStep() {
     const key = matchMedia('(pointer: coarse)').matches ? "«Ishlatish»ni bosing" : 'E ni bosing', un = st.slots.find(s => !s.secured), devs = st.slots.filter(s => s.secured && !prod(s.pid).decor);
     if (carry && prod(carry.pid).nic) return { i: 2, title: "Wi-Fi adapterni kompyuterga olib boring", sub: `Kompyuter yonida ${key}` };
-    if (carry && prod(carry.pid).fit) return { i: 2, title: { out: "Rozetkani devordagi bo'sh qutiga olib boring", cam: "Kamerani belgilangan joyga olib boring", ext: "Kuchaytirgich: K tugmasi bilan «Kabellar» oynasini oching" }[prod(carry.pid).fit], sub: "" };
+    if (carry && prod(carry.pid).fit) return { i: 2, title: { free: `${prod(carry.pid).name}: qo'yiladigan joyga qarang va ${key}`, out: "Rozetkani devordagi bo'sh qutiga olib boring", cam: "Kamerani belgilangan joyga olib boring", ext: "Kuchaytirgich: K tugmasi bilan «Kabellar» oynasini oching" }[prod(carry.pid).fit], sub: "" };
     if (carry && prod(carry.pid).ap) { const b = RK.get('ap215'); return { i: 2, title: "Nuqtani devordagi kronshteynga olib boring", sub: key, foot: b.stand, at: b.center.clone().add(V(0, 0.3, 0)) }; }
     if (carry) return { i: 2, title: `${prod(carry.pid).name} ni shkafga olib boring`, sub: atRack(R3) ? `Qarab joyni tanlang, so'ng ${key}` : 'Sariq belgi turgan shkafga yuring', ...top3('rack', 2.22) };
     if (st.belt.length < 3) return { i: 0, title: "Asboblar shkafidan asboblarni oling", sub: key, ...top3('tools', 1.75) };
@@ -482,7 +496,7 @@ export function setupServerLab(ctx) {
     if (!linkedIn()) return { i: 3, title: ctx.holding && ctx.holding() ? "Kabelni shkafdagi portlarga ulang" : "Kabel stendidan kabel oling", sub: key, ...(ctx.holding && ctx.holding() ? top3('rack', 2.22) : top3('cable', 1.75)) };
     const conf = devs.some(s => { const d = net.byName(s.name); return d && d.l3().length; });
     if (!conf) return { i: 4, title: "Qurilmani sozlang: konsolni oching", sub: matchMedia('(pointer: coarse)').matches ? "Shkafga qarab «Konsol»ni bosing" : 'Shkafga qarab C ni bosing', ...top3('rack', 2.22) };
-    return { i: 5, title: "Server xonangiz ishlayapti", sub: "Yangi qurilma qo'shing yoki 8-mashg'ulotda topshiriqni bajaring" };
+    return { i: 5, title: "Server xonangiz ishlayapti", sub: "Yangi qurilma qo'shing yoki mashg'ulotdagi topshiriqni bajaring" };
   }
   let gT = 0, gS = null;
   // ---- o'rnatish joyi: qaralgan U yashil ramka bilan ko'rinadi, E — qurilmani o'sha yerga kiritish ----
@@ -527,6 +541,10 @@ export function setupServerLab(ctx) {
     const l = nic(d).link; if (l) net.unlink(l); installModule(d, 'PT-HOST-NM-1CFE', true); delete d.hostNic; d.dhcp = false; Object.assign(nic(d), { ip: '', mask: '' });
     st.nics = (st.nics || []).filter(x => x.dev !== d.name); st.inv.push({ id: ++st.seq, pid: 'pcen15', open: true }); syncBoxes(); save(); toast(`${d.name}: adapter yechildi, u do'kon stolida`, 'info', 2800);
   }
+  // yelkadagi sumka: narvon ko'tarilganda qo'ldagi kamera shu yerga solinadi, narvon qo'yilgach yana qo'lga chiqadi
+  function stash() { if (!carry || moving || prod(carry.pid).fit !== 'cam') return false; bag = carry; carry = null; setHand(); return true; }
+  function unstash() { if (!bag || carry) return false; carry = bag; bag = null; tool = null; setHand(); return true; }
+  let freeHook = null;               // erkin qo'yilgan qurilmalar (gear.js)
   function putBack() { if (!carry || moving) return false; const i = carry; carry = null; setHand(); toast(`${prod(i.pid).name} stolga qaytarildi`, 'info', 2200); return true; }
 
   function update() {
@@ -542,7 +560,7 @@ export function setupServerLab(ctx) {
   }
   // birinchi shaxs qo'llari uchun: qurilma ikki yon tomonidan ushlanadi
   function carryHands() {
-    if (!carry) return null; const c = carryFrame(), w = 0.235; if (c.front) c.pos = c.pos.clone().addScaledVector(c.front, Math.min(0.42, prod(carry.pid).depth) / 2 - 0.03);
+    if (!carry) return null; const c = carryFrame(), z = heldSize(), w = z ? Math.max(0.07, Math.min(0.3, z.x / 2 + 0.005)) : 0.235; if (c.front) c.pos = c.pos.clone().addScaledVector(c.front, Math.min(0.42, prod(carry.pid).depth) / 2 - 0.03);
     return { R: c.pos.clone().addScaledVector(c.right, w), L: c.pos.clone().addScaledVector(c.right, -w), quat: c.quat };
   }
   drawBelt(); if (tool) setHand(true);
@@ -551,13 +569,14 @@ export function setupServerLab(ctx) {
     if (!b) return; st.own = { ...st.own, ...readOwn(b.own) }; const keep = new Set((b.slots || []).map(s => s.id + '|' + s.name)); for (const s of [...st.slots]) if (!keep.has(s.id + '|' + s.name)) unmountSlot(s);
     const was = new Map(st.slots.map(s => [s.id + '|' + s.name, s])); st.slots = (b.slots || []).filter(s => prod(s.pid)).map(s => { const o = was.get(s.id + '|' + s.name); if (!o) return s; const m = mounted.get(o.id), up = s.secured && !o.secured; Object.assign(o, s); if (up && m && m.unit) register(o, m.unit); return o; });
     st.parts = asm ? st.parts : readStock(b.parts); if (!asm) { const nb = clean(b.bench), diff = JSON.stringify(nb) !== JSON.stringify(st.bench); Object.assign(st.bench, nb); if (diff) syncBench(); }
-    Object.assign(st, { trunk: +b.trunk || 0, nics: b.nics || st.nics || [], inv: (b.inv || []).filter(i => prod(i.pid)), seq: Math.max(st.seq || 0, b.seq || 0) }); for (const s of st.slots) mountSlot(s, false); if (carry && !moving) { const i = st.inv.find(x => x.id === carry.id); if (i) carry = i; else { carry = null; setHand(true); } } syncBoxes(); if (ov.classList.contains('on') && again) again();
+    Object.assign(st, { trunk: +b.trunk || 0, nics: b.nics || st.nics || [], free: freeHook ? freeHook.sync(b.free) : b.free || [], inv: (b.inv || []).filter(i => prod(i.pid)), seq: Math.max(st.seq || 0, b.seq || 0) }); for (const s of st.slots) mountSlot(s, false); if (carry && !moving) { const i = st.inv.find(x => x.id === carry.id); if (i) carry = i; else { carry = null; setHand(true); } } if (bag) { bag = st.inv.find(x => x.id === bag.id) || null; drawBelt(); } syncBoxes(); if (ov.classList.contains('on') && again) again();
   }
   const giveTool = id => { if (!st.belt.includes(id)) st.belt.push(id); if (!carry) { tool = st.tool = id; setHand(); } else drawBelt(); };
   const api = { ui: { show, head, close, el, img, money, toolSwitch, need, setAgain: f => { again = f; }, get open() { return ov.classList.contains('on'); } }, setWallCost: f => { wallCost = f; },
     // devor montaji: qo'ldagi quti sarflanadi yoki yechilgan jihoz stolga qaytadi
     consume(pid) { const i = carry && (!pid || carry.pid === pid) ? carry : pid && st.inv.find(x => x.pid === pid); if (!i) return false; st.inv = st.inv.filter(x => x !== i); if (i === carry) { carry = null; setHand(); } syncBoxes(); save(); return true; },
-    give(pid) { st.inv.push({ id: ++st.seq, pid, open: true }); syncBoxes(); save(); }, get held() { return handObj; },
-    st, step: nextStep, rackIt, racks: RACKS, isRack: id => RK.has(id), fitNic, pullNic, take: i => takeBox(i), shopIt, openShop, openRack, openToolbox, save, update, carryHands, sync, giveTool, putBack, openBench, prod, get asm() { return asm; }, aimU: () => carry ? aimU(rackHere() || R3, prod(carry.pid)) : 0, get modal() { return ov.classList.contains('on') || !!asm; }, get moving() { return !!moving; }, get carrying() { return carry ? prod(carry.pid) : null; }, get tool() { return tool; }, reset() { st.trunk = 0; for (const s of [...st.slots]) unmountSlot(s); st.slots = []; st.inv = []; st.nics = []; st.belt = []; st.own = {}; for (const k in st.parts) delete st.parts[k]; Object.assign(st.bench, newBuild()); syncBench(); tool = null; carry = null; setHand(); syncBoxes(); save(); } };
+    give(pid, hand, more) { const i = { id: ++st.seq, pid, open: true, ...more }; st.inv.push(i); syncBoxes(); save(); if (hand && !carry && !bag && !(ctx.handsBusy && ctx.handsBusy())) { tool = null; carry = i; setHand(); return true; } return false; },
+    setFree(h) { freeHook = h; }, get carry() { return carry; }, putOf, get held() { return handObj; },
+    st, step: nextStep, rackIt, racks: RACKS, isRack: id => RK.has(id), fitNic, pullNic, take: i => takeBox(i), shopIt, openShop, openRack, openToolbox, save, update, carryHands, sync, giveTool, putBack, stash, unstash, get bagged() { return bag ? prod(bag.pid) : null; }, openBench, prod, get asm() { return asm; }, aimU: () => carry ? aimU(rackHere() || R3, prod(carry.pid)) : 0, get page() { return ov.classList.contains('on') ? page : ''; }, get modal() { return ov.classList.contains('on') || !!asm; }, get moving() { return !!moving; }, get carrying() { return carry ? prod(carry.pid) : null; }, get tool() { return tool; }, reset() { st.trunk = 0; for (const s of [...st.slots]) unmountSlot(s); st.slots = []; st.inv = []; st.nics = []; freeHook && freeHook.reset(); st.free = []; st.belt = []; st.own = {}; for (const k in st.parts) delete st.parts[k]; Object.assign(st.bench, newBuild()); syncBench(); tool = null; carry = null; setHand(); syncBoxes(); save(); } };
   return api;
 }

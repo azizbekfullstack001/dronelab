@@ -12,3 +12,5 @@ export function start(jobs) {
   fastTimers(); const R = window.__R = {};
   return (async () => { for (const [n, f] of Object.entries(jobs)) { const t = performance.now(); try { R[n] = await f(); } catch (e) { R[n] = 'ERR ' + e.message; } R[n + '_s'] = Math.round((performance.now() - t) / 1000); } R.done = 1; })();
 }
+// 3D sahna to'liq yuklangunicha kutadi
+export async function ready() { for (let k = 0; k < 400 && !window.__oxu; k++) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 1200)); }

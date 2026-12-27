@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>Qurilma modellari</title>
+<style>body{margin:0;background:#dfe5ec;font:12px Arial;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;padding:6px}figure{margin:0;background:#fff;border-radius:6px;padding:4px;text-align:center}img{width:100%;display:block}</style>
+<script type="importmap">{"imports":{"three":"../../vendor/three/three.module.js"}}</script>
+<script type="module">
+import { gearShot, IOT_KEYS, buildGear, mountsOf } from '../../js/oxu/gear3d.js';
+const q = new URLSearchParams(location.search), L = [...['laptop','mini','miniw','printer','ipphone','phone','tv','tablet','smart','mcu','sbc','thing','ap:meraki','ap:lap','ap:ap','ap:apa','ap:apn'], ...IOT_KEYS.map(k => 'iot:' + k)];
+const err = []; for (const g of L.slice(+q.get('a') || 0, +q.get('b') || 99)) { try { const p = { id: g, g, on: g.startsWith('ap:') ? 'cwt' : g === 'ipphone' || g === 'phone' || g === 'tv' ? 'tw' : undefined }, f = document.createElement('figure'), i = new Image(); i.src = gearShot(p); const s = buildGear(g, mountsOf(p)[0]); let n = 0; s.group.traverse(o => { if (o.isMesh) n++; }); f.append(i, `${g}  ${s.size.toArray().map(x => x.toFixed(2)).join('×')}  m${n}`); document.body.append(f); } catch (e) { err.push(g + ': ' + e.message); } await new Promise(r => setTimeout(r)); }
+document.title = err.length ? err.join('; ') : 'tayyor ' + L.length;
+</script>

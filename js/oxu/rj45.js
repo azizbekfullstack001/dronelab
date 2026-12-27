@@ -37,3 +37,15 @@ export function makeRJ45(color, console = false) {
   grp.userData.tail = 0.037;   // kabel shu nuqtadan chiqadi
   return grp;
 }
+// Boshqa ulagichlar: telefon (RJ11), koaksial (F), serial (V.35/DB-60), USB va IoT simlari. Yo'nalishi RJ45 dagidek: −Z uchi, +Z kabel tomoni.
+const steel = new THREE.MeshStandardMaterial({ color: 0xc9cfd6, metalness: 0.85, roughness: 0.3 }), brass = new THREE.MeshStandardMaterial({ color: 0xb9975b, metalness: 0.85, roughness: 0.32 });
+export function makePlug(type, color) {
+  if (type === 'phone') { const g = makeRJ45(color); g.children.forEach(o => { o.scale.x *= 0.72; o.position.x *= 0.72; }); return g; }
+  if (!['coax', 'dce', 'dte', 'usb', 'iot', 'octal'].includes(type)) return makeRJ45(color, type === 'console');
+  const g = new THREE.Group(), add = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; g.add(o); }, boot = bootM(color), H = Math.PI / 2;
+  if (type === 'coax') { add(new THREE.CylinderGeometry(0.0062, 0.0062, 0.012, 6), steel, 0, 0, -0.002, H); add(new THREE.CylinderGeometry(0.0046, 0.0046, 0.016, 18), brass, 0, 0, 0.012, H); add(new THREE.CylinderGeometry(0.0006, 0.0006, 0.008, 8), brass, 0, 0, -0.011, H); add(new THREE.CylinderGeometry(0.0038, 0.0044, 0.016, 14), boot, 0, 0, 0.027, H); }
+  else if (type === 'usb') { add(new THREE.BoxGeometry(0.0118, 0.0044, 0.018), steel, 0, 0, -0.002); add(new THREE.BoxGeometry(0.0156, 0.0078, 0.026), boot, 0, 0, 0.02); }
+  else if (type === 'iot') { [0xdc2626, 0x111827, 0xf59e0b].forEach((c, i) => { const m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }); add(new THREE.BoxGeometry(0.0027, 0.0027, 0.014), m, (i - 1) * 0.003, 0, 0.004); add(new THREE.CylinderGeometry(0.0004, 0.0004, 0.008, 6), brass, (i - 1) * 0.003, 0, -0.006, H); }); add(new THREE.BoxGeometry(0.0096, 0.0034, 0.024), boot, 0, 0, 0.023); }
+  else { add(new THREE.BoxGeometry(0.03, 0.0085, 0.01), steel, 0, 0, -0.004); add(new THREE.BoxGeometry(0.036, 0.0125, 0.026), boot, 0, 0, 0.014); for (const x of [-0.0195, 0.0195]) add(new THREE.CylinderGeometry(0.0019, 0.0019, 0.03, 10), steel, x, 0, 0.004, H); add(new THREE.CylinderGeometry(0.004, 0.0056, 0.012, 12), boot, 0, 0, 0.032, H); }
+  g.userData.tail = 0.037; return g;
+}

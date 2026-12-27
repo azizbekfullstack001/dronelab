@@ -153,3 +153,32 @@ html.dark:not(.owndark) :is(.coinpops, .auth-chip .coin, .frow .av) { filter: in
 @media (max-width: 860px) { .auth-chip .cn { padding-left: 6px; } .auth-chip.float .cn { display: none; } .coinpops { top: 56px; } }
 
 html.dark:not(.owndark) .amodal { background: rgba(236, 240, 248, .74); } html.dark:not(.owndark) :is(.abox, .room-pop) { box-shadow: 0 0 0 1px #b9c4dc; } html.dark:not(.owndark) :is(.amodal, .room-pop, .auth-chip, .room-btn, .prefs) { --s-paper: #dbe2f1; --s-card: #e8edf8; --s-soft: #ccd5ea; --s-line: #b9c4dc; }
+/* Netlify bepul tarifda sahifaning pastki o'ng burchagiga o'z belgisini qo'yadi (197x64): o'z tugmalarimiz undan chaproqda yoki yuqoriroqda turadi */
+@media (min-width: 861px) and (pointer: fine) { body.has-3d:not(.touch):has(#nl-badge-frame) .auth-chip.float { right: 202px; } body.has-3d:not(.touch):has(#nl-badge-frame) .room-btn.float { right: calc(var(--chipw, 118px) + 214px); } body.has-3d:not(.touch):has(#nl-badge-frame) .prefs.float { right: calc(var(--chipw, 118px) + 344px); } }
+.vpad.oxu-pad:is(body:has(#nl-badge-frame) *) { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
+body:has(#nl-badge-frame) .pt-pal .pal-items::after { content: ""; flex: 0 0 200px; }
+@media (max-width: 860px), (max-height: 520px) {
+  body:has(#nl-badge-frame) :is(#mis .ls-foot, #gwin .dwin, .bd-ov, .pp-ov, #mod .ct-l, #mod .ct-f) { padding-bottom: 70px; }
+  body:has(#nl-badge-frame) #map3 .m3-b { padding-bottom: 72px; }
+}
+@media (max-width: 759px) { body:has(#nl-badge-frame) #map3:not(.open) .m3-p { transform: translateY(calc(100% - 188px)); } }
+@media (max-height: 520px) and (orientation: landscape) { body:has(#nl-badge-frame) #map3 .m3-z { bottom: 66px; } }
+@media (max-width: 860px) and (orientation: portrait) {
+  body:has(#nl-badge-frame) :is(.app, .vapp) { height: calc(100dvh - 62px); }
+  body:has(#nl-badge-frame) .capp { height: calc(100dvh - 120px - env(safe-area-inset-bottom, 0px)); }
+  body:has(#nl-badge-frame) :is(#mbar, .palette, .inspector) { bottom: 62px; }
+}
+@media (max-width: 1100px) and (max-height: 520px) and (orientation: landscape) { body:has(#nl-badge-frame) #mbar { padding-right: 200px; } body:has(#nl-badge-frame) .app .stepper { margin-right: 200px; } }
+@media (min-width: 861px) and (min-height: 521px) {
+  body:has(#nl-badge-frame) #mod .dlg { max-height: calc(100dvh - 136px); } body:has(#nl-badge-frame) #gwin .dwin { max-height: calc(100dvh - 136px); }
+  body:has(#nl-badge-frame) #map3 .m3-z { bottom: 72px; }
+}
+body:has(#nl-badge-frame) :is(.bld-ov, .asm-ov, .cv-ov) { padding-bottom: 68px; }
+@media (max-width: 860px), (max-height: 520px) { body:has(#nl-badge-frame) .cm-ov .cm-c { bottom: 66px; } }
+@media (min-width: 861px) { body:has(#nl-badge-frame) #os .os-task { padding-right: 200px; } }
+@media (max-width: 860px) {  body:has(#nl-badge-frame) #mod .dlg .body { padding-bottom: 70px; } }
+@media (max-width: 860px), (max-height: 520px) {
+  body:has(#os.on) :is(.auth-chip, .room-btn, .prefs).float { display: none; }
+  #os .os-task :is(.clk, .srch) { display: none; } #os .os-task { gap: 2px; padding-left: 6px; } #os .os-task .app { min-width: 0; flex: 0 1 40px; } #os .os-task .ex { white-space: nowrap; flex: none; min-height: 36px; }
+  body:has(#nl-badge-frame) #os .os-task { bottom: 62px; padding-right: 10px; } body:has(#nl-badge-frame) #os .os-desk { bottom: 110px; } body:has(#nl-badge-frame) #os { background: #14182a; }
+}

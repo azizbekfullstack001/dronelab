@@ -352,7 +352,7 @@ Shkafga qarab «Konsol»ni bosing|Look at the rack and tap “Console”|Пос�
 E ni bosing|Press E|Нажмите E
 «Ishlatish»ni bosing|Tap “Use”|Нажмите «Использовать»
 Server xonangiz ishlayapti|Your server room is running|Ваша серверная работает
-Yangi qurilma qo'shing yoki 8-mashg'ulotda topshiriqni bajaring|Add another device or do the task in lesson 8|Добавьте устройство или выполните задание урока 8
+Yangi qurilma qo'shing yoki mashg'ulotdagi topshiriqni bajaring|Add another device or do the lesson task|Добавьте устройство или выполните задание урока
 Yo'riqnomani yig'ish|Collapse the guide|Свернуть подсказку
 Server xonasini noldan quring|Build a server room from scratch|Постройте серверную с нуля
 Tanlang · o'rnating · ulang · sozlang|Choose · mount · connect · configure|Выберите · установите · подключите · настройте

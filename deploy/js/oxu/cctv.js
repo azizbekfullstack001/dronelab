@@ -8,6 +8,7 @@ import { nic, isOn, ping, ip2n, validIp, validMask, shortIf } from '../net/engin
 import { el, toast } from '../common/ui.js';
 import { sfx } from '../common/audio.js';
 import { COARSE } from './quality.js';
+import { ic } from './icons.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), W0 = 640, H0 = 360, CAP = COARSE ? 500 : 1500;
 const two = n => String(n).padStart(2, '0'), stamp = t => { const d = new Date(t); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`; };
@@ -85,7 +86,7 @@ export function setupCCTV(ctx) {
   function tick(dt) {
     clock += dt; chk += dt; const cs = cams();
     if (chk > 0.25) { chk = 0; for (const s of cs) { const q = live.get(s.w.name); if (!q || net.time - q.t > (q.ok ? 8 : 2)) { probe(s); break; } } }
-    if (ui && ui.views && ui.views.length) { const q = ui.views[turn++ % ui.views.length]; if (q.cv.isConnected) { const e = isOn(dev(q.s)) ? q.need && !okRec(q.s) ? lv(q.s).why || 'Ulanmoqda…' : '' : why(q.s); if (e) { if (q.last !== e) { blank(q.cv, q.s, e); q.last = e; } } else { shoot(q.s, q.cv); q.last = ''; ui.shots = (ui.shots || 0) + 1; } } return; }
+    if (ui && ui.views && ui.views.length) { const q = ui.views[turn++ % ui.views.length]; if (q.cv.isConnected) { const e = isOn(dev(q.s)) ? q.need && !okRec(q.s) ? lv(q.s).why || 'Ulanmoqda…' : '' : why(q.s); if (e) { if (q.last !== e) { blank(q.cv, q.s, e); q.last = e; } } else { shoot(q.s, q.cv); q.last = ''; ui.shots = (ui.shots || 0) + 1; } } if (turn % 3) return; }        // oyna ochiq bo'lsa ham yozuv to'xtamaydi
     if (!db) return; for (const s of cs) {
       if (!okRec(s) || s.w.on === 0) continue; let j = job.get(s.id); if (!j) job.set(s.id, j = { next: 0, look: 0, mot: false }); if (clock < j.look) continue; j.look = clock + 0.7; j.mot = motion(s);
       if (!j.mot && (s.w.mode === 'motion' || clock < j.next)) continue; j.next = clock + (COARSE ? 8 : 5); const m = j.mot, w0 = s.w; shoot(s, recCv); recCv.toBlob(b => { if (b && db && s.w === w0) store(s, b, m); }, 'image/jpeg', 0.62); return;
@@ -118,9 +119,9 @@ export function setupCCTV(ctx) {
   function openCenter(rec, from) {
     const list = recs(); let R = rec || list.find(r => camsOf(r).length) || list[0], tab = 'live', one = null, link = from ? '' : 'ok', tok = 0; if (!R) return toast("Yozuv qurilmasi yo'q: do'kondan NVR yoki server oling", 'warn');
     const pick = el('select', { 'aria-label': 'Yozuv qurilmasi', class: 'notr', onchange: () => { R = net.byName(pick.value); one = null; go(); } }, ...list.map(r => el('option', { value: r.name }, r.name))), tabs = el('div', { class: 'cv-t' }), u = shell('Videokuzatuv', false, [pick, tabs]); pick.value = R.name; if (rec) pick.disabled = true;
-    const T = { live: ['Jonli', liveTab], arx: ['Arxiv', arxTab], dev: ['Kameralar', devTab], disk: ['Yozuv va disk', diskTab] };
+    const T = { live: ['Jonli', liveTab, 'video'], arx: ['Arxiv', arxTab, 'archive'], dev: ['Kameralar', devTab, 'camera'], disk: ['Yozuv va disk', diskTab, 'disk'] };
     function go() { if (from) { const my = ++tok, ip = ipOf(R).ip; link = ''; if (!ip) link = `${R.name} da IP manzil yo'q`; else if (!nic(from).ip) link = "Bu kompyuterda IP manzil yo'q"; else ping(from, ip, { count: 2, onDone: r => { if (my !== tok || !ui || ui !== u) return; link = r.some(x => x.type === 'reply') ? 'ok' : `${ip} javob bermadi: kabel, IP manzil yoki VLAN ni tekshiring`; draw(); } }); } draw(); }
-    function draw() { clearInterval(u.iv); u.views = []; tabs.replaceChildren(...Object.entries(T).map(([k, [n]]) => el('button', { type: 'button', class: k === tab ? 'on' : '', onclick: () => { tab = k; one = null; draw(); } }, n))); u.body.replaceChildren(); if (link !== 'ok') return u.body.append(el('p', {}, link ? `${R.name} ga ulanib bo'lmadi. ${link}` : `${R.name} ga ulanmoqda…`)); T[tab][1](); }
+    function draw() { clearInterval(u.iv); u.views = []; tabs.replaceChildren(...Object.entries(T).map(([k, [n, , i]]) => el('button', { type: 'button', class: k === tab ? 'on' : '', onclick: () => { tab = k; one = null; draw(); } }, ic(i, 18), el('span', {}, n)))); u.body.replaceChildren(); if (link !== 'ok') return u.body.append(el('p', {}, link ? `${R.name} ga ulanib bo'lmadi. ${link}` : `${R.name} ga ulanmoqda…`)); T[tab][1](); }
     const none = () => u.body.append(el('p', {}, `${R.name} ga hali kamera biriktirilmagan.`), el('p', {}, "Kamerani o'rnating, PoE portga ulang va sozlash oynasida yozuv qurilmasi sifatida shu qurilmani tanlang."), el('button', { class: 'cv-btn', type: 'button', onclick: () => { tab = 'dev'; draw(); } }, "Kameralar ro'yxati"));
     function liveTab() {
       const cs = camsOf(R); if (!cs.length) return none(); const sh = one ? [one] : cs, g = el('div', { class: 'cv-g' + (sh.length === 1 ? ' one' : '') }); for (const s of sh) { const cv = canvas(); u.views.push({ s, cv, need: 1 }); g.append(el('button', { class: 'cv-tile', type: 'button', 'aria-label': s.w.name, onclick: () => { if (cs.length < 2) return; one = one ? null : s; draw(); } }, cv)); } u.body.append(g);

@@ -6,7 +6,8 @@
 // Har qavatda xonalar orqasida yo'lak (z −7.7…−4.7), uning sharqiy uchida zinapoya xonasi (x 9.2…13.2).
 // Zinapoya: har qavatdan yuqoriga sharqiy marsh (E), pastga g'arbiy marsh (W), o'rtada maydoncha (y + 1.8).
 import * as THREE from 'three';
-import { hqCanvas, HQ, ANISO, windowView } from './quality.js';
+import { hqCanvas, HQ, ANISO } from './quality.js';
+import { buildWindow } from './window.js';
 import { drawLines } from './textfit.js';
 import { loadGLBScene } from '../vrlab/glb.js';
 
@@ -104,7 +105,7 @@ function worldUV(geo, k = 1) {
 }
 
 export function buildBuilding(scene, world) {
-  const colliders = world.colliders, walls = [], lintels = [], levels = { '-1': new THREE.Group(), 0: new THREE.Group(), 1: new THREE.Group() }, stairG = new THREE.Group();
+  const colliders = world.colliders, walls = [], boards = [], lintels = [], levels = { '-1': new THREE.Group(), 0: new THREE.Group(), 1: new THREE.Group() }, stairG = new THREE.Group();
   for (const k in levels) { levels[k].name = 'level' + k; scene.add(levels[k]); } scene.add(stairG);
   const coll = (x0, z0, x1, z1, r) => colliders.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), ...r });
 
@@ -119,7 +120,7 @@ export function buildBuilding(scene, world) {
   const nosingM = new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.8 }), railM = new THREE.MeshStandardMaterial({ color: 0xc5cbd3, metalness: 0.85, roughness: 0.25 }), metalM = new THREE.MeshStandardMaterial({ color: 0xb8bec7, metalness: 0.7, roughness: 0.35 });
   const frM = new THREE.MeshStandardMaterial({ color: 0x5b3b22, roughness: 0.5 });
   const doorM = world.doorM || new THREE.MeshStandardMaterial({ color: 0x9a6640, roughness: 0.6 });
-  const skyM = new THREE.MeshBasicMaterial({ color: 0xcfd8e2 }), frameM = new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.4 }), lampM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const lampM = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const sign = (lines, w, h, opt = {}) => new THREE.MeshStandardMaterial({ map: canvasTex(Math.round(w * 800), Math.round(h * 800), (g, W, Hh) => {
     g.fillStyle = opt.bg || NAVY; g.fillRect(0, 0, W, Hh); if (opt.border !== false) { g.strokeStyle = opt.fg || '#fff'; const q = Math.min(20, Hh * 0.1); g.lineWidth = q / 2; g.strokeRect(q, q, W - q * 2, Hh - q * 2); }
     g.fillStyle = opt.fg || '#fff'; drawLines(g, W, Hh, lines.map(([t, sz, wt, fam]) => [t, sz * 2, wt, fam]), { pad: opt.border !== false ? 0.09 : 0.05, py: opt.border !== false ? Math.min(20, Hh * 0.1) * 1.75 : 0 });      // matn to'liq sig'adi
@@ -150,8 +151,7 @@ export function buildBuilding(scene, world) {
   }
   const dado = (g, L, x0, z0, x1, z1, nx, nz) => { const len = Math.hypot(x1 - x0, z1 - z0); if (len < 0.05) return; const ry = Math.atan2(nx, nz), cx = (x0 + x1) / 2 + nx * 0.105, cz = (z0 + z1) / 2 + nz * 0.105; plane(len, 0.9, dadoM, g, cx, BASE(L) + 0.45, cz, ry); plane(len, 0.04, stripM, g, cx + nx * 0.002, BASE(L) + 0.92, cz + nz * 0.002, ry); };
   const dadoZ = (g, L, z, x0, x1, nz, doors = []) => { let a = x0; for (const d of [...doors].sort((p, q) => p.x - q.x)) { if (d.x + d.w / 2 < x0 || d.x - d.w / 2 > x1) continue; dado(g, L, a, z, d.x - d.w / 2 - 0.1, z, 0, nz); a = d.x + d.w / 2 + 0.1; } dado(g, L, a, z, x1, z, 0, nz); };
-  const windowAt = (g, x, y, z, ry, w = 1.8) => { windowView(plane(w, 1.5, skyM, g, x, y, z, ry), Math.round(x * 3 + z + y * 2), w, 1.5); const c = Math.cos(ry), s = Math.sin(ry), off = 0.03; const fx = x + s * off, fz = z + c * off;
-    const fr = new THREE.Group(); fr.position.set(fx, y, fz); fr.rotation.y = ry; g.add(fr); for (const [bw, bh, px, py] of [[w + 0.1, 0.07, 0, -0.75], [w + 0.1, 0.07, 0, 0.75], [0.06, 1.55, 0, 0], [0.07, 1.55, -w / 2 - 0.03, 0], [0.07, 1.55, w / 2 + 0.03, 0]]) box(bw, bh, 0.06, frameM, fr, px, py, 0); box(w + 0.2, 0.04, 0.22, frameM, fr, 0, -0.79, 0.08); };
+  const windowAt = (g, x, y, z, ry, w = 1.8) => buildWindow(g, x, y, z, ry, w);
   const lamps = (g, y, list) => { const geo = new THREE.PlaneGeometry(1.1, 0.6); for (const [x, z, rz] of list) { const p = new THREE.Mesh(geo, lampM); p.position.set(x, y - 0.01, z); p.rotation.set(Math.PI / 2, 0, rz || 0); g.add(p); } };
   const plaque = (g, L, lines, x, z, ry, w = 0.62, h = 0.36) => plane(w, h, sign(lines, w, h), g, x, BASE(L) + 1.75, z, ry);
 
@@ -171,7 +171,7 @@ export function buildBuilding(scene, world) {
     dadoZ(g, L, -4.7, HALL.x0, SW.x0 - 0.1, -1, backDoors(L));
     // jihozlar: o'rindiq, o'simlik, axlat qutisi, soat, o't o'chirgich, signalizatsiya, kamera
     prop(g, 'potted_plant_04', -11.55, y, -7.3, 0.4, 1.6); prop(g, 'potted_plant_04', 7.9, y, -7.35, 1.2, 1.6);
-    prop(g, 'wall_clock', -1.0, y + 2.45, HALL.z0 + 0.03, 0, 1.0);
+    prop(g, 'wall_clock', -2.15, y + 2.3, HALL.z0 + 0.03, 0, 1.0);
     prop(g, 'korean_fire_extinguisher_01', 8.55, y + 0.0, -4.95, Math.PI, 1.0);
     prop(g, 'fire_alarm', 8.55, y + 1.45, -4.71, Math.PI, 1.0);
     coll(-11.9, -7.7, -11.2, -7.0, yr(L)); coll(7.6, -7.7, 8.2, -7.05, yr(L)); coll(8.3, -5.2, 8.8, -4.72, yr(L));
@@ -213,7 +213,7 @@ export function buildBuilding(scene, world) {
     lamps(g, y + CEIL, [[-10, -2], [-10, 2], [-6.5, -2], [-6.5, 2], [-3, -2], [-3, 2], [2.4, -2], [2.4, 2], [6.6, -2], [6.6, 2]]);
     // sinf: doska va o'qituvchi stoli; yo'lakda o'rindiq
     const board = canvasTex(1600, 700, (c, w, h) => { c.fillStyle = '#fbfbfb'; c.fillRect(0, 0, w, h); noise(c, w, h, 0.03, 6000); c.fillStyle = '#1d4ed8'; c.font = '600 46px Segoe Print, Comic Sans MS, cursive'; c.fillText(L < 0 ? 'Mavzu: Qavatlararo LAN' : 'Mavzu: Bino tarmog\'i — VLAN va uplink', 60, 84); c.fillStyle = '#111827'; c.font = '32px Segoe Print, Comic Sans MS, cursive'; (L < 0 ? ['1) Switchni devor shkafiga o\'rnating', '2) Kompyuterlarni switchga ulang', '3) Uplink: zinapoya → server xonasi SW2', '4) IP: 192.168.10.0 /24', '5) ping 192.168.10.10 (Server0)'] : ['1) Switch → devor shkafi (12U)', '2) PC ↔ switch: to\'g\'ri kabel', '3) Switch ↔ SW2: kesishgan yoki auto', '4) VLAN 10 — talabalar', '5) ping Server0']).forEach((t, i) => c.fillText(t, 60, 160 + i * 56)); });
-    plane(3.6, 1.5, new THREE.MeshStandardMaterial({ map: board, roughness: 0.25 }), g, -12 + 0.12, y + 1.65, -1.2, Math.PI / 2); box(0.05, 1.6, 3.7, metalM, g, -12 + 0.09, y + 1.65, -1.2);
+    plane(3.6, 1.5, new THREE.MeshStandardMaterial({ map: board, roughness: 0.25 }), g, -12 + 0.12, y + 1.65, -1.2, Math.PI / 2); box(0.05, 1.6, 3.7, metalM, g, -12 + 0.09, y + 1.65, -1.2); boards.push({ id: L < 0 ? 'wb-114' : 'wb-314', label: 'Marker doskasi', kind: 'white', w: 3.6, h: 1.5, pos: new THREE.Vector3(-11.88, y + 1.65, -1.2), ry: Math.PI / 2, off: 0.003, src: () => board.image });
     // (314: proyektor ekrani o'rnida aqlli doska — decor.js)
     prop(g, 'potted_plant_04', -11.5, y, 4.0, 0.2, 1.5); prop(g, 'potted_plant_04', 8.5, y, 4.0, 0.9, 1.5); coll(-11.85, 3.7, -11.15, 4.35, yr(L)); coll(8.15, 3.7, 8.85, 4.35, yr(L));
     prop(g, 'wall_clock', -6.0, y + 2.5, -4.5 + 0.13, 0, 1.0); prop(g, 'wall_clock', 6.0, y + 2.5, -4.5 + 0.13, 0, 1.0);
@@ -292,5 +292,5 @@ export function buildBuilding(scene, world) {
   // ---- har bir qavatda yo'lak oxiridan zinapoyaga ochilgan eshik ramkasi ----
   for (const L of LEVELS) doorFrame(levels[L], 'x', SW.x0 + 0.08, -6.93, 1.44, BASE(L), 0);
 
-  return { onFlight, snapTread, tables, levels, stairG, walls, lintels, groundAt, levelOf, stairWay, walkable, STAIR_DOOR, FH, LEVELS, LEVEL_NAME, RISER, prop, sign };
+  return { boards, onFlight, snapTread, tables, levels, stairG, walls, lintels, groundAt, levelOf, stairWay, walkable, STAIR_DOOR, FH, LEVELS, LEVEL_NAME, RISER, prop, sign };
 }

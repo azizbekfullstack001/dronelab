@@ -13,13 +13,14 @@ html.dark:not(.owndark) ::selection { background: #7a5200; }
 #langSel { display: none !important; }
 @media print { html.dark:not(.owndark) { filter: none; } }
 /* asli qorong'i bo'lgan paneller: tun rejimida ham qorong'i qoladi */
-html.dark:not(.owndark) .top, html.dark:not(.owndark) #mis > header { filter: invert(1) hue-rotate(180deg); }
+html.dark:not(.owndark) :is(.top, #mis > header, #misOpen, .ls-cmd) { filter: invert(1) hue-rotate(180deg); }
 /* server xonasi: qorong'i va rasmli bo'laklar asl rangida (ichidagi rasm ikki marta teskarilanmaydi) */
 /* oyna orti: teskarilangach ham qorong'i qolsin */
-html.dark:not(.owndark) :is(.bld-ov, .cr3-ov, .asm-ov, .cv-ov) { background: rgba(214,221,242,.74); }
-html.dark:not(.owndark) :is(.asm-btn:not(.sec), .asm-cab i, .bg-hud, #gps, #hold, .bld-belt, .bld-h, .bld-item .pic, .bld-rack, .bld-stage, .tj, .cv-h, .wz) { filter: invert(1) hue-rotate(180deg); }
+html.dark:not(.owndark) :is(.bld-ov, .cr3-ov, .asm-ov, .cv-ov, .ask-ov) { background: rgba(214,221,242,.74); }
+html.dark:not(.owndark) :is(.asm-btn:not(.sec), .asm-cab i, .bg-hud, #gps, #hold, .bld-belt, .bld-h, .bld-item .pic, .bld-rack, .bld-stage, .tj, .cv-h, .wz, .cm-h, .cm-t, .cm-cut svg) { filter: invert(1) hue-rotate(180deg); }
 html.dark:not(.owndark) :is(.bld-belt, .bld-item .pic, .bld-rack, .bld-stage) img, html.dark:not(.owndark) .asm-view canvas { filter: none; }
 /* qurilma panellari (haqiqiy rasm) */
+html.dark:not(.owndark) .pp-ov { filter: invert(1) hue-rotate(180deg); } html.dark:not(.owndark) .pp-ov svg.devart { filter: none; }
 html.dark:not(.owndark) svg.devart { filter: invert(1) hue-rotate(180deg); }
 html.dark:not(.owndark) :is(.dv-out, .dv-tv, .dv-thing > div) { filter: invert(1) hue-rotate(180deg); }
 /* kabel simlari rangi: rang — topshiriqning o'zi, tungi rejimda ham asl holida qoladi */

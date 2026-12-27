@@ -13,24 +13,34 @@ const PIN = 0xe5352b, WAY = 0x2f7bff;
 // ---------- qaysi qism qayerda bajariladi ----------
 // Natija: [{ dev | item, act }] — bir nechta bo'lsa, ularni istalgan tartibda (jamoada — bo'lishib) bajarish mumkin
 const dev = (n, act) => ({ dev: n, act });
-const wired = (n, a) => { const d = n.byName(a), l = d && nic(d) && nic(d).link; return !!(l && n.cableOk(l)); };
-const hasIp = (n, a, ip) => { const i = nic(n.byName(a)); return !!i && i.ip === ip && i.mask === '255.255.255.0'; };
+export const wired = (n, a) => { const d = n.byName(a), l = d && nic(d) && nic(d).link; return !!(l && n.cableOk(l)); };
+export const hasIp = (n, a, ip) => { const i = nic(n.byName(a)); return !!i && i.ip === ip && i.mask === '255.255.255.0'; };
 // kabel: avval stend, so'ng birinchi, so'ng ikkinchi qurilma
-const cable = (type, a, b) => (n, H) => {
+const cable = (type, a, b) => Object.assign((n, H) => {
   if (!H || H.type !== type) return [{ item: 'box', near: a, act: { straight: "To'g'ri (ko'k) kabelni oling", cross: "Kesishgan (to'q sariq) kabelni oling", console: 'Konsol (havorang) kabelni oling' }[type] }];
   const at = H.A && H.A.dev && H.A.dev.name; return at === a ? [dev(b, 'Kabelning ikkinchi uchini ulang')] : at === b ? [dev(a, 'Kabelning ikkinchi uchini ulang')] : [dev(a, 'Kabelning bir uchini ulang')];
-};
-const many = (list, done, act) => n => { const r = list.filter(x => !done(n, x)); return (r.length ? r : list).map(x => dev(x, act)); };
-const both = (type, pcs, sw) => (n, H) => { const r = pcs.filter(p => !wired(n, p)); if (!r.length) return [dev(sw, 'Kabel portini tekshiring')]; if (!H || H.type !== type || !H.A) return !H || H.type !== type ? cable(type, r[0], sw)(n, H) : r.map(p => dev(p, 'Kabelning bir uchini ulang')); return H.A.dev.name === sw ? r.map(p => dev(p, 'Kabelning ikkinchi uchini ulang')) : [dev(sw, 'Kabelning ikkinchi uchini ulang')]; };
+}, { m: { kind: 'cable', type, a, b } });            // m — mashg'ulot panelidagi mayda qadamlar uchun (microsteps.js)
+const many = (list, done, act, ip) => Object.assign(n => { const r = list.filter(x => !done(n, x)); return (r.length ? r : list).map(x => dev(x, act)); }, { m: { kind: 'ip', list, ip } });
+const both = (type, pcs, sw) => Object.assign((n, H) => { const r = pcs.filter(p => !wired(n, p)); if (!r.length) return [dev(sw, 'Kabel portini tekshiring')]; if (!H || H.type !== type || !H.A) return !H || H.type !== type ? cable(type, r[0], sw)(n, H) : r.map(p => dev(p, 'Kabelning bir uchini ulang')); return H.A.dev.name === sw ? r.map(p => dev(p, 'Kabelning ikkinchi uchini ulang')) : [dev(sw, 'Kabelning ikkinchi uchini ulang')]; }, { m: { kind: 'both', type, pcs, sw } });
 const con = (pc, sw) => n => { const p = n.byName(pc).rs232, l = p && p.link, q = l && (l.a === p ? l.b : l.a); return [q && q.dev.name === sw && n.cableOk(l) ? dev(pc, 'PuTTY da buyruqlarni yozing') : dev(sw, 'Konsolni oching')]; };
-const slots = (n, pre) => ((n.extra.build || {}).slots || []).filter(x => !pre || x.name.startsWith(pre)), inv = n => ((n.extra.build || {}).inv || []);
-const wl = n => n.extra.wall || {}, myCam = n => { const w = (wl(n).items || []).find(x => /^cam/.test(x.pid) && !x.s); return w && w.name; }, poeSw = n => { const s = slots(n).find(x => { const d = n.byName(x.name); return d && d.poe && d.type === 'switch'; }); return s && s.name; };
-const cabSw = n => { const s = slots(n, 'SW').find(x => x.r === 'cab114' && x.secured); return s && s.name; };
+export const slots = (n, pre) => ((n.extra.build || {}).slots || []).filter(x => !pre || x.name.startsWith(pre)), inv = n => ((n.extra.build || {}).inv || []);
+export const wl = n => n.extra.wall || {}, myCamW = n => (wl(n).items || []).find(x => /^cam/.test(x.pid) && !x.s && n.byName(x.name)), myCam = n => { const w = myCamW(n); return w && w.name; };
+// quvvat beradigan qurilma: PoE kommutator, u bo'lmasa injektor
+export const poeSw = n => { const L = slots(n).map(x => [x, n.byName(x.name)]).filter(([x, d]) => d && x.secured !== false), s = L.find(([, d]) => d.poe && d.type === 'switch') || L.find(([, d]) => d.sku === 'PoE Injector'); return s && s[0].name; };
+export const POE = /^(sg105pp|s3560|s3650|s9200|s9300|poeinj)$/, needTools = (n, ids) => ids.some(t => !((n.extra.build || {}).belt || []).includes(t));
+// bo'sh kamera joyi: zinapoyaga yaqini birinchi (narvon va 215-xona yonida)
+export const freeSpot = n => ['h2b', 'h2a', 'c214a', 'c214b'].find(id => !(wl(n).items || []).some(w => w.id === id)) || 'h2b';
+// narvon qayerda: 'home' — joyida, 'hand' — qo'lda, aks holda kamera joyi (id)
+export const ladAt = n => (wl(n).lad || []).find(x => x && x !== 'home' && x !== 'hand' && !(wl(n).items || []).some(w => w.id === x)), ladHand = n => (wl(n).lad || []).includes('hand');
+const TOOLBOX = [{ item: 'toolbox', act: 'Ombur va shurupovyortni oling' }], lvOf = id => ({ 1: 'narvon1', 2: 'narvon2', 3: 'narvon3' }[(/\d/.exec(id || '') || ['2'])[0]] || 'narvon2');
+// kamera oldida narvon turibdimi: kabel va burchak uchun kerak
+const ladToCam = n => { const w = myCamW(n), lad = wl(n).lad || []; if (!w || lad.includes(w.id)) return null; return ladHand(n) ? [{ item: 'w-' + w.id, act: "Narvonni kamera ostiga qo'ying" }] : [{ item: w.at ? 'narvon' + (w.at[0] + 2) : lvOf(w.id), act: 'Narvonni oling' }]; };
+export const cabSw = n => { const s = slots(n, 'SW').find(x => x.r === 'cab114' && x.secured); return s && s.name; };
 const IP = "IP manzilni kiriting", PING = 'Ping yuboring', RACK = [{ item: 'rack3', act: 'Shkafda ishlang' }], SHOP = [{ item: 'shop', act: "Do'kondan tanlang" }], BENCH = [{ item: 'bench', act: "Serverni yig'ing" }];
 const own = { build: true };         // server xonasini qurish: joyni qurish yo'riqnomasining o'zi aytadi
 export const ROUTE = {
   L1: [cable('cross', 'PC1', 'PC2'), cable('cross', 'PC1', 'PC2'), cable('cross', 'PC2', 'PC1'), [dev('PC1', IP)], [dev('PC2', IP)], [dev('PC1', PING)]],
-  L2: [cable('straight', 'PC1', 'SW1'), cable('straight', 'PC2', 'SW1'), both('straight', ['PC3', 'PC4'], 'SW1'), many(['PC1', 'PC2', 'PC3', 'PC4'], (n, p) => hasIp(n, p, '192.168.10.1' + p[2]), IP), [dev('PC1', PING)], [dev('PC4', PING)]],
+  L2: [cable('straight', 'PC1', 'SW1'), cable('straight', 'PC2', 'SW1'), both('straight', ['PC3', 'PC4'], 'SW1'), many(['PC1', 'PC2', 'PC3', 'PC4'], (n, p) => hasIp(n, p, '192.168.10.1' + p[2]), IP, p => '192.168.10.1' + p[2]), [dev('PC1', PING)], [dev('PC4', PING)]],
   LSW: [[dev('PC1', PING)], [dev('SW1', 'Konsolni oching')], ...Array(6).fill(con('Oqituvchi-PC', 'SW1')), [dev('PC1', PING)], con('Oqituvchi-PC', 'SW1')],
   L3: [[dev('PC1', 'Xabar yuboring')], [dev('PC2', 'Xabarga javob yozing')], [dev('PC3', 'Fayl yuboring')]],
   L4: [cable('cross', 'SW1', 'SW2'), cable('straight', 'Server0', 'SW2'), [dev('Server0', IP)], [dev('PC1', PING)], [dev('PC1', 'Fayl yuboring')]],
@@ -38,11 +48,11 @@ export const ROUTE = {
   L6: [con('Oqituvchi-PC', 'SW1'), cable('console', 'Admin-PC', 'SW2'), con('Admin-PC', 'SW2'), [dev('Admin-PC', IP)], [dev('Admin-PC', PING)], [dev('Admin-PC', 'Xabar yuboring')]],
   L7: [own, own, own, own, RACK, RACK, RACK],
   L9: [SHOP, (n, H, c) => c.carrying || slots(n, 'SW').some(x => x.r === 'cab114') ? [{ item: 'cab114', act: 'Kommutatorni shkafga mahkamlang' }] : inv(n).some(i => /^s\d/.test(i.pid || '')) ? [{ item: 'shop', act: 'Stoldagi qutidan kommutatorni oling' }] : SHOP,
-    (n, H) => both('straight', ['PC11', 'PC12'], cabSw(n) || 'SW1')(n, H), (n, H) => cable('cross', cabSw(n) || 'SW1', 'SW2')(n, H), many(['PC11', 'PC12'], (n, p) => hasIp(n, p, '192.168.10.1' + p.slice(2)), IP), [dev('PC11', PING)]],
+    (n, H) => both('straight', ['PC11', 'PC12'], cabSw(n) || 'SW1')(n, H), (n, H) => cable('cross', cabSw(n) || 'SW1', 'SW2')(n, H), many(['PC11', 'PC12'], (n, p) => hasIp(n, p, '192.168.10.1' + p.slice(2)), IP, p => '192.168.10.1' + p.slice(2)), [dev('PC11', PING)]],
   L8: [...Array(6).fill(BENCH), (n, H, c) => c.carrying || slots(n).some(x => /^own/.test(x.pid || '')) ? [{ item: 'rack3', act: 'Serverni shkafga mahkamlang' }] : inv(n).some(i => /^own/.test(i.pid || '')) ? [{ item: 'shop', act: 'Stoldan serverni oling' }] : BENCH],
-  L10: [SHOP, (n, H, c) => { const lad = wl(n).lad || [], at = lad.find(x => x && x !== 'home' && x !== 'hand' && !(wl(n).items || []).some(w => w.id === x)); return c.carrying ? [{ item: 'w-' + (at || 'h2a'), act: "Narvonga chiqib, kamerani o'rnating" }] : lad.includes('hand') ? [{ item: 'w-h2a', act: "Narvonni kamera ostiga qo'ying" }] : at ? [{ item: 'shop', act: 'Stoldan kamerani oling' }] : [{ item: 'narvon2', act: 'Narvonni oling' }]; },
-    (n, H, c) => c.carrying ? [{ item: 'rack3', act: 'Kommutatorni shkafga mahkamlang' }] : poeSw(n) ? cable('straight', poeSw(n), 'SW2')(n, H) : inv(n).some(i => /poe|inj|3560|3650|9200|9300/i.test(i.pid || '')) ? [{ item: 'shop', act: 'Stoldagi qutidan kommutatorni oling' }] : SHOP,
-    (n, H) => cable('straight', poeSw(n) || 'SW2', myCam(n) || 'CAM215')(n, H), (n) => [dev(myCam(n) || 'CAM215', 'Kamerani sozlang')], (n) => [dev(myCam(n) || 'CAM215', 'Yozuv qurilmasini tanlang')], [{ item: 'rack2', act: 'Serverda arxivni oching' }]]
+  L10: [SHOP, (n, H, c) => { const at = ladAt(n); return ladHand(n) ? [{ item: 'w-' + freeSpot(n), act: "Narvonni kamera ostiga qo'ying" }] : c.carrying ? [at ? { item: 'w-' + at, act: "Narvonga chiqib, kamerani o'rnating" } : { item: 'narvon2', act: 'Narvonni oling' }] : needTools(n, ['pliers', 'drill']) ? TOOLBOX : at ? [{ item: 'shop', act: 'Stoldan kamerani oling' }] : [{ item: 'narvon2', act: 'Narvonni oling' }]; },
+    (n, H, c) => c.carrying ? [{ item: 'rack3', act: 'Kommutatorni shkafga mahkamlang' }] : poeSw(n) ? cable('straight', poeSw(n), 'SW2')(n, H) : inv(n).some(i => POE.test(i.pid || '')) ? [{ item: 'shop', act: 'Stoldagi qutidan kommutatorni oling' }] : SHOP,
+    (n, H, c) => !H && !c.carrying && ladToCam(n) || cable('straight', poeSw(n) || 'SW2', myCam(n) || 'CAM215')(n, H), (n) => [dev(myCam(n) || 'CAM215', 'Kamerani sozlang')], (n) => [dev(myCam(n) || 'CAM215', 'Yozuv qurilmasini tanlang')], [{ item: 'rack2', act: 'Serverda arxivni oching' }]]
 };
 export const itemOf = (items, name) => items.find(i => i.dev && i.dev.name === name) || items.find(i => i.kind === 'rack' && (i.devs || []).includes(name)) || null;
 
@@ -54,7 +64,7 @@ const CSS = `
 #gps.new { animation: gp-in .55s cubic-bezier(.2,.8,.2,1); } @keyframes gp-in { 0% { transform: translate(-50%, -14px); opacity: 0; } 100% { transform: translate(-50%, 0); opacity: 1; } }
 #gps.off { padding: 0; background: none; box-shadow: none; } #gps.off .gp-t, #gps.off .gp-d { display: none; } #gps.off button { width: 40px; height: 40px; border-radius: 50%; background: rgba(18,28,62,.93); }
 body:has(.bg-hud.on) #gps { display: none; } body:has(#gps.on:not(.off)) :is(.toasts, #toast, .coinpops) { top: 150px; }
-@media (max-width: 860px), (pointer: coarse) { #gps { top: 112px; left: calc(50% + 74px); max-width: min(440px, calc(100vw - 168px)); gap: 9px; padding: 7px 8px; } #gps b { font-size: 13.5px; } #gps span { font-size: 12px; } #gps .gp-d, #gps .gp-d svg { width: 34px; height: 34px; } }
+@media (max-width: 860px), (pointer: coarse) { #gps { top: 112px; left: calc(50% - 7px); max-width: min(440px, calc(100vw - 320px)); gap: 9px; padding: 7px 8px; } #gps b { font-size: 13.5px; } #gps span { font-size: 12px; } #gps .gp-d, #gps .gp-d svg { width: 34px; height: 34px; } }
 @media (max-width: 620px) and (orientation: portrait) { #gps { top: 268px; left: 50%; width: calc(100vw - 20px); max-width: none; } #gps .gp-t { flex: 1; } body:has(#gps.on:not(.off)) :is(.toasts, #toast, .coinpops) { top: 344px; } #gps.off { top: 268px; left: 34px; width: auto; } }
 @media (max-height: 520px) and (orientation: landscape) { body:has(#gps.on:not(.off)) :is(.toasts, #toast, .coinpops) { top: 124px; } #gps { top: 54px; left: 46%; max-width: min(380px, calc(100vw - 430px)); } }
 @media (prefers-reduced-motion: reduce) { #gps.new { animation: none; } }`;
@@ -135,5 +145,5 @@ export function createWaypoint(ctx) {
     // yozuvdagi strelka: yo'lning keyingi nuqtasiga, qarash yo'nalishiga nisbatan
     if (pts && !near) { let q = pts[pts.length - 1], a = 0; for (let i = 1; i < pts.length; i++) { a += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); if (a > 1.6) { q = pts[i]; break; } } const d = V(); ctx.camera.getWorldDirection(d); const ang = Math.atan2(q.x - p.x, -(q.z - p.z)) - Math.atan2(d.x, -d.z); needle.setAttribute('transform', `rotate(${(ang * 180 / Math.PI).toFixed(1)} 21 21)`); }
   }
-  return { ctx, update, resolve, route: { get: () => dest, set(d) { dest = d; key = ''; tick = 9; }, clear() { dest = null; key = ''; tick = 9; } }, get target() { return tgt; }, get path() { return pts; }, get length() { return len; }, get on() { return on; }, set on(v) { on = v; tick = 9; }, mark, trail, root };
+  return { ctx, update, resolve, place: placeName, route: { get: () => dest, set(d) { dest = d; key = ''; tick = 9; }, clear() { dest = null; key = ''; tick = 9; } }, get target() { return tgt; }, get path() { return pts; }, get length() { return len; }, get on() { return on; }, set on(v) { on = v; tick = 9; }, mark, trail, root };
 }

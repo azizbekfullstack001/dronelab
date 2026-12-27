@@ -181,7 +181,7 @@ function asaArt(d, net) {
 }
 function boxArt(d, net, opt = {}) {
   const ports = [...d.ifaces.values()].filter(p => p.kind !== 'radio'), n = ports.length, W = Math.max(380, 160 + n * 52), H = 140, A = mk(W, H), on = isOn(d);
-  if (opt.cloud) { A.add(`<path d="M120 120a40 40 0 0 1-4-80a60 60 0 0 1 112-22a48 48 0 0 1 60 40a34 34 0 0 1-6 62z" fill="${A.g('c', [[0, '#bfdbfe'], [1, '#60a5fa']])}" stroke="#1d4ed8" stroke-width="2" ${A.sh}/>${T(190, 74, 'Cloud-PT (ISP / WAN)', 12, '#1e3a8a', 700, 'middle')}`); ports.forEach((p, i) => port(A, net, p, 30 + i * 46, 118 - 10, shortIf(p.name), '#1e3a8a', false)); return A.done(); }
+  if (opt.cloud) { A.add(`<rect width="${W}" height="${H}" rx="8" fill="#e6edf7"/><path transform="translate(0 14) scale(1 .86)" d="M120 120a40 40 0 0 1-4-80a60 60 0 0 1 112-22a48 48 0 0 1 60 40a34 34 0 0 1-6 62z" fill="${A.g('c', [[0, '#bfdbfe'], [1, '#60a5fa']])}" stroke="#1d4ed8" stroke-width="2" ${A.sh}/>${T(190, 74, 'Cloud-PT (ISP / WAN)', 12, '#1e3a8a', 700, 'middle')}`); ports.forEach((p, i) => port(A, net, p, 30 + i * 46, 118 - 10, shortIf(p.name), '#1e3a8a', false)); return A.done(); }
   A.add(`<rect x="10" y="20" width="${W - 20}" height="${H - 40}" rx="8" fill="${A.g('b', [[0, opt.c1 || '#e5e7eb'], [1, opt.c2 || '#9ca3af']])}" stroke="#4b5563" stroke-width="1.5" ${A.sh}/>`);
   A.add(T(26, 44, d.model, 12, opt.tc || '#111827', 700) + T(26, 60, opt.sub || '', 9, opt.tc || '#374151'));
   ports.forEach((p, i) => port(A, net, p, 130 + i * 52, 70, shortIf(p.name), opt.tc || '#111827', true));
@@ -273,7 +273,9 @@ const RK = {
   1941: ['#3a4048', '#1c2025', 'CISCO', '1941'], 2901: ['#3a4048', '#1c2025', 'CISCO', '2901'], 2911: ['#3a4048', '#1c2025', 'CISCO', '2911'], 2811: ['#4d565f', '#2b3138', 'CISCO', '2811'],
   3650: ['#4a5058', '#262a30', 'CISCO', 'Catalyst 3650-24PS'], '2950T': ['#5b6b72', '#36434a', 'CISCO', 'Catalyst 2950T-24'], IE2000: ['#5a6068', '#2d3238', 'CISCO', 'IE 2000'], 5506: ['#3b4047', '#1d2024', 'CISCO', 'ASA 5506-X'],
   WRT300N: ['#23272e', '#0f1215', 'LINKSYS', 'WRT300N'], SG105E: ['#3b4656', '#20262f', 'tp-link', 'TL-SG105E'], SG105PP: ['#3b4656', '#20262f', 'tp-link', 'TL-SG105PP-M2'], 'PoE Injector': ['#f7f8fa', '#d9dde3', 'tp-link', 'PoE150S'],
-  'Media Converter': ['#e8ebef', '#c3c9d1', 'SNR', 'CVT-1000B'], NVR: ['#2c333d', '#12161b', 'HIKVISION', 'DS-7608NI-Q2']
+  'Media Converter': ['#e8ebef', '#c3c9d1', 'SNR', 'CVT-1000B'],
+  '819IOX': ['#4d565f', '#2b3138', 'CISCO', '819 IOX'], '819HGW': ['#4d565f', '#2b3138', 'CISCO', '819HGW'], 829: ['#4a5058', '#262a30', 'CISCO', 'IR829'], 1240: ['#5a6068', '#2d3238', 'CISCO', 'CGR 1240'], 1841: ['#4d565f', '#2b3138', 'CISCO', '1841'], '2620XM': ['#5b6b72', '#36434a', 'CISCO', '2620XM'], '2621XM': ['#5b6b72', '#36434a', 'CISCO', '2621XM'],
+  '2950-24': ['#5b6b72', '#36434a', 'CISCO', 'Catalyst 2950-24'], 'PT-Router': ['#35506b', '#1a2938', 'PT', 'Router-PT'], 'PT-Empty': ['#35506b', '#1a2938', 'PT', 'Router-PT'], 'PT-Switch': ['#2f5d57', '#17302d', 'PT', 'Switch-PT'], 'PT-Empty-S': ['#2f5d57', '#17302d', 'PT', 'Switch-PT'], WLC: ['#3a4656', '#171c24', 'PT', 'WLC-PT'], 2504: ['#e8ebef', '#c3c9d1', 'CISCO', '2504 WLC'], 'Meraki Server': ['#e8ebef', '#c3c9d1', 'Meraki', 'Server'], NVR: ['#2c333d', '#12161b', 'HIKVISION', 'DS-7608NI-Q2']
 };
 function rackArt(d, net) {
   const [u, w] = d.ex.rk, [c1, c2, brand, name] = RK[d.sku], ears = w > 0.44, W = Math.round(1000 * w / 0.4826), H = Math.round(92 * u), A = mk(W, H), on = isOn(d), light = /^#[def]/.test(c1), tc = light ? '#1d2530' : '#eef2f7', sc = light ? '#5a6675' : '#9aa6b5';

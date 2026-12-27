@@ -4,9 +4,10 @@ import { hqCanvas, HQ, ANISO } from './quality.js';
 import { Network } from '../net/engine.js';
 import { deviceArt } from '../net/devart.js';
 import { frontOf, PANELS, faceSize } from '../net/panels.js';
-import { chassis, apBody } from './devices.js';
+import { chassis, apBody, mountUnit } from './devices.js';
 import { model } from './serverroom.js';
 import { wallMesh, wallShot } from './wallart.js';
+import { buildGear, gearShot, mountsOf } from './gear3d.js';
 import { crimperHeld, CRIMP_IMG } from './crimp3d.js';
 
 // ---------------- asboblar ----------------
@@ -49,13 +50,14 @@ const DECOR_SVG = {
   ups: () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 88" width="480" height="88"><rect width="480" height="88" rx="3" fill="#111827"/>${Array.from({ length: 30 }, (_, i) => `<rect x="${30 + i * 9}" y="12" width="4" height="64" fill="#030712"/>`).join('')}<rect x="320" y="18" width="120" height="40" rx="3" fill="#0b2a1c" stroke="#374151"/><text x="380" y="44" font-size="16" fill="#4ade80" text-anchor="middle" font-family="Consolas, monospace">230V 100%</text><circle cx="340" cy="70" r="5" fill="#22c55e"/><circle cx="360" cy="70" r="5" fill="#f59e0b"/><rect x="390" y="64" width="40" height="12" rx="3" fill="#374151"/><text x="380" y="84" font-size="7" fill="#9ca3af" text-anchor="middle" font-family="Arial">UPS 1500VA · LINE-INTERACTIVE</text></svg>`
 };
 export function productImage(p) {
+  if (p.fit === 'free' && p.g !== 'box') return gearShot(p);
   if (p.pic) return `img/panels/${p.pic}.webp`;
   if (p.panel) return frontOf(p.panel);
   if (cache.has(p.id)) return cache.get(p.id);
   let url;
   if (p.decor) url = svgUrl(DECOR_SVG[p.decor]());
   else {
-    if (p.fit) { const u = wallShot(p); if (u) { cache.set(p.id, u); return u; } }
+    if (p.fit && p.fit !== 'free') { const u = wallShot(p); if (u) { cache.set(p.id, u); return u; } }
     const d = tmpNet.add(p.type, 0, 0, 'X' + p.id, p.sku); if (!p.fit) d.ex.rk = [p.u, p.w || 0.4826]; if (p.tb) d.ex.hdd = p.tb; const svg = deviceArt(d, tmpNet);
     if (!svg.getAttribute('width')) { const vb = svg.getAttribute('viewBox').split(' ').map(Number); svg.setAttribute('width', vb[2]); svg.setAttribute('height', vb[3]); }
     svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
@@ -70,8 +72,14 @@ export function nicMesh() {
   add(B(0.085, 0.06, 0.0016), M(0x0f7a3a, 0.1, 0.55), 0.045, 0, 0); add(B(0.012, 0.012, 0.002), dk, 0.03, 0.008, 0.0015); add(B(0.028, 0.008, 0.0017), au, 0.06, -0.033, 0); add(B(0.0012, 0.12, 0.018), M(0xc3c9d0, 0.85, 0.3), 0, 0, 0);
   for (const y of [0.016, -0.012]) { add(new THREE.CylinderGeometry(0.0045, 0.0045, 0.022, 12), dk, -0.012, y, 0, 0, Math.PI / 2); add(new THREE.CylinderGeometry(0.004, 0.0055, 0.1, 12), dk, -0.024, y + (y > 0 ? 0.05 : -0.05), 0, 0, y > 0 ? 0 : Math.PI); } return g;
 }
+export const boxCol = p => ({ snif: 0x16202e, cloud: 0x9db4cc, cloude: 0x9db4cc, homegw: 0xe5e9ee, dsl: 0xdfe4ea, cable: 0xdfe4ea, voip: 0xdfe4ea, split: 0xb9a15a }[p.id] || 0x3a4552);
+const boxDev = p => tmpNet.add(p.type, 0, 0, 'X' + p.id, p.sku);
+const boxHs = new Map();
+export function boxH(p) { if (!boxHs.has(p.id)) { const d = boxDev(p), vb = deviceArt(d, tmpNet).getAttribute('viewBox').split(' ').map(Number); tmpNet.remove(d); boxHs.set(p.id, p.w * vb[3] / vb[2]); } return boxHs.get(p.id); }
 export function carriedMesh(p) {
   if (p.nic) { const g = new THREE.Group(), n = nicMesh(); n.scale.setScalar(1.5); g.add(n); return g; }
+  if (p.fit === 'free' && p.g !== 'box') { const g = new THREE.Group(), q = buildGear(p.g, mountsOf(p)[0]), c = q.box.getCenter(new THREE.Vector3()); q.group.position.copy(c).negate(); g.add(q.group); return g; }
+  if (p.fit === 'free') { const g = new THREE.Group(), d = boxDev(p), u = mountUnit(g, d, tmpNet, p.w, p.depth, boxCol(p)); u.group.position.z = p.depth / 2; tmpNet.remove(d); return g; }
   if (p.fit) { const g = new THREE.Group(), m = wallMesh(p); m.position.z = p.depth / 2; g.add(m); return g; }
   if (!p.panel) {       // old paneli chizilgan jihoz: o'z o'lchamidagi quti
     const w = p.w || 0.4826, h = p.u * 0.0444, d = Math.min(0.42, p.depth), g = new THREE.Group(), t = new THREE.TextureLoader().load(productImage(p)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO;

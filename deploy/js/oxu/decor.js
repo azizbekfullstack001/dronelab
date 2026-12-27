@@ -96,7 +96,9 @@ export function buildDecor(scene, bld, world, net) {
   const black = new THREE.MeshStandardMaterial({ color: 0x0b0d10, metalness: 0.6, roughness: 0.35 }), alu = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.85, roughness: 0.3 });
   const add = (parent, m, x, y, z) => { m.position.set(x, y, z); parent.add(m); return m; };
   // ekran: ingichka ramka, ekran (o'z nuri bilan), devor ushlagichi; ry — ekran qaragan tomon
-  function display(parent, tex, w, h, pos, ry, { board = false } = {}) {
+  const surfaces = [];                // yozib-chizsa bo'ladigan ekranlar (boards.js): src() — hozir ko'rinib turgan tasvir
+  function display(parent, tex, w, h, pos, ry, { board = false, id, label, src } = {}) {
+    if (id) surfaces.push({ id, label, kind: board ? 'smart' : 'tv', w, h, pos, ry, off: 0.0386, src: src || (() => tex.isMaterial ? tex.uniforms.a.value && tex.uniforms.a.value.image : tex.image) });
     const g = new THREE.Group(); g.position.copy(pos); g.rotation.y = ry; parent.add(g);
     add(g, new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, h + 0.04, 0.035), board ? new THREE.MeshStandardMaterial({ color: 0x2b2f36, metalness: 0.5, roughness: 0.4 }) : black), 0, 0, 0.018);
     add(g, new THREE.Mesh(new THREE.PlaneGeometry(w, h), tex.isMaterial ? tex : new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })), 0, 0, 0.0362);
@@ -124,18 +126,18 @@ export function buildDecor(scene, bld, world, net) {
   for (const L of [-1, 0, 1]) {
     const m = slidePlayer(L, (L + 1) * 2), lv = bld.levels[L], y = BASE(L);
     // yo'lak: xonalar orqa devoridagi TV
-    display(lv, m, 1.3, 0.73, V(-4.3, y + 1.62, -4.72), Math.PI);
-    if (L !== 0) display(lv, m, 1.1, 0.62, V(8.88, y + 1.85, -1.2), -Math.PI / 2);             // 115/315 ofis
+    display(lv, m, 1.3, 0.73, V(-4.3, y + 1.62, -4.72), Math.PI, { id: `tv-h${L + 2}`, label: "Yo'lakdagi smart TV" });
+    if (L !== 0) display(lv, m, 1.1, 0.62, V(8.88, y + 1.85, -1.2), -Math.PI / 2, { id: `tv-${L < 0 ? 115 : 315}`, label: 'Smart TV' });             // 115/315 ofis
   }
   // ---- 215: NOC monitoringi (ikki ekran) ----
   { const S = canvasTex(1280, 720); let fr = 0, fps = 0, t0 = performance.now(); const tx = net.transmit.bind(net); net.transmit = (p, f) => { fr++; return tx(p, f); };
     screens.push({ level: 0, z: 'B', every: 1, tex: S.t, draw: now => { const dt = (now - t0) / 1000; if (dt > 1) { fps = fps * 0.5 + (fr / dt) * 0.5; fr = 0; t0 = now; } drawNOC(S.g, 1280, 720, net, fps); } });
-    display(bld.levels[0], S.t, 1.25, 0.7, V(5.55, 1.75, -4.47), 0); }
-  display(bld.levels[0], slidePlayer(0, 1), 1.25, 0.7, V(6.9, 1.75, -4.47), 0);
+    display(bld.levels[0], S.t, 1.25, 0.7, V(5.55, 1.75, -4.47), 0, { id: 'tv-noc', label: 'Monitoring ekrani' }); }
+  display(bld.levels[0], slidePlayer(0, 1), 1.25, 0.7, V(6.9, 1.75, -4.47), 0, { id: 'tv-215', label: 'Smart TV' });
   // ---- aqlli doskalar: 214, 114, 314. Sxema faqat tarmoq o'zgarganda chiziladi, yurayotgan paketlar — alohida nuqtalar ----
   const boards = [], dotG = new THREE.CircleGeometry(0.013, 14), dotM = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), mtx = new THREE.Matrix4(), C1 = new THREE.Color(0x22c55e), C2 = new THREE.Color(0xf59e0b);
   for (const [L, pos] of [[0, V(-11.86, 1.55, 1.15)], [-1, V(-11.86, 1.55 - FH, 2.3)], [1, V(-11.86, 1.55 + FH, 2.3)]]) {
-    const S = canvasTex(1600, 900), g = display(bld.levels[L], S.t, 2.4, 1.35, pos, Math.PI / 2, { board: true }), dots = new THREE.InstancedMesh(dotG, dotM, 60); dots.count = 0; dots.frustumCulled = false; dots.position.z = 0.038; g.add(dots); g.userData.st = 0;
+    const S = canvasTex(1600, 900), g = display(bld.levels[L], S.t, 2.4, 1.35, pos, Math.PI / 2, { board: true, id: `sb-${[114, 214, 314][L + 1]}`, label: 'Aqlli doska' }), dots = new THREE.InstancedMesh(dotG, dotM, 60); dots.count = 0; dots.frustumCulled = false; dots.position.z = 0.038; g.add(dots); g.userData.st = 0;
     boards.push({ level: L, S, dots, edges: [], sig: '' });
   }
   const boardSig = () => net.links.map(l => `${l.a.dev.name}${l.a.name}${l.b.dev.name}${l.b.name}${net.cableOk(l) ? 1 : 0}`).join() + JSON.stringify((net.extra.build || {}).slots || []) + lang();
@@ -162,6 +164,7 @@ export function buildDecor(scene, bld, world, net) {
   // ---- har kadrda: faqat ko'rinib turgan bo'lakdagi ekranlar. vis(qavat, bo'lak) — zones.js ----
   let slow = 0, ahead = 0;
   return {
+    surfaces,
     update(dt, level, vis = () => true) {
       uTime.value += dt;
       for (const p of players) {
