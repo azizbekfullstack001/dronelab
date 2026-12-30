@@ -9,6 +9,8 @@ const ZH = [-12.5, 9.6, -8.1, -4.55], ZA = [-12.5, 0.05, -4.65, 4.9];
 const ZONES = L => L === 0 ? { H: ZH, A: ZA, M: [-0.05, 3.05, -4.65, 4.9], B: [2.95, 9.6, -4.65, 4.9] } : { H: ZH, A: ZA, B: [-0.05, 9.6, -4.65, 4.9] };
 export const zoneAt = (x, z, L = 0) => x > 9.28 ? 'S' : z < -4.6 ? 'H' : x < 0 ? 'A' : L === 0 && x < 3 ? 'M' : 'B';
 
+// birlashtirilgan bezaklar qimirlamaydi: joylashuvi bir marta hisoblanadi
+const still = g => { g.updateMatrixWorld(true); g.traverse(o => { o.matrixAutoUpdate = false; }); const f = g.updateMatrixWorld; g.updateMatrixWorld = function (force) { if (force) f.call(this, true); }; };
 export function buildZones(scene, bld, doors, renderer) {
   const G = {}, bb = new THREE.Box3(), fr = new THREE.Frustum(), pm = new THREE.Matrix4(); scene.updateMatrixWorld(true);
   for (const L of LEVELS) {
@@ -38,8 +40,13 @@ export function buildZones(scene, bld, doors, renderer) {
       bld.stairG.visible = stair; endW.visible = stair || /H/.test(s); if (stair) s += 'S'; if (s === sig) return false; sig = s; return true;
     },
     get sig() { return sig; },
+    // bir qavatning hamma bo'lagini vaqtincha ko'rsatadi; qaytargan funksiya avvalgi holatga qaytaradi
+    showAll(L) { const was = Object.values(G[L]).map(g => [g, g.visible]); for (const [g] of was) g.visible = true; return () => { for (const [g, v] of was) g.visible = v; }; },
+    // ko'rinmayotgan qavat va xonalar uchun har kadrda hisob-kitob qilinmaydi
+    hot: true,
+    prune() { const Z = this; let n = 0; const seldom = (g, i) => { const f = g.updateMatrixWorld; g.updateMatrixWorld = function (force) { if (force || (this.visible && (Z.hot || (n + i) % 4 === 0 || !this._on))) f.call(this, force); this._on = this.visible; }; }; const lazy = g => { const f = g.updateMatrixWorld; g.updateMatrixWorld = function (force) { if (this.visible || force) f.call(this, force); }; }; for (const L of LEVELS) { lazy(bld.levels[L]); Object.values(G[L]).forEach(seldom); } lazy(bld.stairG); const sc = scene.updateMatrixWorld; scene.updateMatrixWorld = function (f) { n++; sc.call(this, f); }; },
     on: (L, k) => G[L][k].visible && bld.levels[L].visible,
     // qo'zg'almas bezaklar (userData.st) har bo'lakda material bo'yicha birlashtiriladi
-    bake() { for (const L of LEVELS) for (const k in G[L]) { const z = G[L][k], st = z.children.filter(o => o.userData.st); if (st.length < 2) continue; const g = new THREE.Group(); z.add(g); for (const o of st) g.add(o); bakeStatic(g); } { const st = bld.stairG.children.filter(o => o.userData.st), g = new THREE.Group(); bld.stairG.add(g); for (const o of st) g.add(o); bakeStatic(g); } for (const L of LEVELS) { const st = bld.levels[L].children.filter(o => o.userData.st), g = new THREE.Group(); bld.levels[L].add(g); for (const o of st) g.add(o); bakeStatic(g); } renderer.shadowMap.needsUpdate = true; }
+    bake() { for (const L of LEVELS) for (const k in G[L]) { const z = G[L][k], st = z.children.filter(o => o.userData.st); if (st.length < 2) continue; const g = new THREE.Group(); z.add(g); for (const o of st) g.add(o); bakeStatic(g); still(g); } { const st = bld.stairG.children.filter(o => o.userData.st), g = new THREE.Group(); bld.stairG.add(g); for (const o of st) g.add(o); bakeStatic(g); still(g); } for (const L of LEVELS) { const st = bld.levels[L].children.filter(o => o.userData.st), g = new THREE.Group(); bld.levels[L].add(g); for (const o of st) g.add(o); bakeStatic(g); still(g); } renderer.shadowMap.needsUpdate = true; }
   };
 }

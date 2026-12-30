@@ -6,7 +6,6 @@ import * as THREE from 'three';
 const clear = new THREE.MeshStandardMaterial({ color: 0xeaf4ff, transparent: true, opacity: 0.42, roughness: 0.06, metalness: 0, depthWrite: false });
 const gold = new THREE.MeshStandardMaterial({ color: 0xd4a72c, metalness: 0.9, roughness: 0.25 });
 const T568B = [0xf7d6b8, 0xf97316, 0xd9f2d0, 0x2563eb, 0xd6e4ff, 0x16a34a, 0xe8d6c8, 0x7c4a1e];   // oq-to'q sariq, to'q sariq, oq-yashil, ko'k, oq-ko'k, yashil, oq-jigarrang, jigarrang
-const wireM = T568B.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }));
 const bootCache = new Map();
 const bootM = col => { if (!bootCache.has(col)) bootCache.set(col, new THREE.MeshStandardMaterial({ color: col, roughness: 0.55, transparent: true, opacity: 0.96 })); return bootCache.get(col); };
 const G = {};
@@ -21,19 +20,27 @@ function geo() {
   G.rib = new THREE.TorusGeometry(0.0057, 0.0006, 6, 16);
   return G;
 }
-export function makeRJ45(color, console = false) {
-  const g = geo(), grp = new THREE.Group();
-  const body = new THREE.Mesh(g.body, clear); body.position.z = 0.0005; body.renderOrder = 2; grp.add(body);
-  for (let i = 0; i < 8; i++) {
-    const x = -0.00445 + i * 0.00127;
-    const p = new THREE.Mesh(g.pin, gold); p.position.set(x, 0.0034, -0.0072); grp.add(p);
-    const w = new THREE.Mesh(g.wire, wireM[console ? 7 - i : i]); w.position.set(x, 0.0012, 0.002); grp.add(w);
+// bo'laklarni bitta geometriyaga yig'adi: [geometriya, matritsa, rang]
+function join(list) {
+  const pos = [], nor = [], col = [], c = new THREE.Color(), nm = new THREE.Matrix3(), v = new THREE.Vector3();
+  for (const [src, m, hex] of list) {
+    const q = src.index ? src.toNonIndexed() : src, P = q.attributes.position, N = q.attributes.normal; nm.getNormalMatrix(m); c.set(hex ?? 0xffffff);
+    for (let k = 0; k < P.count; k++) { v.fromBufferAttribute(P, k).applyMatrix4(m); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(N, k).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); col.push(c.r, c.g, c.b); }
+    if (q !== src) q.dispose();
   }
-  const latch = new THREE.Mesh(g.latch, clear); latch.position.set(0, -0.0052, 0.0015); latch.rotation.x = -0.22; grp.add(latch);
-  const neck = new THREE.Mesh(g.bootNeck, bootM(color)); neck.position.z = 0.0135; grp.add(neck);
-  const boot = new THREE.Mesh(g.boot, bootM(color)); boot.position.z = 0.026; grp.add(boot);
-  for (let k = 0; k < 3; k++) { const r = new THREE.Mesh(g.rib, bootM(color)); r.position.z = 0.02 + k * 0.006; r.scale.setScalar(1 - k * 0.12); grp.add(r); }
-  grp.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  const o = new THREE.BufferGeometry(); for (const [n, a] of [['position', pos], ['normal', nor], ['color', col]]) o.setAttribute(n, new THREE.Float32BufferAttribute(a, 3)); o.computeBoundingSphere(); return o;
+}
+const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.57 }), plugCache = new Map();
+// Bitta ulagich 23 bo'lakdan iborat edi va har kabelda ikkitadan bor: rangi bir xil ulagichlar uchta umumiy geometriyadan chiziladi
+export function makeRJ45(color, console = false) {
+  const key = color + (console ? 'c' : ''), at = (x, y, z, rx = 0, k = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, 0)), new THREE.Vector3(k, k, k));
+  if (!plugCache.has(key)) {
+    const g = geo(), pins = [], solid = [];
+    for (let i = 0; i < 8; i++) { const x = -0.00445 + i * 0.00127; pins.push([g.pin, at(x, 0.0034, -0.0072)]); solid.push([g.wire, at(x, 0.0012, 0.002), T568B[console ? 7 - i : i]]); }
+    solid.push([g.bootNeck, at(0, 0, 0.0135), color], [g.boot, at(0, 0, 0.026), color]); for (let k = 0; k < 3; k++) solid.push([g.rib, at(0, 0, 0.02 + k * 0.006, 0, 1 - k * 0.12), color]);
+    plugCache.set(key, [[join([[g.body, at(0, 0, 0.0005)], [g.latch, at(0, -0.0052, 0.0015, -0.22)]]), clear], [join(pins), gold], [join(solid), painted]]);
+  }
+  const grp = new THREE.Group(); for (const [g, m] of plugCache.get(key)) { const o = new THREE.Mesh(g, m); if (m === clear) o.renderOrder = 2; grp.add(o); }
   grp.userData.tail = 0.037;   // kabel shu nuqtadan chiqadi
   return grp;
 }

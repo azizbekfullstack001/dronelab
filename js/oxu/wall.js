@@ -8,8 +8,10 @@ import { bakeStatic } from './bake.js';
 import { outletMesh, emptyBox, cameraMesh, camBase, boosterMesh, ladderMesh, EXT_PORT, OUT_PORT, LADDER, rung } from './wallart.js';
 import { nic, isOn, poeFeed, passPeer, port as portOf, shortIf } from '../net/engine.js';
 import { openCamMount } from './cammount3d.js';
+import { createWallPath } from './wallpath.js';
 import { el, toast } from '../common/ui.js';
 import { sfx } from '../common/audio.js';
+import { svg as svgIc } from './icons.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const LM = 2;                 // o'quv masshtabi: xonadagi 1 m — haqiqiy binodagi 2 m (chegaralarni kichik binoda ham sinash uchun)
@@ -34,6 +36,9 @@ const CSS = `
 .wz .bld-hole { width: 52px; height: 52px; margin: -26px 0 0 -26px; background: rgba(245,183,31,.45); font: 800 17px Archivo, system-ui; color: #16224a; } .wz .bld-hole:disabled { background: none; color: transparent; }
 .wz-prog { display: flex; gap: 10px; margin-bottom: 14px; } .wz-prog div { flex: 1; border-top: 4px solid #d0d8ec; padding-top: 7px; font: 600 13px Archivo, system-ui; color: #55618a; } .wz-prog .ok { border-color: #2f9e6a; } .wz-prog .cur { border-color: #f5b71f; color: #16224a; }
 .wz-say { margin: 0 0 12px; font-size: 16px; font-weight: 700; }
+.wz-mod { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; max-width: 560px; margin: 0 0 18px; padding: 14px 12px 8px; border-radius: 12px; background: #dfe4ec; } .wz-mod span { display: grid; justify-items: center; gap: 6px; } .wz-mod i { width: 100%; height: 46px; border-radius: 6px; opacity: .22; border: 1px solid #8e98a7; box-sizing: border-box; } .wz-mod .in i { opacity: 1; } .wz-mod .now i { opacity: .5; outline: 3px solid #f5b71f; outline-offset: 2px; } .wz-mod b { font: 700 14px Archivo, system-ui; }
+.wz-pile { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 8px; max-width: 700px; margin-bottom: 14px; } .wz-pile button { display: flex; align-items: center; gap: 11px; min-height: 48px; padding: 6px 12px; border: 1px solid #c9d2e4; border-radius: 10px; background: #fff; color: #16224a; font: 650 14.5px Archivo, system-ui; text-align: left; cursor: pointer; } .wz-pile button:hover { border-color: #4096ff; } .wz-pile i { flex: none; width: 34px; height: 12px; border-radius: 6px; border: 1px solid #8e98a7; } .wz-pile.bad { animation: wz-sh .32s; } @keyframes wz-sh { 25% { translate: -7px 0; } 75% { translate: 7px 0; } } .wz-no { margin: 0 0 12px; color: #a32a20; font-weight: 600; }
+.wz-tst { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 16px; } .wz-tst > div { padding: 14px; border-radius: 12px; background: #1b2750; color: #fff; } .wz-tst b { display: block; margin-bottom: 10px; font: 650 14.5px Archivo, system-ui; } .wz-tst span { display: flex; gap: 6px; } .wz-tst i { display: grid; place-items: center; flex: 1; height: 30px; border-radius: 7px; background: #33427a; color: #a9b7e2; font: 700 13px Archivo, system-ui; font-style: normal; } .wz-tst i.on { background: #2fe08a; color: #06270f; }
 .wl { display: grid; gap: 10px; } .wl-r { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #d5dcec; border-radius: 10px; } .wl-r > div { flex: 1; min-width: 0; } .wl-r b { display: block; font-size: 15px; } .wl-r small { color: #55618a; font-size: 13px; line-height: 1.45; } .wl-r i { flex: none; width: 12px; height: 12px; border-radius: 50%; background: #aab4c8; } .wl-r i.g { background: #1fa35c; } .wl-r i.r { background: #d63b30; }
 `;
 
@@ -123,7 +128,7 @@ export function setupWall(ctx) {
   function wizard(title, steps, m, pic, done) {
     m.k ||= 0; m.c ||= [];
     const render = () => {
-      UI.setAgain(render); const S = steps[m.k], fit = S.tool, have = !fit || UI.need(fit, S.b), left = S.n - S.pos.slice(0, S.n).filter((_, i) => (m.c[i] || 0) >= 1).length;
+      UI.setAgain(render); const S = steps[m.k]; if (S.custom) { UI.show(UI.head(title, false), el('div', { class: 'bld-b' }, el('div', { class: 'wz-prog' }, ...steps.map((q, i) => el('div', { class: i < m.k ? 'ok' : i === m.k ? 'cur' : '' }, q.b))), S.custom(m, () => { m.k++; m.c = []; m.w = null; if (m.k >= steps.length) { sfx.success(); UI.close(); return done(); } render(); }), el('div', { class: 'bld-row', style: 'margin-top:16px' }, el('button', { class: 'bld-btn sec', type: 'button', onclick: () => UI.close() }, 'Keyinroq')))); return; } const fit = S.tool, have = !fit || UI.need(fit, S.b), left = S.n - S.pos.slice(0, S.n).filter((_, i) => (m.c[i] || 0) >= 1).length;
       const hit = i => { if (fit && !UI.need(fit, S.b)) return; const slow = S.turn && lab.tool === 'screwdriver'; m.c[i] = (m.c[i] || 0) + (slow ? 0.34 : 1); if (S.snd === 'drill') sfx.servo(0.35); else if (slow || S.snd === 'click') sfx.click(); else if (S.turn) sfx.servo(0.25); else sfx.snap(); if (S.pos.slice(0, S.n).every((_, j) => m.c[j] >= 1)) { m.k++; m.c = []; if (m.k >= steps.length) { sfx.success(); UI.close(); return done(); } } render(); };
       UI.show(UI.head(title, false), el('div', { class: 'bld-b' }, el('div', { class: 'wz-prog' }, ...steps.map((q, i) => el('div', { class: i < m.k ? 'ok' : i === m.k ? 'cur' : '' }, q.b))),
         el('div', { class: 'wz' }, svg(pic(m.k, m.c)), ...S.pos.slice(0, S.n).map(([x, y], i) => el('button', { type: 'button', class: 'bld-hole', style: `left:${x}%;top:${y}%`, 'aria-label': `${S.b} ${i + 1}`, disabled: (m.c[i] || 0) >= 1 || !have, onclick: () => hit(i) }, String(i + 1)))),
@@ -135,6 +140,16 @@ export function setupWall(ctx) {
   const svg = s => { const d = document.createElement('div'); d.innerHTML = s; return d.firstElementChild; };
   const SCR = (x, y, k) => k ? `<g transform="translate(${x} ${y}) rotate(${Math.round(k * 160)})"><circle r="9" fill="#c6ccd5" stroke="#6b7684" stroke-width="2"/><path d="M-5.5 0h11M0-5.5v11" stroke="#59636f" stroke-width="2.6"/></g>` : '';
   const WIRES = ['#f4b98a', '#f97316', '#b9e6b4', '#2563eb', '#b8cdfb', '#16a34a', '#d9b79b', '#7c4a1e'];
+  // devor ichidan chiqqan ikki kabel: qobig'i olinadi, simlar ochiladi
+  function stripPic(c) { let o = '<svg viewBox="0 0 640 330" role="img"><circle cx="320" cy="165" r="128" fill="#2a2f37" stroke="#d8792b" stroke-width="8"/>'; [250, 390].forEach((x, j) => { const cut = c[j] >= 1; o += `<path d="M${x + (j ? -46 : 46)} 262C${x + (j ? -20 : 20)} 250 ${x} 236 ${x} ${cut ? 200 : 120}" fill="none" stroke="#8fa3bd" stroke-width="30" stroke-linecap="round"/>`; if (cut) for (let i = 0; i < 8; i++) o += `<path d="M${x - 9 + i * 2.6} 196Q${x - 34 + i * 10} 160 ${x - 38 + i * 11} 112" fill="none" stroke="${WIRES[i]}" stroke-width="6" stroke-linecap="round"/>`; else o += `<path d="M${x - 17} 158h34" stroke="#ffb82e" stroke-width="4" stroke-dasharray="6 4"/>`; }); return o + '</svg>'; }
+  const WNAME = ['Oq-to\'q sariq', 'To\'q sariq', 'Oq-yashil', 'Ko\'k', 'Oq-ko\'k', 'Yashil', 'Oq-jigarrang', 'Jigarrang'], chip8 = i => `background:${i % 2 === 0 && i !== 4 || i === 4 ? `repeating-linear-gradient(135deg, #fff 0 5px, ${['#f97316', '', '#16a34a', '', '#2563eb', '', '#7c4a1e'][i]} 5px 9px)` : ['', '#f97316', '', '#2563eb', '', '#16a34a', '', '#7c4a1e'][i]}`;
+  // T568B tartibida simlarni modulga terish
+  function wires(m, next) {
+    m.w ||= { at: 0, pile: [3, 0, 6, 5, 1, 7, 4, 2] }; const box = el('div', { class: 'wz-w' }); const draw = bad => { const w = m.w; box.replaceChildren(el('p', { class: 'wz-say' }, w.at < 8 ? `${w.at + 1}-kontaktga: ${WNAME[w.at]} sim` : 'Hamma sim joyida'), el('div', { class: 'wz-mod' }, ...WNAME.map((n, i) => el('span', { class: i < w.at ? 'in' : i === w.at ? 'now' : '' }, el('i', { style: chip8(i) }), el('b', { class: 'notr' }, String(i + 1))))),
+      el('div', { class: 'wz-pile' + (bad ? ' bad' : '') }, ...w.pile.filter(i => i >= w.at).map(i => el('button', { type: 'button', onclick: () => { if (i !== w.at) { sfx.error(); return draw(1); } w.at++; sfx.snap(); draw(); } }, el('i', { style: chip8(i) }), el('span', {}, WNAME[i])))), bad ? el('p', { class: 'wz-no' }, "Bu simning kontakti boshqa. Moduldagi rangli belgiga qarang") : null, w.at >= 8 ? el('button', { type: 'button', class: 'bld-btn go', onclick: next }, 'Zarbli asbob bilan qisish') : null); }; draw(); return box;
+  }
+  // kabel tester: 1 dan 8 gacha chiroqlar ketma-ket yonadi
+  function tester(m, next) { const leds = [0, 1].map(() => WNAME.map((_, i) => el('i', { class: 'notr' }, String(i + 1)))), say = el('p', { class: 'wz-say' }, 'Tester ulandi: simlar tekshirilmoqda'), go = el('button', { type: 'button', class: 'bld-btn go', disabled: '', onclick: next }, 'Tayyor'); let k = 0; const t = setInterval(() => { if (!go.isConnected && k) return clearInterval(t); if (k < 8) { for (const r of leds) r[k].className = 'on notr'; sfx.click(); k++; } else { clearInterval(t); say.textContent = "8 ta simning hammasi to'g'ri ulangan"; go.disabled = false; sfx.success(); } }, 170); return el('div', { class: 'wz-w' }, say, el('div', { class: 'wz-tst' }, el('div', {}, el('b', {}, 'Rozetka tomoni'), el('span', {}, ...leds[0])), el('div', {}, el('b', {}, 'Patch-panel tomoni'), el('span', {}, ...leds[1]))), go); }
   function outPic(k, c) {
     const on = i => k > 0 || c[i] >= 1; let o = `<svg viewBox="0 0 640 330" role="img"><circle cx="320" cy="165" r="104" fill="#2a2f37" stroke="#d8792b" stroke-width="7"/>`;
     for (const j of [0, 1]) { const x = j ? 382 : 258; o += `<rect x="${x - 46}" y="112" width="92" height="106" rx="7" fill="${on(j) ? '#f1f3f6' : '#aeb7c4'}" stroke="#8e98a7" stroke-width="2"/><path d="M${x - 24} 138h48v44h-14v8h-20v-8h-14z" fill="#0d1116"/>`; for (let i = 0; i < 8; i++) o += `<path d="M${x - 38 + i * 11} ${on(j) ? 214 : 262}V${on(j) ? 200 : 236}" stroke="${WIRES[i]}" stroke-width="6" stroke-linecap="round"/>`; }
@@ -143,7 +158,7 @@ export function setupWall(ctx) {
   }
   function mountOut(s) {
     const p = lab.carrying; if (!p || p.fit !== 'out') return toast("Bu quti bo'sh: do'kondan devor rozetkasini oling", 'info');
-    s.m ||= {}; wizard(`Rozetkani o'rnatish: ${T2(s.room)}`, [{ b: 'Simlar', say: "Devordan chiqqan ikkita kabel uchini modullarga bosing (T568B rang tartibi).", tool: null, n: 2, pos: [[40.3, 62], [59.7, 62]] }, { b: 'Mexanizm', say: "Mexanizmni ikkita vint bilan qutiga torting.", tool: ['screwdriver', 'drill'], turn: 1, n: 2, pos: [[33.4, 50], [66.6, 50]] }, { b: 'Ramka', say: "Oq ramkani bosib joylashtiring.", tool: null, n: 1, pos: [[50, 50]] }], s.m, outPic, () => {
+    s.m ||= {}; wizard(`Rozetkani o'rnatish: ${T2(s.room)}`, [{ b: 'Qobiq', say: "Ikkala kabelning tashqi qobig'ini 3 sm kesib oling.", tool: ['pliers', 'crimper'], n: 2, pos: [[39, 47], [61, 47]] }, { b: 'Simlar', custom: wires }, { b: 'Mexanizm', say: "Mexanizmni ikkita vint bilan qutiga torting.", tool: ['screwdriver', 'drill'], turn: 1, n: 2, pos: [[33.4, 50], [66.6, 50]] }, { b: 'Ramka', say: "Oq ramkani bosib joylashtiring.", tool: null, n: 1, pos: [[50, 50]] }, { b: 'Sinov', custom: tester }], s.m, (k, c) => k === 0 ? stripPic(c) : outPic(k - 1, c), () => {
       if (!lab.consume('roz2')) return; delete s.m; put(s, { id: s.id, pid: 'roz2', name: 'ROZ-' + s.room + '-' + s.id.split('-')[1] }); toast(`Rozetka tayyor. Uning portlari server xonasidagi PP215 panelda ${line(s, 0)} va ${line(s, 1)} deb yozilgan`, 'ok', 5200); });
   }
   // liniya sinovi: qaysi port qayerga tushadi va kanal ishlayaptimi
@@ -151,7 +166,10 @@ export function setupWall(ctx) {
   function outInfo(s) {
     const d = s.it.dev, rows = [...d.ifaces.values()].map((p, i) => { const q = passPeer(p), a = p.link || q && q.link, l = p.link ? chan(p) : q && q.link ? chan(q) : null, far = q && q.link && (q.link.a === q ? q.link.b : q.link.a), near = p.link && (p.link.a === p ? p.link.b : p.link.a);
       return el('div', { class: 'wl-r' }, el('i', { class: l && l.up ? 'g' : a ? 'r' : '' }), el('div', {}, el('b', {}, `Liniya ${line(s, i)}`), el('small', {}, el('span', {}, `Xonada: ${near ? near.dev.name + ' ' + shortIf(near.name) : "bo'sh"}.`), ' ', el('span', {}, `PP215 panelda: ${far ? far.dev.name + ' ' + shortIf(far.name) : "bo'sh"}.`), ' ', el('span', {}, l && l.c ? `Umumiy uzunligi ${l.m} m, aloqa ${l.up ? 'bor' : "yo'q"}.` : far ? '' : `Ishlashi uchun 215-xonada PP215 ning ${line(s, i)} portini kommutatorga ulang.`)))); });
-    ctx.openModal(`${s.w.name}: liniyalar sinovi`, [el('div', { class: 'wl' }, ...rows), el('div', { style: 'margin-top:14px;display:flex;gap:8px;flex-wrap:wrap' }, el('button', { class: 'btn', onclick: () => { ctx.closeModal(); ctx.openPorts(s.it); } }, 'Portlarni ochish'), el('button', { class: 'btn ghost', onclick: () => { ctx.closeModal(); if (UI.need(['screwdriver', 'drill'], 'Rozetkani yechish')) take(s); } }, 'Rozetkani yechish'))]);
+    if ([...d.ifaces.values()].some(p => { const q = passPeer(p); return p.link && q && q.link && chan(p).up; })) { net.extra.lineOk = s.w.name; ctx.save(); }
+    const any2 = [...d.ifaces.values()].find(p => p.link) || [...d.ifaces.values()][0], q0 = passPeer(any2), far0 = q0 && q0.link && (q0.link.a === q0 ? q0.link.b : q0.link.a), near0 = any2.link && (any2.link.a === any2 ? any2.link.b : any2.link.a), L0 = line(s, [...d.ifaces.values()].indexOf(any2));
+    const way = [['pc', near0 ? near0.dev.name : 'Kompyuter', !!near0], ['outlet', L0, true], ['rack', 'PP215 ' + L0, true], ['switch', far0 ? far0.dev.name : 'SW2', !!far0]];
+    ctx.openModal(`${s.w.name}: liniyalar sinovi`, [el('div', { class: 'ch', style: 'margin:4px 0 18px' }, ...way.flatMap(([i, n, ok], j) => [j ? el('span', { class: 'ch-l' + (ok && way[j - 1][2] ? ' ok' : '') }) : null, el('span', { class: 'ch-n' + (ok ? ' ok' : ''), style: 'width:84px' }, el('i', { html: svgIc(i, 20) }), el('b', { class: 'notr' }, n))]).filter(Boolean)), el('div', { class: 'wl' }, ...rows), el('div', { style: 'margin-top:14px;display:flex;gap:8px;flex-wrap:wrap' }, el('button', { class: 'btn', onclick: () => { ctx.closeModal(); ctx.openPorts(s.it); } }, 'Portlarni ochish'), el('button', { class: 'btn ghost', onclick: () => { ctx.closeModal(); if (UI.need(['screwdriver', 'drill'], 'Rozetkani yechish')) take(s); } }, 'Rozetkani yechish'))]);
   }
 
   // ================= narvon =================
@@ -200,7 +218,7 @@ export function setupWall(ctx) {
   const STATE = { ok: 'ishlayapti', nolink: "quvvat bor, aloqa yo'q", nopoe: "kabel ulangan, PoE quvvati yo'q", nocable: 'kabel ulanmagan' };
   function camHint(s, held) {
     const up = perch && perch.s === s, k = (a, b) => `<kbd>${a}</kbd> ${b}`, nm = `<b>${s.w ? s.w.name : 'Kamera joyi'}</b> · ${s.w ? STATE[camState(s.it.dev)] : s.label}`, j = ' &nbsp;|&nbsp; ';
-    if (up) return nm + ' &nbsp; ' + (!s.w ? (lab.carrying ? k('E', "Kamerani o'rnatish") : "Kamera qo'lingizda emas") : held ? k('E', 'Kabelni ulash') : k('E', 'Burchak va sozlash') + j + k('B', 'Kabel va yechish')) + j + (document.body.classList.contains('touch') ? '<b>Sakrash</b>: tushish' : k('S', 'Tushish'));
+    if (up) return nm + ' &nbsp; ' + (!s.w ? (lab.carrying ? k('E', "Kamerani o'rnatish") : "Kamera qo'lingizda emas") : held ? k('E', 'Kabelni ulash') : k('E', 'Burchak va sozlash') + j + k('B', 'Kabel va yechish')) + j + k('S', 'Tushish');
     if (s.fixed) return nm + ' &nbsp; ' + k('E', "Tasvir va sozlash");
     if (inHand() >= 0) return nm + ' &nbsp; ' + k('E', "Narvonni qo'yish") + j + k('Q', 'Joyiga qaytarish');
     if (ladAt(s) >= 0) return nm + ' &nbsp; ' + k('E', 'Narvonga chiqish') + (canLad() ? j + k('B', 'Narvonni olish') : '');
@@ -238,23 +256,23 @@ export function setupWall(ctx) {
   const RECT = (z, L) => z === 'A' ? [-12, -0.1, -4.5, 4.5] : z === 'M' ? [0.1, 2.9, -4.5, 4.5] : z === 'B' ? [L === 0 ? 3.1 : 0.1, 9, -4.5, 4.5] : [-12, 8.85, -7.7, -4.7];
   const EDGE = [[0, 1], [-1, 0], [0, -1], [1, 0]];            // S, E, N, W devorlarining ichkariga normali
   // xona perimetri bo'ylab a → b ({x, z}) eng qisqa yo'l: [{ p, n }] — n shu nuqtaga kelgan bo'lak yotgan devor
-  function around(R, L, a, b) {
+  function around(R, L, a, b, flip = false) {
     const [x0, x1, z0, z1] = R, w = x1 - x0, h = z1 - z0, P = 2 * (w + h), y = L * FH + TY, C = [0, w, w + h, 2 * w + h], at = s => { s = (s % P + P) % P; const e = s < C[1] ? 0 : s < C[2] ? 1 : s < C[3] ? 2 : 3; return { e, p: e === 0 ? V(x0 + s, y, z0) : e === 1 ? V(x1, y, z0 + s - C[1]) : e === 2 ? V(x1 - (s - C[2]), y, z1) : V(x0, y, z1 - (s - C[3])) }; };
     const par = q => { const d = [Math.abs(q.z - z0), Math.abs(q.x - x1), Math.abs(q.z - z1), Math.abs(q.x - x0)], e = d.indexOf(Math.min(...d)), x = Math.max(x0, Math.min(x1, q.x)), z = Math.max(z0, Math.min(z1, q.z)); return e === 0 ? x - x0 : e === 1 ? C[1] + z - z0 : e === 2 ? C[2] + x1 - x : C[3] + z1 - z; };
-    const sa = par(a), sb = par(b), f = (sb - sa + P) % P, fwd = f <= P / 2, out = [{ p: at(sa).p, n: null }], cs = (fwd ? C.map(c => (c - sa + P) % P).filter(v => v > 1e-4 && v < f - 1e-4).sort((p, q) => p - q).map(v => sa + v) : C.map(c => (sa - c + P) % P).filter(v => v > 1e-4 && v < P - f - 1e-4).sort((p, q) => p - q).map(v => sa - v));
+    const sa = par(a), sb = par(b), f = (sb - sa + P) % P, fwd = (f <= P / 2) !== flip, out = [{ p: at(sa).p, n: null }], cs = (fwd ? C.map(c => (c - sa + P) % P).filter(v => v > 1e-4 && v < f - 1e-4).sort((p, q) => p - q).map(v => sa + v) : C.map(c => (sa - c + P) % P).filter(v => v > 1e-4 && v < P - f - 1e-4).sort((p, q) => p - q).map(v => sa - v));
     let s = sa; for (const c of [...cs, fwd ? sa + f : sa - (P - f)]) { const e = at((s + c) / 2).e; out.push({ p: at(c).p, n: V(EDGE[e][0], 0, EDGE[e][1]) }); s = c; } return out;
   }
   const near = (R, q) => { const [x0, x1, z0, z1] = R, d = [Math.abs(q.z - z0), Math.abs(q.x - x1), Math.abs(q.z - z1), Math.abs(q.x - x0)], e = d.indexOf(Math.min(...d)); return { e, d: d[e], p: e === 0 ? V(q.x, 0, z0) : e === 1 ? V(x1, 0, q.z) : e === 2 ? V(q.x, 0, z1) : V(x0, 0, q.z), n: V(EDGE[e][0], 0, EDGE[e][1]) }; };
   // bir uchdan yo'lakchaga chiqish: { z: zona, L, x, z: devordagi nuqta, pts: portdan devor yo'lagigacha, segs }
-  function rise(A) {
+  function rise(A, h = TY) {
     const it = A.item, s = it && it.spot, q = A.pos, pts = [q.clone()], segs = [];
     if (s && s.mid) {          // zinapoya maydonchasi: g'arbiy devor bo'ylab yuqori qavat yo'lagiga
       const L = s.L + 1, y = s.p.y + 0.24, a = V(s.p.x, y, -1.7), b = V(9.2, y, -1.7), c = V(9.2, y, -4.7), d = V(8.8, y, -4.7), e = V(8.8, L * FH + TY, -4.7); pts.push(a, b, c, d, e); segs.push([s.p.clone().setY(s.p.y + 0.045), a, s.n], [a, b, V(0, 0, -1)], [b, c, V(1, 0, 0)], [d, V(9.2, y, -4.7), V(0, 0, -1)], [d, e, V(0, 0, -1)]); return { L, k: 'H', w: e, pts, segs };
     }
-    const L = s ? s.L : levelOf(it ? it.stand.y : q.y), k = zoneAt(q.x, q.z, L), kk = k === 'S' ? 'H' : k, R = RECT(kk, L), y = L * FH + TY, w = near(R, q), top = w.p.clone().setY(y);
+    const L = s ? s.L : levelOf(it ? it.stand.y : q.y), k = zoneAt(q.x, q.z, L), kk = k === 'S' ? 'H' : k, R = RECT(kk, L), y = L * FH + h, w = near(R, q), top = w.p.clone().setY(y);
     if (s && w.d < 0.4) { const f = V(s.sub === 'out' ? q.x : s.p.x, 0, s.sub === 'out' ? q.z : s.p.z), wall = near(R, f), t = wall.p.clone().setY(y), dn = q.y < y; const b = wall.p.clone().setY(s.p.y + (s.sub === 'out' ? 0.055 : s.sub === 'ext' ? 0.055 : 0.045)); if (s.sub === 'out') { pts.push(q.clone().addScaledVector(A.n, 0.05).add(V(0, -0.012, 0)), q.clone().addScaledVector(A.n, 0.045).add(V(0, 0.05, 0))); b.y = s.p.y + 0.11; } pts.push(b.clone().addScaledVector(wall.n, 0.008), t); segs.push([b, t, wall.n]); return { L, k: kk, w: t, pts, segs, n: wall.n, dn }; }
     // shkaf: kanal devordan shkaf tepasigacha tushadi, kabel oldidan portga keladi; boshqa qurilma: devordan polga
-    if (it && it.kind === 'rack' && w.d < 1.5 && Math.abs(w.n.x * A.n.x + w.n.z * A.n.z) > 0.7) { const big = it.pos ? false : w.d > 0.7, yt = Math.min(y - 0.1, L * FH + (big ? 2.12 : Math.max(1.62, q.y - L * FH + 0.12))), b = w.p.clone().setY(yt); segs.push([b, top, w.n]); const fr = q.clone().addScaledVector(A.n, 0.09); pts.push(fr, fr.clone().setY(yt - 0.03), q.clone().addScaledVector(A.n, -0.12).setY(yt + 0.012), b.clone().addScaledVector(w.n, 0.02), top); return { L, k: kk, w: top, pts, segs }; }
+    if (it && it.kind === 'rack' && w.d < 1.5 && Math.abs(w.n.x * A.n.x + w.n.z * A.n.z) > 0.7) { const big = it.pos ? false : w.d > 0.7, yt = Math.min(L * FH + TY - 0.1, L * FH + (big ? 2.12 : it.id === 'swtable' ? q.y - L * FH + 0.16 : Math.max(1.62, q.y - L * FH + 0.12))), b = w.p.clone().setY(yt); segs.push([b, top, w.n]); const fr = q.clone().addScaledVector(A.n, 0.09); pts.push(fr, fr.clone().setY(yt - 0.03), q.clone().addScaledVector(A.n, -0.12).setY(yt + 0.012), b.clone().addScaledVector(w.n, 0.02), top); return { L, k: kk, w: top, pts, segs }; }
     const b = w.p.clone().setY(L * FH + 0.12), fl = b.clone().addScaledVector(w.n, 0.12).setY(L * FH + 0.012); segs.push([b, top, w.n]); pts.push(...ctx.lead(A).slice(1), ...ctx.floorRoute(ctx.toFloor(A), fl), b.clone().addScaledVector(w.n, 0.01), top); return { L, k: kk, w: top, pts, segs };
   }
   function run(L, k, a, L2, k2, b) {            // yo'lakchalar: xona → eshik usti → yo'lak → (tik lotok) → xona
@@ -272,10 +290,11 @@ export function setupWall(ctx) {
   }
   const onWall = A => { const s = A.item && A.item.spot; return !!s && (s.sub === 'cam' || (s.sub === 'ext' && s.hi)); };
   // kamera (yoki uning kuchaytirgichi) kabeli uchun yo'l; boshqa kabellarga null
-  function route(A, B) {
-    if (!onWall(A) && !onWall(B)) return null; const a = rise(A), b = rise(B), r = run(a.L, a.k, a.w, b.L, b.k, b.w);
+  function route(A, B, way) {
+    if (way) return path.route(A, B, way); if (!onWall(A) && !onWall(B)) return null; const a = rise(A), b = rise(B), r = run(a.L, a.k, a.w, b.L, b.k, b.w);
     return { pts: [...a.pts, ...r.pts.slice(1, -1), ...b.pts.slice().reverse()], segs: [...a.segs, ...r.segs, ...b.segs] };
   }
+  const path = createWallPath({ scene, shell, face, RECT, around, run, rise, near, ctx, LM, trunkMesh });
   // ishlatilgan kabel-kanal: bir yo'ldan o'tgan kabellar bitta kanalda yotadi, shuning uchun 10 sm li kataklar bo'yicha sanaladi
   let used = 0; function count() {
     const c = new Set(); for (const [l, cb] of ctx.cables) { if (!cb.segs) continue; const s = camOf(l.a.dev) || camOf(l.b.dev); if (s && s.w.s) continue; for (const [a, b] of cb.segs) { const n = Math.ceil(a.distanceTo(b) / 0.1); for (let i = 0; i < n; i++) { const p = a.clone().lerp(b, (i + 0.5) / n); c.add(p.toArray().map(v => Math.round(v * 10)).join()); } } }
@@ -298,11 +317,11 @@ export function setupWall(ctx) {
   function boosterFor(l) { const fa = poeFeed(l.b) && !camLike(l.a.dev) ? 'a' : poeFeed(l.a) && !camLike(l.b.dev) ? 'b' : ''; return { pid: fa ? 'poeext' : 'sg105e', src: fa }; }
   const camLike = d => d.sku === 'IP Camera';
   function midSpot(l) {          // kabel o'rtasiga yaqin bo'sh devor joyi
-    const c = ctx.cables.get(l); if (!c || !c.curve) return null; const wallRun = !!c.segs, N = 40;
+    const c = ctx.cables.get(l); if (!c || !c.curve) return null; const wallRun = !!c.segs, N = 40, lv = q => Math.max(-1, Math.min(1, Math.floor((q.y + 0.04) / FH)));
     for (let k = 0; k <= N * 0.7; k++) for (const sg of k ? [1, -1] : [1]) {
-      const u = 0.5 + sg * k / N / 2; if (u < 0.12 || u > 0.88) continue; const q = c.curve.getPointAt(u), L = levelOf(q.y - (wallRun ? TY : 0) + 0.02), k2 = zoneAt(q.x, q.z, L); if (k2 === 'S' || Math.abs(q.y - L * FH - (wallRun ? TY : 0)) > 0.2) continue;
+      const u = 0.5 + sg * k / N / 2; if (u < 0.12 || u > 0.88) continue; const q = c.curve.getPointAt(u), L = wallRun ? lv(q) : levelOf(q.y + 0.02), qh = q.y - L * FH, k2 = zoneAt(q.x, q.z, L); if (k2 === 'S' || !wallRun && Math.abs(qh) > 0.2) continue;
       const w = near(RECT(k2, L), q); if (w.d > (wallRun ? 0.2 : 2.4) || (k2 === 'H' && w.e === 1) || (w.n.z && backDoors(L).some(d => Math.abs(d.x - w.p.x) < 0.75) && w.e !== (k2 === 'H' ? 0 : 2))) continue;
-      const y = L * FH + (wallRun ? TY - 0.13 : 1.25), side = V(w.n.z, 0, -w.n.x), hs = [-0.09, 0, 0.09].map(o => [-0.05, 0.05].map(v => hit(w.p.clone().setY(y + v).addScaledVector(side, o).addScaledVector(w.n, 0.5), w.n.clone().negate(), 0.8))).flat(); if (Math.max(...hs) - Math.min(...hs) > 0.012 || hs[0] > 0.62 || hs[0] < 0.36) continue;
+      const y = L * FH + (wallRun ? (qh > 1.6 ? qh - 0.13 : qh + 0.24) : 1.25), side = V(w.n.z, 0, -w.n.x), hs = [-0.09, 0, 0.09].map(o => [-0.05, 0.05].map(v => hit(w.p.clone().setY(y + v).addScaledVector(side, o).addScaledVector(w.n, 0.5), w.n.clone().negate(), 0.8))).flat(); if (Math.max(...hs) - Math.min(...hs) > 0.012 || hs[0] > 0.62 || hs[0] < 0.36) continue;
       const p = w.p.clone().setY(y).addScaledVector(w.n, 0.5 - hs[0] + 0.0006); if ([...sp.values()].some(s => (s.w || s.sub !== 'out') && s.p.distanceTo(p) < 0.35)) continue; if (!wallRun && world.colliders.some(c2 => !c2.door && y > (c2.y0 ?? -1) && y - 1 < (c2.y1 ?? 2.6) && p.x + w.n.x * 0.8 > c2.x0 - 0.2 && p.x + w.n.x * 0.8 < c2.x1 + 0.2 && p.z + w.n.z * 0.8 > c2.z0 - 0.2 && p.z + w.n.z * 0.8 < c2.z1 + 0.2)) continue;
       return { L, p, n: w.n };
     }
@@ -361,7 +380,7 @@ export function setupWall(ctx) {
     anyG.position.copy(anyAt.p); anyG.rotation.y = Math.atan2(anyAt.n.x, anyAt.n.z); gLine.scale.y = CAM_H - 0.12; gLine.position.set(0, -CAM_H / 2 - 0.05, 0.03); foot.position.set(0, -CAM_H + 0.015, 0.68);
   }
   function update(dt) {
-    t += dt; updateAny(dt); const c = lab.carrying, want = c && c.fit === 'cam' ? 'cam' : c && c.fit === 'out' ? 'out' : inHand() >= 0 ? 'cam' : ''; let n = 0;
+    t += dt; updateAny(dt); path.update(dt); const c = lab.carrying, want = c && c.fit === 'cam' ? 'cam' : c && c.fit === 'out' ? 'out' : inHand() >= 0 ? 'cam' : ''; let n = 0;
     if (want) { const k = 1 + 0.12 * Math.sin(t * 4), py = ctx.P.position.y; for (const s of sp.values()) if (s.sub === want && !s.w && Math.abs(s.it.stand.y - py) < 1.6 && n < 40) { M4.compose(V().copy(s.p).addScaledVector(s.n, 0.022), s.g.quaternion, one.setScalar(k)); marks.setMatrixAt(n++, M4); } marks.instanceMatrix.needsUpdate = true; } marks.count = n;
     // narvonlar: qavat ko'rinayotgan bo'lsa; qo'ldagisi yonboshda, uzunasiga
     lads.forEach((q, i) => { if (W.lad[i] === 'hand') { const P = ctx.P, f = V(Math.sin(P.rotation.y), 0, Math.cos(P.rotation.y)), r = V(-f.z, 0, f.x); q.g.visible = !ctx.using(); q.g.position.copy(P.position).add(V(0, 0.78, 0)).addScaledVector(r, 0.36).addScaledVector(f, -0.72); q.g.quaternion.setFromRotationMatrix(M4.makeBasis(V(0, 1, 0), f, r)); } else q.g.visible = q.L == null ? Math.abs(ctx.P.position.y - q.fy) < 2.6 && bld.stairG.visible : bld.levels[q.L].visible; });
@@ -369,7 +388,7 @@ export function setupWall(ctx) {
   }
   lab.setWallCost(() => W.items.filter(w => !w.s).reduce((a, w) => a + (prod(w.pid) || { price: 0 }).price, 0) + Math.round((lab.st.trunk || 0) * 2750));
   load();
-  return { any, sp, load, anchor, route, trunkMesh, count, span, spanOf, checkLen, boost, boosterFor, update, climb, climbDown, setLadder, grab, putBack, inHand, take, aim, defAim, camOf, camState, STATE, chan, mountCam, mountOut, put, prod, lads, LHOME, get perch() { return perch; }, get used() { return used; }, get W() { return W; }, get cams() { return [...sp.values()].filter(s => s.sub === 'cam' && s.w); }, names: () => W.items.filter(w => w.pid !== 'roz2').map(w => w.name),
+  return { any, path, face, sp, load, anchor, route, trunkMesh, count, span, spanOf, checkLen, boost, boosterFor, update, climb, climbDown, setLadder, grab, putBack, inHand, take, aim, defAim, camOf, camState, STATE, chan, mountCam, mountOut, put, prod, lads, LHOME, get perch() { return perch; }, get used() { return used; }, get W() { return W; }, get cams() { return [...sp.values()].filter(s => s.sub === 'cam' && s.w); }, names: () => W.items.filter(w => w.pid !== 'roz2').map(w => w.name),
     // qo'lda narvon turganda birinchi shaxs qo'llari uni ushlaydi
     grip() { const i = inHand(); if (i < 0) return null; const g = lads[i].g; g.updateMatrixWorld(); return { R: g.localToWorld(V(0.23, 0.98, 0)), L: g.localToWorld(V(0.23, 1.28, 0)) }; } };
 }

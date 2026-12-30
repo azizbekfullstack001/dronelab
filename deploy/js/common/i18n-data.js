@@ -46,6 +46,13 @@ Kabel ulanmagan.|The cable is not connected.|Кабель не подключё�
 Kabel ulandi. Paketlar yuryapti.|The cable is connected. Packets are flowing.|Кабель подключён. Пакеты идут.
 Tarmoq laboratoriyasi|Network lab|Лаборатория сетей
 Router, switch, Cisco IOS, VLAN, DHCP va paketlar simulyatsiyasi|Router, switch, Cisco IOS, VLAN, DHCP and packet simulation|Маршрутизатор, коммутатор, Cisco IOS, VLAN, DHCP и симуляция пакетов
+Telefonni yotiq holatda tuting|Turn your phone sideways|Поверните телефон горизонтально
+Laboratoriya keng ekranda ishlaydi: menyu, konsol va tugmalar shunda to'liq sig'adi.|The lab needs a wide screen so that menus, the console and buttons fit.|Лаборатории нужен широкий экран: тогда меню, консоль и кнопки помещаются полностью.
+Gorizontal ekranga o'tish|Switch to landscape|Перейти в горизонтальный режим
+Ekran burilmasa, telefon sozlamalarida avtomatik burilishni yoqing.|If the screen does not turn, enable auto-rotate in your phone settings.|Если экран не поворачивается, включите автоповорот в настройках телефона.
+Hozircha vertikal davom etish|Continue in portrait for now|Пока продолжить вертикально
+Aqlli uy va shahar|Smart home and city|Умный дом и город
+Uyni 0 dan 100% gacha yig'ing va telefondan boshqaring|Build a house from 0 to 100% and control it from a phone|Соберите дом от 0 до 100% и управляйте им с телефона
 OXU 3D tarmoq xonasi|OXU 3D network room|3D-сетевой класс ОХУ
 Ikki xonada kabel tortish, IP berish va ping|Run cables through two rooms, assign IPs and ping|Прокладка кабелей в двух комнатах, настройка IP и ping
 Darslar rejasi|Lesson plan|План занятий

@@ -15,10 +15,22 @@ async function download(url, onProgress) {
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; globalThis.loadGuard?.beat(); if (onProgress && total) onProgress(Math.min(1, got / total)); }
   const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; } return buf.buffer;
 }
+// og'ir modellarning yengil nusxasi (tools/slim-glb.html + gzip): 11.7 MB o'rniga 3.4 MB. Brauzer yoki server buni eplay olmasa, asl fayl olinadi
+const GZ = new Set(['models/komputer_desktop.glb', 'models/talaba.glb']);
+async function packed(url, onProgress) {
+  if (!GZ.has(url.replace(/^\//, '')) || typeof DecompressionStream === 'undefined') return null;
+  try {
+    let buf = await download(url + '.gz', onProgress); const h = new Uint8Array(buf, 0, 2);
+    if (h[0] === 0x1f && h[1] === 0x8b) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    return new DataView(buf).getUint32(0, true) === 0x46546c67 ? buf : null;
+  } catch { return null; }
+}
+const again = new Map();        // talaba modeli bir necha marta kerak bo'ladi (do'stlar): fayl bir marta yuklanib, ochiladi
 async function readGLB(url, onProgress) {
-  let buf;
+  if (/talaba/.test(url) && GZ.has(url.replace(/^\//, '')) && !again.has(url)) { const p = packed(url, onProgress); again.set(url, p); p.then(b => b || again.delete(url)); }
+  let buf = again.has(url) ? await again.get(url) : await packed(url, onProgress);
   // qisqa uzilishda o'zi yana ikki marta urinadi
-  for (let i = 0; ; i++) { try { buf = await download(url, onProgress); break; } catch (e) { if (e.final || i === 2) throw e; await new Promise(r => setTimeout(r, 800 + i * 1400)); } }
+  for (let i = 0; !buf; i++) { try { buf = await download(url, onProgress); break; } catch (e) { if (e.final || i === 2) throw e; await new Promise(r => setTimeout(r, 800 + i * 1400)); } }
   const dv = new DataView(buf);
   if (dv.getUint32(0, true) !== 0x46546c67) throw new Error('GLB emas');
   let off = 12, json = null, bin = null;
@@ -39,11 +51,12 @@ async function readGLB(url, onProgress) {
     }
     return { arr: new T(bytes.buffer.slice(start, start + a.count * n * T.BYTES_PER_ELEMENT)), n, norm: !!a.normalized };
   };
+  // rasmlar navbat bilan emas, hammasi birga ochiladi
+  const bmps = (json.images || []).map(im => { const p = createImageBitmap(new Blob([view(im.bufferView)], { type: im.mimeType || 'image/png' }), { imageOrientation: 'none' }); p.catch(() => {}); return p; });
   const texCache = {};
   const texture = async (i, srgb) => {
     const key = i + (srgb ? 's' : 'l'); if (texCache[key]) return texCache[key];
-    const t = json.textures[i], img = json.images[t.source];
-    const bmp = await createImageBitmap(new Blob([view(img.bufferView)], { type: img.mimeType || 'image/png' }), { imageOrientation: 'none' });
+    const bmp = await bmps[json.textures[i].source];
     const tex = new THREE.Texture(bmp); tex.flipY = false; tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 8; tex.needsUpdate = true;
     return (texCache[key] = tex);

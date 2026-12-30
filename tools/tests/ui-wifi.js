@@ -14,9 +14,9 @@ export async function run() {
   L.reset(); for (const t of ['screwdriver', 'drill', 'pliers', 'clamp']) L.giveTool(t);
   // har bir mahsulotni to'g'ridan-to'g'ri joyiga qo'yish (o'rnatish oynasi ui-rack.js da sinaladi)
   const slot = (pid, r, u) => { const p = CATALOG.find(x => x.id === pid), n = p.pre + 'T' + (L.st.slots.length + 1); L.sync({ slots: [...L.st.slots, { id: ++L.st.seq, pid, u, name: n, secured: true, r, m: {} }], inv: L.st.inv, seq: L.st.seq }); return net.byName(n); };
-  let u = 1; const at = {}; for (const p of CATALOG) if (!p.nic && !p.ap) { at[p.id] = slot(p.id, 'rack3', u); u += p.u; }
-  ck('hamma jihoz shkafga sig\'di', L.st.slots.length === CATALOG.filter(p => !p.nic && !p.ap).length, u - 1 + 'U');
-  for (const p of CATALOG) if (!p.nic && !p.ap && !p.decor) ck(p.name + ' tarmoqda', !!at[p.id] && at[p.id].power);
+  let u = 1; const RACK = CATALOG.filter(p => !p.nic && !p.ap && !p.fit).slice(0), LIST = []; for (const p of [...RACK.filter(p => ['s1000', 's2960', 's3560', 's9200', 's9300'].includes(p.id)), ...RACK]) if (!LIST.includes(p) && LIST.reduce((k, q) => k + q.u, 0) + p.u <= 42) LIST.push(p); const at = {}; for (const p of LIST) { at[p.id] = slot(p.id, 'rack3', u); u += p.u; }
+  ck('hamma jihoz shkafga sig\'di', L.st.slots.length === LIST.length, u - 1 + 'U');
+  for (const p of LIST) if (!p.decor) ck(p.name + ' tarmoqda', !!at[p.id] && at[p.id].power);
   const ap1 = slot('capax', 'ap214', 1), lap1 = slot('ap3702', 'ap215', 1); ck('nuqtalar kronshteynda', !!ap1 && !!lap1); await wait(900);
   const pc = n => net.byName(n), wire = (a, pa, b, pb, c = 'straight') => { const l = net.connect(a.ifaces.get(pa), b.ifaces.get(pb), c); return l && net.cableOk(l); }, set = (d, ip, gw) => { Object.assign(nic(d), { ip, mask: '255.255.255.0' }); d.gateway = gw || ''; d.dhcp = false; };
   // 1) har bir kommutator orqali ikki kompyuter

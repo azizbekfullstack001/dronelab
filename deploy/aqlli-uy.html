@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="description" content="Aqlli uyni 0 dan 100% gacha yig'ing: 3D uyda qurilmalarni o'rnating va telefondan boshqaring.">
+<title>Aqlli uy va shahar: 3D laboratoriya</title>
+<link rel="icon" href="img/oxu-logo.webp">
+<script src="js/common/nonull.js"></script>
+<script src="js/common/loadguard.js" data-main="js/uy/main.js"></script>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
+<link rel="stylesheet" href="css/motion.css">
+<link rel="stylesheet" href="fonts/archivo.css">
+<link rel="stylesheet" href="css/oxu-ui.css">
+<link rel="stylesheet" href="css/touch.css">
+<script>try{var __t=localStorage.getItem("lab.theme");if(__t==="dark"||(__t===null&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/uy.css">
+</head>
+<body class="has-3d uy">
+<canvas id="c3d" tabindex="0"></canvas>
+<div class="top notr">
+  <img src="img/oxu-logo.webp" alt="OXU">
+  <div><div class="t1" id="t1">Aqlli uy va shahar</div></div>
+  <span class="sp"></span>
+  <button class="tb" id="bStage" type="button" data-ic="list"><span>Bosqichlar</span></button>
+  <button class="tb" id="bCode" type="button" data-ic="code"><span>Kod yozish</span></button>
+  <button class="tb" id="bGuide" type="button" data-ic="book"><span>Qo'llanma</span></button>
+  <button class="tb" id="bCam" type="button" data-ic="person"><span>Kamera: 1-shaxs</span></button>
+  <button class="tb" id="bHelp" type="button" data-ic="keyboard"><span>Boshqaruv</span></button>
+  <button class="tb" id="bReset" type="button" data-ic="reset"><span>Qayta boshlash</span></button>
+  <i class="tb-l"></i>
+  <a class="tb" id="bNet" href="network.html" data-ic="network"><span>Tarmoq laboratoriyasi</span></a>
+  <a class="tb" id="bHome" href="index.html" data-ic="home"><span>Bosh sahifa</span></a>
+</div>
+<button id="ug" class="notr keepc" type="button"><span class="ug-r"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18"/><circle cx="22" cy="22" r="18" id="ugR"/></svg><b id="ugP">0%</b></span><span class="ug-t"><b id="ugT"></b><span id="ugS"></span></span><span class="ug-w"><svg id="ugA" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2.500 19 21l-7-4-7 4Z"/></svg><em id="ugM"></em></span></button>
+<div id="uw" class="notr keepc" role="status"></div>
+<div id="uh" class="notr keepc"></div>
+<div id="cross" class="keepc"></div>
+<div id="lock" class="notr keepc"></div>
+<div id="toast"></div>
+<button id="phBtn" class="notr keepc" type="button" aria-label="Telefon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.500" y="2.500" width="11" height="19" rx="2.500"/><path d="M10.500 18.500h3"/></svg><kbd></kbd><em></em></button>
+<div id="mod" class="modal"><div class="dlg notr keepc" role="dialog" aria-modal="true" aria-labelledby="modT"><header><span id="modT"></span><button class="x" id="modX" type="button" aria-label="Yopish" data-ic="close" data-s="20"></button></header><div class="body" id="modB"></div></div></div>
+<div id="fade"></div>
+<div id="load"><div><img src="img/oxu-logo.webp" alt=""><h2>Aqlli uy va shahar</h2><div class="pb"><i id="loadBar"></i></div></div></div>
+<script type="module" src="js/uy/main.js"></script>
+<script type="module" src="js/common/social.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 // Montajchi asboblari (rasm + 3D model) va do'kondagi qurilmalarning old paneli rasmi.
 import * as THREE from 'three';
-import { hqCanvas, HQ, ANISO } from './quality.js';
+import { hqCanvas, HQ, ANISO, texLoad } from './quality.js';
 import { Network } from '../net/engine.js';
 import { deviceArt } from '../net/devart.js';
 import { frontOf, PANELS, faceSize } from '../net/panels.js';
@@ -82,11 +82,11 @@ export function carriedMesh(p) {
   if (p.fit === 'free') { const g = new THREE.Group(), d = boxDev(p), u = mountUnit(g, d, tmpNet, p.w, p.depth, boxCol(p)); u.group.position.z = p.depth / 2; tmpNet.remove(d); return g; }
   if (p.fit) { const g = new THREE.Group(), m = wallMesh(p); m.position.z = p.depth / 2; g.add(m); return g; }
   if (!p.panel) {       // old paneli chizilgan jihoz: o'z o'lchamidagi quti
-    const w = p.w || 0.4826, h = p.u * 0.0444, d = Math.min(0.42, p.depth), g = new THREE.Group(), t = new THREE.TextureLoader().load(productImage(p)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO;
+    const w = p.w || 0.4826, h = p.u * 0.0444, d = Math.min(0.42, p.depth), g = new THREE.Group(), t = texLoad(productImage(p)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO;
     const b = new THREE.Mesh(new THREE.BoxGeometry(w * 0.985, h * 0.97, d), new THREE.MeshStandardMaterial({ color: /inj|mc1/.test(p.id) ? 0xdfe3e8 : 0x2a2f36, metalness: 0.4, roughness: 0.5 })); g.add(b); const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 })); f.position.z = d / 2 + 0.002; g.add(f); return g;
   }
   const P = PANELS[p.panel], f = P.faces[P.rack], z = faceSize(P, f), h = P.w * z[1] / z[0], g = new THREE.Group();
-  const tex = new THREE.TextureLoader().load(frontOf(p.panel)); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = ANISO;
+  const tex = texLoad(frontOf(p.panel)); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = ANISO;
   if (P.ap) apBody(g, P, h); else if (p.decor !== 'manager' && p.decor !== 'blank') chassis(g, P, h, Math.min(0.42, P.deep || p.depth), false);
   const face = new THREE.Mesh(new THREE.PlaneGeometry(P.w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, transparent: true })); face.position.z = 0.002; g.add(face);
   const c = new THREE.Group(); g.position.z = Math.min(0.42, P.deep || p.depth) / 2; c.add(g); return c;

@@ -1,0 +1,9 @@
+// Bitta xonada N do'st: kadr tezligi (tarmoqsiz taqlid). classroom.html?test&demo=1 — (await import('/tools/tests/perf-friends.js')).default(10, true)
+export default async function (n = 10, light = true) {
+  const o = window.__oxu, { RemotePlayers } = await import('/js/common/remote3d.js'), { loadHuman, tintOf } = await import('/js/common/human3d.js'), nap = ms => new Promise(r => setTimeout(r, ms)); document.querySelector('#help')?.classList.remove('on');
+  o.tp(-9.5, 0, 3.6); o.view(-Math.PI / 2 + 0.35, -0.05); const rp = new RemotePlayers(o.scene, k => loadHuman({ tint: tintOf(k), thinCell: light ? 0.017 : 0 }), { ik: true, terrain: o.bld, view: light ? q => q.y < -1 || q.y > 2 ? 0 : q.distanceToSquared(o.camera.position) > 30 ? 3 : 1 : null });
+  const pos = (i, t) => i % 5 === 4 ? [-6 + i * 0.3, -3.6, 0] : [-7 + (i % 4) * 1.5 + Math.sin(t / 900 + i), 0, -1.5 + Math.floor(i / 4) * 1.2], push = () => { const t = performance.now(); for (let i = 0; i < n; i++) { const [x, y, z] = pos(i, t); rp.set('dost' + i, { x, y, z, ry: 1, sp: 0.4 }); } };
+  push(); const iv = setInterval(push, 250), t0 = performance.now(); while ([...rp.map.values()].some(r => !r.ready) && performance.now() - t0 < 30000) await nap(100); const load = Math.round(performance.now() - t0); await nap(1200);
+  const fr = []; let last = performance.now(); await new Promise(done => { const f = () => { const t = performance.now(); rp.update((t - last) / 1000); fr.push(t - last); last = t; fr.reduce((a, b) => a + b, 0) > 5000 ? done() : requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  clearInterval(iv); const tri = Math.round(o.renderer.info.render.triangles / 1000); rp.clear(); fr.sort((a, b) => a - b); return { n, light, yuklash_ms: load, fps: +(fr.length / 5).toFixed(1), p95: Math.round(fr[Math.floor(fr.length * 0.95)]), max: Math.round(fr.at(-1)), ming_uchburchak: tri };
+}

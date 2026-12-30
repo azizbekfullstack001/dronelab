@@ -6,7 +6,7 @@
 // Har qavatda xonalar orqasida yo'lak (z −7.7…−4.7), uning sharqiy uchida zinapoya xonasi (x 9.2…13.2).
 // Zinapoya: har qavatdan yuqoriga sharqiy marsh (E), pastga g'arbiy marsh (W), o'rtada maydoncha (y + 1.8).
 import * as THREE from 'three';
-import { hqCanvas, HQ, ANISO } from './quality.js';
+import { hqCanvas, ANISO, grain, texLoad } from './quality.js';
 import { buildWindow } from './window.js';
 import { drawLines } from './textfit.js';
 import { loadGLBScene } from '../vrlab/glb.js';
@@ -74,7 +74,7 @@ export const STAIR_DOOR = L => new THREE.Vector3(9.75, BASE(L), -6.95);
 export const walkable = (L, x, z) => (x >= -11.85 && x <= 8.85 && z >= -4.35 && z <= 4.35) || (x >= -11.85 && x <= 9.6 && z >= -7.45 && z <= -4.85) || (x >= 9.3 && x <= 13.0 && z >= -7.5 && z <= LAND - 0.15) || (z > -4.85 && z < -4.35 && backDoors(L).some(d => Math.abs(x - d.x) < d.w / 2 - 0.25));
 
 // ---------------- materiallar va yordamchilar ----------------
-const texLoader = new THREE.TextureLoader();
+const texLoader = { load: texLoad };
 function photo(name, rep, normal = true) {
   const d = texLoader.load(`img/building/${name}_diff.webp`); d.colorSpace = THREE.SRGBColorSpace; d.wrapS = d.wrapT = THREE.RepeatWrapping; d.repeat.set(...rep); d.anisotropy = ANISO;
   const m = new THREE.MeshStandardMaterial({ map: d, roughness: 0.55 });
@@ -82,7 +82,7 @@ function photo(name, rep, normal = true) {
   return m;
 }
 const canvasTex = (w, h, draw, rep) => { const { c, g } = hqCanvas(w, h); draw(g, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; };
-const noise = (g, w, h, a, n = 6000) => { n *= HQ * HQ; for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${Math.random() * a})`; g.fillRect(Math.random() * w, Math.random() * h, 1.5 / HQ, 1.5 / HQ); } };
+const noise = (g, w, h, a, n = 6000) => grain(g, w, h, a, n);
 const NAVY = '#2b365e';
 const mcache = new Map();
 // Poly Haven modeli (models/building/*.glb); soya tashlamaydi — tezlik uchun

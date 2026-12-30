@@ -18,6 +18,7 @@ export const LABS = {
     ...work('L7', 7, 80, ['Server xonasini noldan qurish', 'Build a server room from scratch', 'Серверная с нуля']),
     ...work('L9', 6, 80, ["Qavatlararo tarmoq: 1-qavatni server xonasiga ulash", 'Between floors: link floor 1 to the server room', 'Между этажами: 1-й этаж и серверная']),
     ...work('L8', 7, 80, ["Serverni 0 dan yig'ish", 'Build a server from scratch', 'Сборка сервера с нуля']),
+    ...work('L11', 8, 80, ['Rozetka montaji va internet', 'Wall outlet and internet', 'Монтаж розетки и интернет']),
     ...work('L10', 7, 90, ["Videokuzatuv: kamera o'rnatish va yozib olish", 'Video surveillance: install a camera and record it', 'Видеонаблюдение: установка камеры и запись']),
     // amaliy bonuslar: erkin ishning natijasi tarmoq holatidan tekshiriladi (js/oxu/bonus.js)
     ...[['b-mount', 15, "Birinchi jihozni shkafga mahkamlash", 'Fasten the first device in the rack', 'Закрепить первое устройство в шкафу'], ['b-core', 40, "Router, kommutator va serverni o'rnatish", 'Mount a router, a switch and a server', 'Установить роутер, коммутатор и сервер'],

@@ -2,24 +2,33 @@
 // Manzara devorga yopishtirilgan rasm emas: har piksel ko'z nuri bo'yicha uzoqdagi panoramaga tushadi, shuning uchun
 // yurganda minora rom ortida siljiydi, yonma-yon derazalar esa bitta shaharning turli bo'lagini ko'rsatadi.
 import * as THREE from 'three';
-import { ANISO } from './quality.js';
+import { ANISO, texLoad } from './quality.js';
 import { bakeStatic } from './bake.js';
 
-const FAR = 46, W = new THREE.Vector3(-1.5, 0, 0);        // manzaragacha masofa (m); binoning o'rtasi
+const FH = 3.6, FAR = 46, W = new THREE.Vector3(-1.5, 0, 0);        // manzaragacha masofa (m); binoning o'rtasi
 let view = null, kit = null;
 export const WINDOWS = [];                               // { m: dunyo matritsasi, w, h } — ustiga narsa tushmaganini tekshirish uchun (tools/tests/ui-windows.js)
 function viewMat() {
   if (view) return view;
-  const t = new THREE.TextureLoader().load('img/building/poi-kalon.webp'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
+  const t = texLoad('img/building/poi-kalon.webp'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
   return view = new THREE.ShaderMaterial({
-    uniforms: { map: { value: t }, mid: { value: W }, far: { value: FAR } },
+    uniforms: { map: { value: t }, mid: { value: W }, far: { value: FAR }, gy: { value: -FH - 0.35 } },
     vertexShader: 'varying vec3 vP; varying vec3 vN; varying vec2 vU; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xyz; vN = normalize(mat3(modelMatrix) * normal); vU = uv; gl_Position = projectionMatrix * viewMatrix * p; }',
-    fragmentShader: `uniform sampler2D map; uniform vec3 mid; uniform float far; varying vec3 vP; varying vec3 vN; varying vec2 vU;
+    fragmentShader: `uniform sampler2D map; uniform vec3 mid; uniform float far; uniform float gy; varying vec3 vP; varying vec3 vN; varying vec2 vU;
       void main() {
         vec3 o = -normalize(vN), r = normalize(cross(o, vec3(0.0, 1.0, 0.0))), d = normalize(vP - cameraPosition); float c = max(dot(d, o), 0.04);
         vec3 q = vP + d * (far / c); float x = dot(q - mid, r), a = clamp(atan(x, far) / 1.5, -1.0, 1.0), h = atan(q.y - cameraPosition.y * 0.93, length(vec2(x, far)));
         vec2 uv = vec2(0.5 + 0.5 * a * (1.34 - 0.34 * a * a), 0.485 + h * 0.94);
+        float low = 1.0 - smoothstep(0.012, 0.075, uv.y);
         vec3 col = texture2D(map, vec2(uv.x, clamp(uv.y, 0.004, 0.996))).rgb; col = mix(col, vec3(0.42, 0.55, 0.78), smoothstep(0.99, 1.25, uv.y));
+        // rasm tugagan joydan pastda — bino oldidagi g'isht yotqizilgan maydon: rasm chekkasi cho'zilmaydi
+        if (low > 0.0) {
+          vec3 base = texture2D(map, vec2(uv.x, 0.05), 6.0).rgb; base = mix(base, vec3(0.36, 0.31, 0.235), 0.45 + 0.4 * (1.0 - smoothstep(-0.25, 0.06, uv.y)));
+          float t = (cameraPosition.y - gy) / max(-d.y, 0.02); vec2 g = (cameraPosition + d * t).xz; vec2 b = g * vec2(2.2, 4.4); b.x += 0.5 * mod(floor(b.y), 2.0); vec2 id = floor(b), w = fract(b), aa = fwidth(b) + 0.02;
+          float joint = max(1.0 - smoothstep(0.03, 0.05 + aa.x, min(w.x, 1.0 - w.x)), 1.0 - smoothstep(0.05, 0.09 + aa.y, min(w.y, 1.0 - w.y))), near = 1.0 - smoothstep(0.25, 0.8, max(aa.x, aa.y)), n = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
+          float big = 0.5 + 0.5 * sin(g.x * 0.7 + sin(g.y * 0.5) * 1.7) * sin(g.y * 0.6 + 1.3); vec3 brick = base * (0.92 + 0.12 * big) * mix(1.0, (0.88 + 0.24 * n) * (1.0 - 0.38 * joint), near);
+          col = mix(col, brick, low);
+        }
         float f = pow(1.0 - c, 4.0) * 0.32; col = mix(col, vec3(0.78, 0.82, 0.88), f);                                  // oyna qiya qaralganda xonani aks ettiradi
         vec2 e = min(vU, 1.0 - vU); col *= 0.86 + 0.14 * smoothstep(0.0, 0.06, min(e.x, e.y));                            // rom soyasi
         gl_FragColor = vec4(col, 1.0);

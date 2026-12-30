@@ -56,7 +56,7 @@ const LABS = { circuit: ['Sxema laboratoriyasi', 'circuit.html'], net: ['Tarmoq 
 export const labPage = lab => (LABS[lab] || LABS.circuit)[1];
 export const labName = lab => (LABS[lab] || LABS.circuit)[0];
 let poll = 0, seenInv = new Set();
-const startPoll = () => { stopPoll(); const tick = async () => { if (!auth.token) return; try { const list = await rpc('invites_poll', { p_token: auth.token }); for (const i of list || []) { const k = i.from + i.room; if (seenInv.has(k)) continue; seenInv.add(k); toast(`@${i.from} sizni «${labName(i.lab)}» xonasiga taklif qildi`, 'ok', 9000, { label: "Qo'shilish", run: () => { location.href = `${labPage(i.lab)}?room=${i.room}`; } }); } } catch (e) { if (e.message === 'not_logged_in') { stopPoll(); refreshMe(); } } }; tick(); poll = setInterval(tick, 8000); };
+const startPoll = () => { stopPoll(); const tick = async () => { if (!auth.token || document.hidden) return; try { const list = await rpc('invites_poll', { p_token: auth.token }); for (const i of list || []) { const k = i.from + i.room; if (seenInv.has(k)) continue; seenInv.add(k); toast(`@${i.from} sizni «${labName(i.lab)}» xonasiga taklif qildi`, 'ok', 9000, { label: "Qo'shilish", run: () => { location.href = `${labPage(i.lab)}?room=${i.room}`; } }); } } catch (e) { if (e.message === 'not_logged_in') { stopPoll(); refreshMe(); } } }; tick(); poll = setInterval(tick, 13000 + Math.random() * 4000); };
 const stopPoll = () => clearInterval(poll);
 
 // hisob holatini yangilash: tanga, rol, ruxsatlar; bloklangan bo'lsa — xabar oynasi

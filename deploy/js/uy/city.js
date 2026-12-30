@@ -1,0 +1,23 @@
+// Ko'cha hayoti: mashinalar svetoforga qarab yuradi, tunda chiroq yoqadi; uyning elektromobili garajda turadi.
+import * as THREE from 'three';
+const PI = Math.PI, STD = (c, r = 0.5, m = 0, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...o });
+const rub = STD(0x16181b, 0.9), rim = STD(0xb9bfc6, 0.35, 0.7), glassM = STD(0x141d26, 0.12, 0.3), trim = STD(0x22262b, 0.6);
+export function makeCar(color, L = 4.1) {
+  const g = new THREE.Group(), k = L / 4.1, body = STD(color, 0.28, 0.35), W = 1.62, sh = (p, w, m, bev = 0.05) => { const s = new THREE.Shape(); p.forEach(([x, y], i) => i ? s.lineTo(x * k, y) : s.moveTo(x * k, y)); s.closePath(); const q = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: w - bev * 2, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 4, curveSegments: 8 }).translate(0, 0, -w / 2 + bev), m); q.castShadow = q.receiveShadow = true; g.add(q); return q; };
+  sh([[-1.98, 0.3], [1.96, 0.3], [2.0, 0.52], [1.9, 0.72], [1.05, 0.86], [-1.2, 0.9], [-1.92, 0.84], [-2.0, 0.6]], W, body, 0.06); sh([[-1.5, 0.88], [-1.02, 1.34], [0.1, 1.38], [0.98, 0.88]], W - 0.2, glassM, 0.08); sh([[-1.0, 1.36], [-0.8, 1.42], [-0.1, 1.42], [0.08, 1.38]], W - 0.24, body, 0.04);
+  for (const x of [-1.24, 1.22]) for (const z of [-1, 1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.2, 28), rub), r = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.21, 10), rim); for (const q of [w, r]) { q.rotation.x = PI / 2; q.position.set(x * k, 0.33, z * (W / 2 - 0.08)); q.castShadow = true; g.add(q); } }
+  const head = new THREE.MeshStandardMaterial({ color: 0xf5f8ff, emissive: 0xfff2d8, emissiveIntensity: 0 }), tail = new THREE.MeshStandardMaterial({ color: 0x7c1410, emissive: 0xff2a1a, emissiveIntensity: 0.2 }), bx = (w, h, d, m, x, y, z) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x, y, z); g.add(q); };
+  for (const z of [-0.58, 0.58]) { bx(0.05, 0.09, 0.32, head, 1.99 * k, 0.62, z); bx(0.05, 0.08, 0.36, tail, -2.0 * k, 0.7, z); } bx(0.04, 0.14, 0.9, trim, 2.02 * k, 0.42, 0); for (const z of [-0.88, 0.88]) bx(0.16, 0.1, 0.14, body, 0.72 * k, 0.98, z);
+  g.userData = { head, tail }; return g;
+}
+export function createCity(scene, home, house) {
+  const cars = [[0xb23a2e, 1, -22, 5.2], [0xe9ecef, 1, 6, 4.6], [0x2f5d8c, -1, 18, 5.6], [0x3a4048, -1, -8, 4.9]].map(([c, d, x, v]) => { const g = makeCar(c); g.position.set(x, 0.02, d > 0 ? 16.65 : 13.55); g.rotation.y = d > 0 ? 0 : PI; scene.add(g); const beam = new THREE.Mesh(new THREE.PlaneGeometry(6, 2.6), new THREE.MeshBasicMaterial({ color: 0xffe9bd, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, map: beamTex() })); beam.rotation.x = -PI / 2; beam.position.set(5, 0.03, 0); g.add(beam); return { g, d, v, s: v, beam }; });
+  const ev = makeCar(0x1f7a6d, 3.6); ev.position.set(4.25, 0, 2.42); ev.rotation.y = -PI / 2; scene.add(ev); house.col(3.42, 5.08, 0.62, 4.24, 0, 1.4);
+  return { cars, ev, update(dt, P, nt) {
+    const tl = home.live('traffic') && home.s('traffic').on ? home.s('traffic').col : -1, stop = tl === 0 || tl === 1 && home.st.m > 360 && home.st.m < 1380, walk = P.z > 11.7 && P.z < 18.5 && P.x > -8.2 && P.x < -0.8;
+    for (const c of cars) { const p = c.g.position, front = p.x + c.d * 2.05, line = c.d > 0 ? -7.7 : -1.3, gap = (line - front) * c.d; let want = c.v; if ((stop || walk) && gap > -0.4 && gap < 9) want = Math.max(0, Math.min(c.v, (gap - 0.2) * 1.3)); for (const o of cars) if (o !== c && o.d === c.d) { const q = (o.g.position.x - p.x) * c.d; if (q > 0 && q < 12) want = Math.min(want, Math.max(0, (q - 5.4) * 1.2)); } if (Math.abs(P.z - p.z) < 1.3) { const q = (P.x - p.x) * c.d; if (q > 0 && q < 8) want = Math.min(want, Math.max(0, (q - 3) * 1.2)); }
+      const br = want < c.s - 0.05; c.s += (want - c.s) * Math.min(1, dt * (br ? 4 : 1.2)); if (c.s < 0.03 && want === 0) c.s = 0; p.x += c.d * c.s * dt; if (p.x * c.d > 29) { p.x = -29 * c.d; } c.g.userData.head.emissiveIntensity = nt * 4; c.g.userData.tail.emissiveIntensity = 0.2 + nt * 1.2 + (br || c.s < 0.2 ? 2.4 : 0); c.beam.material.opacity = nt * 0.5; }
+    ev.userData.tail.emissiveIntensity = 0.15;
+  } };
+}
+let bt = null; function beamTex() { if (bt) return bt; const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d'), q = g.createLinearGradient(0, 0, 128, 0); q.addColorStop(0, 'rgba(255,255,255,.9)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(0, 22); g.lineTo(128, 0); g.lineTo(128, 64); g.lineTo(0, 42); g.fill(); return bt = new THREE.CanvasTexture(c); }

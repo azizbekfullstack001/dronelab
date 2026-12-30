@@ -2,8 +2,9 @@
 // 685 ta mesh bir marta yuklanadi va material bo'yicha birlashtiriladi (≈86 chizish), har bir
 // nusxada monitor ekrani alohida — unga jonli CanvasTexture (terminal tasviri) qo'yiladi.
 import * as THREE from 'three';
+import { thin } from '../common/thin.js';
 import { loadGLBScene } from '../vrlab/glb.js';
-import { ANISO } from './quality.js';
+import { ANISO, texLoad } from './quality.js';
 
 export const PC_SCALE = 0.28;                 // model birligi → metr (stol 1.6 × 0.8 m)
 export const DESK_TOP = 0.75;                  // stol yuzasi balandligi
@@ -36,12 +37,16 @@ function mergeGeoms(list) {
 
 // modeldagi stol yuzasining rasmi juda past zichlikda (1 metrga ~150 piksel) — o'rniga 2K yong'oq shponi, o'lchami metrda
 const isTop = g => { g.computeBoundingBox(); const b = g.boundingBox; return b.max.z - b.min.z > 5.5 && b.max.x - b.min.x > 2.5 && b.max.y - b.min.y < 0.4; };
+// har bir xonadagi kompyuterlar: yaqindagisi to'liq, uzoqdagisi yengil model bilan chiziladi
+const batches = [], _v = new THREE.Vector3();
+export function pcLod(eye, near = 2.4) { for (const b of batches) b(eye, near); }
+let topTex = null;
 function deskTop(g) {
   const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2), k = PC_SCALE / 1.25;
   for (let i = 0; i < p.count; i++) { const e = Math.abs(n.getZ(i)) > 0.7; uv[i * 2] = (Math.abs(n.getY(i)) > 0.7 || e ? p.getX(i) : p.getY(i)) * k; uv[i * 2 + 1] = (e ? p.getY(i) : p.getZ(i)) * k; }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  const t = new THREE.TextureLoader().load('img/building/walnut_veneer_diff.webp'); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = ANISO;
-  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.55, metalness: 0, envMapIntensity: 0.6 });
+  if (!topTex) { topTex = texLoad('img/building/walnut_veneer_diff.webp'); topTex.colorSpace = THREE.SRGBColorSpace; topTex.wrapS = topTex.wrapT = THREE.RepeatWrapping; topTex.anisotropy = ANISO; }
+  return new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.55, metalness: 0, envMapIntensity: 0.6 });
 }
 let proto = null;
 export async function loadPCModel(onProgress, url = 'models/komputer_desktop.glb') {
@@ -72,7 +77,7 @@ export async function loadPCModel(onProgress, url = 'models/komputer_desktop.glb
   }
   for (const [m, gs] of flat.values()) { const v = m.clone(); v.color.set(0xffffff); v.vertexColors = true; v.envMapIntensity = 0.6; rest.push([mergeGeoms(gs), v]); }
   parts.length = 0; parts.push(...rest);
-  proto = { parts, screen };
+  proto = { parts, screen, low: parts.map(([g, m]) => [thin(g, 0.075), m]) };
   return proto;
 }
 // bitta ish stoli nusxasi; screenTex — monitor uchun CanvasTexture
@@ -99,7 +104,10 @@ export function makePCBatch(parent, spots, { shadow = false } = {}) {
   const side = s => s.x < 1.5; if (spots.some(side) && !spots.every(side)) { const a = makePCBatch(parent, spots.filter(side), { shadow }), b = makePCBatch(parent, spots.filter(s => !side(s)), { shadow }); return spots.map(s => side(s) ? a.shift() : b.shift()); }
   const n = spots.length, inner = new THREE.Matrix4().compose(new THREE.Vector3(0, Y0, 0), new THREE.Quaternion(), new THREE.Vector3(PC_SCALE, PC_SCALE, PC_SCALE));
   const place = s => new THREE.Matrix4().compose(new THREE.Vector3(s.x, s.y, s.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.ry), new THREE.Vector3(1, 1, 1));
-  for (const [geo, mat] of proto.parts) { const im = new THREE.InstancedMesh(geo, mat, n); spots.forEach((s, i) => im.setMatrixAt(i, place(s).multiply(inner))); im.receiveShadow = shadow; im.computeBoundingSphere(); parent.add(im); }
+  const mats = spots.map(s => place(s).multiply(inner)), pos = spots.map(s => new THREE.Vector3(s.x, s.y + 0.9, s.z)), full = [], light = [];
+  for (const [list, set] of [[proto.parts, full], [proto.low, light]]) for (const [geo, mat] of list) { if (!geo.index.count) continue; const im = new THREE.InstancedMesh(geo, mat, n); mats.forEach((m, i) => im.setMatrixAt(i, m)); im.receiveShadow = shadow; im.computeBoundingSphere(); parent.add(im); set.push(im); }
+  let sig = ''; const show = (set, ids) => { for (const im of set) { im.visible = ids.length > 0; im.count = ids.length; ids.forEach((q, i) => im.setMatrixAt(i, mats[q])); im.instanceMatrix.needsUpdate = true; } };
+  batches.push((eye, near) => { const a = [], b = []; pos.forEach((p, i) => (_v.copy(p).sub(eye).lengthSq() < (sig.split(',').includes(String(i)) ? (near + 0.35) ** 2 : near * near) ? a : b).push(i)); const k = a.join(); if (k === sig && show.on) return; sig = k; show.on = true; show(full, a); show(light, b); });
   const B = PC_LOCAL.box, legM = new THREE.MeshStandardMaterial({ color: 0x2b2f36, metalness: 0.6, roughness: 0.45 }), legs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, Y0, 0.05), legM, n * 4), bars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.04, 0.05, B.z1 - B.z0 - 0.1), legM, n);
   spots.forEach((s, i) => { const M = place(s); [[B.x0 + 0.05, B.z0 + 0.05], [B.x1 - 0.05, B.z0 + 0.05], [B.x0 + 0.05, B.z1 - 0.05], [B.x1 - 0.05, B.z1 - 0.05]].forEach(([x, z], k) => legs.setMatrixAt(i * 4 + k, M.clone().multiply(new THREE.Matrix4().makeTranslation(x, Y0 / 2, z)))); bars.setMatrixAt(i, M.clone().multiply(new THREE.Matrix4().makeTranslation(B.x0 + 0.06, 0.25, (B.z0 + B.z1) / 2))); });
   legs.computeBoundingSphere(); bars.computeBoundingSphere(); legs.castShadow = shadow; parent.add(legs, bars);

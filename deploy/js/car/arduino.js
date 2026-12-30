@@ -75,7 +75,8 @@ function guard(s) {
   }
   return r;
 }
-export function transpile(src) {
+// extra — laboratoriyaning o'z obyektlari nomlari (masalan, aqlli uyda `uy`)
+export function transpile(src, extra = []) {
   let s = src.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' ')).replace(/\/\/[^\n]*/g, '');
   const strs = [];
   s = s.replace(/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g, m => { strs.push(m); return `__S${strs.length - 1}__`; });
@@ -162,9 +163,9 @@ export function transpile(src) {
     return r + str.slice(k);
   };
   s = guard(wrap(s));
-  const shadow = [...new Set(s.match(/[\w$]+/g) || [])].filter(n => !SAFE.has(n) && !API.includes(n) && /^[A-Za-z_$]/.test(n) && n in globalThis);
+  const shadow = [...new Set(s.match(/[\w$]+/g) || [])].filter(n => !SAFE.has(n) && !API.includes(n) && !extra.includes(n) && /^[A-Za-z_$]/.test(n) && n in globalThis);
   s = s.replace(/__S(\d+)__/g, (m, n) => strs[+n] ?? '""');
-  const body = `"use strict";\nconst {${API.join(',')}} = __api;\nconst __int = v => (typeof v === 'number' || typeof v === 'boolean') ? Math.trunc(v) : v;\nconst __str = (v, b) => b === 16 || b === 'HEX' ? Math.trunc(v).toString(16).toUpperCase() : String(v);\nconst __i = v => typeof v === 'number' ? v : Math.trunc(Number(v)) || 0;\n${s}\n;return function* __main(){ if (typeof setup === 'function') yield* setup(); if (typeof loop !== 'function') throw new Error('loop() funksiyasi topilmadi'); while (true) { yield* loop(); yield {d: 0.05}; } };`;
+  const body = `"use strict";\nconst {${[...API, ...extra].join(',')}} = __api;\nconst __int = v => (typeof v === 'number' || typeof v === 'boolean') ? Math.trunc(v) : v;\nconst __str = (v, b) => b === 16 || b === 'HEX' ? Math.trunc(v).toString(16).toUpperCase() : String(v);\nconst __i = v => typeof v === 'number' ? v : Math.trunc(Number(v)) || 0;\n${s}\n;return function* __main(){ if (typeof setup === 'function') yield* setup(); if (typeof loop !== 'function') throw new Error('loop() funksiyasi topilmadi'); while (true) { yield* loop(); yield {d: 0.05}; } };`;
   return { body: shadow.length ? `${body.slice(0, 13)}{ ${body.slice(13)} }` : body, fnames, shadow };
 }
 
@@ -334,10 +335,10 @@ export class Board {
 // ---------- Dasturni bajaruvchi ----------
 export class Runner {
   constructor(board) { this.board = board; this.gen = null; this.wake = 0; this.sendVal = undefined; this.error = null; this.done = false; }
-  load(src) {
-    const { body, shadow } = transpile(src);
+  load(src, extra = {}) {
+    const { body, shadow } = transpile(src, Object.keys(extra));
     const factory = new Function('__api', ...shadow, body);
-    const main = factory(this.board.api());
+    const main = factory(Object.assign(this.board.api(), extra));
     this.gen = main(); this.wake = 0; this.sendVal = undefined; this.error = null; this.done = false;
   }
   // simulyatsiya vaqtini `until` ms gacha olib borish

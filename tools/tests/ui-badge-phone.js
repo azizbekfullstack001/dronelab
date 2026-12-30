@@ -13,10 +13,10 @@ export default async function () {
   await see('katalog', () => $('#misAll')?.click(), () => $('#modX')?.click());
   await see('mashgulot sahifasi', () => { $('#misAll')?.click(); $('#mod .ct-i')?.click(); }, () => $('#modX')?.click());
   o.lessons.close(); const g = $('#gps'), keep = [...g.querySelectorAll('.gp-t > *')].map(e => [e, e.textContent]);
-  g.style.setProperty('display', 'flex', 'important'); keep.forEach(([e], i) => { if (i < 2) e.textContent = ['1/6 · Kabel stendi: Kesishgan (to\'q sariq) kabelni oling', '2-qavat, 214 Kompyuter tarmoqlari laboratoriyasi · 4 m'][i]; }); await wait(60);
+  const gc = g.className; g.className = 'notr on'; g.style.setProperty('display', 'flex', 'important'); keep.forEach(([e], i) => { if (i < 2) e.textContent = ['1/6 · Kabel stendi: Kesishgan (to\'q sariq) kabelni oling', '2-qavat, 214 Kompyuter tarmoqlari laboratoriyasi · 4 m'][i]; }); await wait(60);
   const q = s => { const e = $(s), r = e && e.getBoundingClientRect(); return r && r.width ? r : null; }, G = q('#gps'); out.marshrut = [];
   if (!G) out.marshrut.push('korinmadi'); else for (const s of ['.prefs.float', '.room-btn.float', '.auth-chip.float', '#radar', '#misOpen']) { const r = q(s); if (r && r.left < G.right && r.right > G.left && r.top < G.bottom && r.bottom > G.top) out.marshrut.push('#gps × ' + s); }
   const C = ['#radar', '.prefs.float', '.room-btn.float', '.auth-chip.float', '.bld-belt', '#hint', '#mis', '.vpad .act'].map(s => [s, q(s)]).filter(x => x[1]); out.ustma = [];
   C.forEach(([a, x], i) => C.slice(i + 1).forEach(([b, y]) => { if (x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1) out.ustma.push(a + ' × ' + b); }));
-  g.style.display = ''; keep.forEach(([e, t]) => { e.textContent = t; }); f.remove(); return { ekran: `${innerWidth}x${innerHeight}`, bad: Object.entries(out).flatMap(([k, v]) => v.map(x => k + ': ' + x)), oynalar: Object.keys(out).length };
+  g.className = gc; g.style.display = ''; keep.forEach(([e, t]) => { e.textContent = t; }); f.remove(); return { ekran: `${innerWidth}x${innerHeight}`, bad: Object.entries(out).flatMap(([k, v]) => v.map(x => k + ': ' + x)), oynalar: Object.keys(out).length };
 }

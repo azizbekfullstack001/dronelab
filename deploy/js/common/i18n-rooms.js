@@ -273,6 +273,23 @@ Qo'lga olish|Take in hand|Взять в руку
 Olish|Take|Взять
 Hammasini belbog'ga taqish|Put all on the belt|Повесить всё на пояс
 Asboblarni qutiga qaytarish|Return the tools to the box|Вернуть инструменты в ящик
+Qurilmani shkafga o'rnatish uchun asboblar. Olingan asbob sumkangizga tushadi va ish boshlanganda o'zi qo'lga chiqadi. O'zingiz olmoqchi bo'lsangiz: T — sumka, 1–5 — asbob, 0 — sumkaga solish.|Tools for mounting devices in the rack. A tool you take goes into your bag and comes to hand by itself when the work starts. To take one yourself: T opens the bag, 1–5 pick a tool, 0 puts it away.|Инструменты для монтажа в шкаф. Взятый инструмент лежит в сумке и сам появляется в руке, когда начинается работа. Чтобы взять самому: T — сумка, 1–5 — инструмент, 0 — убрать.
+Buyruq yozing|Type a command|Введите команду
+Buyruq yozish|Type a command|Ввод команды
+Oldingi buyruq|Previous command|Предыдущая команда
+Keyingi buyruq|Next command|Следующая команда
+Tasvir sifati|Graphics quality|Качество графики
+O'zi tanlaydi|Automatic|Автоматически
+Yengil: tez ishlaydi|Light: runs faster|Лёгкое: работает быстрее
+Yuqori: tiniqroq|High: sharper|Высокое: чётче
+Kabel yo'lini devorga chizish; yana|Draw the cable path on the wall; press|Начертить путь кабеля на стене; ещё раз
+: kabel o'zi tortiladi.|again: the cable lays itself.|: кабель проложится сам.
+: bekor qilish|: undo|: отменить
+Hammasini sumkaga solish|Put all in the bag|Сложить всё в сумку
+Hamma asboblar sumkangizda|All tools are in your bag|Все инструменты в сумке
+Asboblar sumkasi|Tool bag|Сумка с инструментами
+Asboblar sumkasi (T)|Tool bag (T)|Сумка с инструментами (T)
+Asboblar|Tools|Инструменты
 Hamma asboblar belbog'ingizda|All tools are on your belt|Все инструменты на поясе
 Qo'ldagi asbob:|Tool in hand:|Инструмент в руке:
 Asboblar yo'q — shkaf yonidagi qizil asboblar qutisidan oling.|No tools — take them from the red toolbox next to the rack.|Инструментов нет — возьмите их из красного ящика у шкафа.
@@ -599,6 +616,7 @@ Server shkafi (R2, SW2, Server0)|Server rack (R2, SW2, Server0)|Серверны
 Ekrandagi boshqaruv|On-screen controls|Управление на экране
 Yurish joystigi|Walking joystick|Джойстик для ходьбы
 Kompyuter modeli (models/komputer_desktop.glb)…|Loading the computer model…|Загрузка модели компьютера…
+Tasvir tayyorlanmoqda…|Preparing the picture…|Подготовка изображения…
 Bekor qilish|Cancel|Отменить
 qavat|floor|этаж
 Qo'ldagi kabelni yoki qurilmani joyiga qaytarish|Put the cable or device in your hands back|Вернуть кабель или устройство из рук на место
