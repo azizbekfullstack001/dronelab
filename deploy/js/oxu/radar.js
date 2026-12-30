@@ -29,9 +29,6 @@ function mark(c, k, x, y, r) { const m = MARK[k]; c.save(); c.translate(x, y); c
 
 const CSS = `
 #radar { position: fixed; right: 16px; bottom: 74px; z-index: 8; width: 196px; padding: 0; border: 0; background: none; cursor: pointer; display: block; } #radar canvas { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: 0 6px 22px rgba(0,0,0,.35); } #radar:focus-visible { outline: 3px solid #6d8bff; outline-offset: 3px; border-radius: 14px; }
-body.touch #radar { left: 10px; right: auto; bottom: auto; top: 112px; width: 128px; }
-body.touch:has(.bg-hud.on) #radar { top: 266px; }
-@media (max-height: 520px) and (orientation: landscape) { body.touch #radar, body.touch:has(.bg-hud.on) #radar { top: 98px; width: 108px; } }
 `;
 
 // ctx: { player(), camera, items, doors, cables, peers(), goal(), open(qavat), modal() }

@@ -54,6 +54,10 @@ export const ROUTE = {
     (n, H, c) => c.carrying ? [{ item: 'rack3', act: 'Kommutatorni shkafga mahkamlang' }] : poeSw(n) ? cable('straight', poeSw(n), 'SW2')(n, H) : inv(n).some(i => POE.test(i.pid || '')) ? [{ item: 'shop', act: 'Stoldagi qutidan kommutatorni oling' }] : SHOP,
     (n, H, c) => !H && !c.carrying && ladToCam(n) || cable('straight', poeSw(n) || 'SW2', myCam(n) || 'CAM215')(n, H), (n) => [dev(myCam(n) || 'CAM215', 'Kamerani sozlang')], (n) => [dev(myCam(n) || 'CAM215', 'Yozuv qurilmasini tanlang')], [{ item: 'rack2', act: 'Serverda arxivni oching' }]]
 };
+const outOwn = n => (wl(n).items || []).find(w => w.pid === 'roz2' && !w.s && /^214/.test(w.id) && n.byName(w.name)), outFree = n => ['214-3', '214-5'].find(id => !(wl(n).items || []).some(w => w.id === id)) || '214-3';
+{ const OUT = n => (outOwn(n) || {}).name || 'ROZ-214', at = (n, act) => [{ item: 'w-' + ((outOwn(n) || {}).id || outFree(n)), act }];
+  ROUTE.L11 = [SHOP, (n, H, c) => c.carrying ? at(n, "Rozetkani o'rnating") : needTools(n, ['pliers', 'screwdriver']) ? [{ item: 'toolbox', act: 'Ombur va otvertkani oling' }] : inv(n).some(i => i.pid === 'roz2') ? [{ item: 'shop', act: 'Stoldan rozetkani oling' }] : SHOP, (n, H) => cable('straight', 'PP215', 'SW2')(n, H), (n, H) => cable('straight', 'PC1', OUT(n))(n, H), n => at(n, 'Liniyani tekshiring'), [dev('PC1', "IP ni avtomatik oling")], [dev('PC1', PING)], [dev('PC1', 'Saytni oching')]]; }
+export const outOwned = outOwn;
 export const itemOf = (items, name) => items.find(i => i.dev && i.dev.name === name) || items.find(i => i.kind === 'rack' && (i.devs || []).includes(name)) || null;
 
 const CSS = `

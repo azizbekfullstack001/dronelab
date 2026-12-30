@@ -104,5 +104,6 @@ export const GEAR = [
   iot('generator', 'city', ['Generator', 'Generator', 'Генератор'], ["Elektr o'chganda ishga tushiriladi", 'Started when the mains fail', 'Запускается при отключении электричества'], 3620000, 'GEN')
 ];
 // do'kon bo'limlari: [kalit, nom, belgi] — build.js dagi ro'yxatga qo'shiladi
-export const GEAR_CATS = [['end', T(['Oxirgi qurilmalar', 'End devices', 'Конечные устройства']), 'pc'], ['wan', T(['WAN va modemlar', 'WAN and modems', 'WAN и модемы']), 'cloud'], ['home', T(['Aqlli uy', 'Smart home', 'Умный дом']), 'home'], ['city', T(['Shahar va sanoat', 'City and industry', 'Город и промышленность']), 'factory'], ['board', T(['Platalar va datchiklar', 'Boards and sensors', 'Платы и датчики']), 'chip']];
+// Aqlli uy, shahar va platalar bu do'konda sotilmaydi: ular uchun alohida «Aqlli uy» laboratoriyasi bor (aqlli-uy.html). Oldin qo'yilganlari ishlayveradi.
+export const GEAR_CATS = [['end', T(['Oxirgi qurilmalar', 'End devices', 'Конечные устройства']), 'pc'], ['wan', T(['WAN va modemlar', 'WAN and modems', 'WAN и модемы']), 'cloud']];
 export const GEAR_TXT = TXT.join('\n');

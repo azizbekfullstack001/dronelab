@@ -2,7 +2,7 @@
 import { el, toast } from '../common/ui.js';
 import { LANG } from '../common/i18n.js';
 import { LESSONS, MODULES, lessonById, moduleOf, numberOf } from './lessons.js';
-import { micro, chain } from './microsteps.js';
+import { micro, chain, netChain } from './microsteps.js';
 import { ic, svg } from './icons.js';
 import { lessonArt, stepIcon, ABOUT } from './lessonart.js';
 
@@ -35,13 +35,14 @@ export function createLessonPanel(ctx) {
   const list = (L, k) => micro(L.id, k, ctx.net, ctx.held(), ctx.live());
   function microRows(m) { const cur = m.findIndex(x => !x.ok); return m.map((x, j) => el('li', { class: x.ok ? 'ok' : j === cur ? 'cur' : '' }, el('span', { class: 'mk', html: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.2"/><path pathLength="1" d="m6.2 10.3 2.6 2.6 5-5.4"/></svg>' }), el('span', { html: keys(x.t) }))); }
   function patch(ul, m) { const cur = m.findIndex(x => !x.ok), li = [...ul.children]; if (li.length !== m.length || ul.dataset.t !== m.map(x => x.t).join('|')) { ul.replaceChildren(...microRows(m)); ul.dataset.t = m.map(x => x.t).join('|'); return; } m.forEach((x, j) => { li[j].className = x.ok ? 'ok' : j === cur ? 'cur' : ''; }); }
-  function chainRow() { const c = chain(ctx.net, ctx.live().rec); return el('div', { class: 'ch', role: 'img', 'aria-label': 'Kameradan servergacha aloqa' }, ...c.map(x => x.i ? el('span', { class: 'ch-n' + (x.ok ? ' ok' : '') }, el('i', { html: svg(x.i, 20) }), el('b', {}, x.n)) : el('span', { class: 'ch-l' + (x.link ? ' ok' : '') }))); }
+  const hasChain = id => id === 'L10' || id === 'L11';
+  function chainRow() { const c = ctx.state().id === 'L11' ? netChain(ctx.net) : chain(ctx.net, ctx.live().rec); return el('div', { class: 'ch' + (c.length > 7 ? ' tight' : ''), role: 'img', 'aria-label': 'Kameradan servergacha aloqa' }, ...c.map(x => x.i ? el('span', { class: 'ch-n' + (x.ok ? ' ok' : '') }, el('i', { html: svg(x.i, 20) }), el('b', {}, x.n)) : el('span', { class: 'ch-l' + (x.link ? ' ok' : '') }))); }
 
   function draw() {
     const st = ctx.state(), L = lessonById(st.id), k = st.done.length, n = L.steps.length, M = moduleOf(L.id), over = k >= n, moved = lastId === L.id && k > lastK && lastK >= 0; lastId = L.id; lastK = k;
     $('#misMod').textContent = M.title; $('#misT').textContent = `${numberOf(L.id)}. ${L.title}`; $('#misT').title = L.title; $('#misCnt').textContent = `${Math.min(k, n)}/${n}`; ring.style.strokeDasharray = RING; ring.style.strokeDashoffset = RING * (1 - k / n); ring.parentElement.parentElement.classList.toggle('full', over);
     const out = []; where = liveBox = null;
-    if (L.id === 'L10') out.push(chainRow());
+    if (hasChain(L.id)) out.push(chainRow());
     out.push(el('details', { class: 'ls-intro', open: k === 0 ? '' : null }, el('summary', {}, ic('book', 18), el('span', {}, 'Nazariya'), ic('down', 16)), el('div', { html: keys(L.intro) })));
     const ol = el('ol', { class: 'sts' });
     if (k > 0 && !over) ol.append(el('li', { class: 'fold' }, el('button', { type: 'button', 'aria-expanded': String(showDone), onclick: () => { showDone = !showDone; draw(); } }, el('span', {}, `${k} ta qadam bajarildi`), ic(showDone ? 'down' : 'right', 15))));
@@ -72,7 +73,7 @@ export function createLessonPanel(ctx) {
     if (force || s !== sig) { if (s !== sig) hint = showDone = false; sig = s; return draw(); }
     if ($('#mis').style.display === 'none') return; spot();
     if (k < L.steps.length) { const m = list(L, k), j = JSON.stringify(m); if (j !== mic) { mic = j; if (liveBox) patch(liveBox, m); else if (m.length) return draw(); } }
-    if (L.id === 'L10') { const old = box.querySelector('.ch'), nw = chainRow(); if (old && old.innerHTML !== nw.innerHTML) [...nw.children].forEach((c, i) => { const o = old.children[i]; if (!o) return; if (o.className !== c.className) o.className = c.className; if (o.querySelector('b') && o.querySelector('b').textContent !== c.querySelector('b').textContent) o.querySelector('b').textContent = c.querySelector('b').textContent; }); }
+    if (hasChain(L.id)) { const old = box.querySelector('.ch'), nw = chainRow(); if (old && old.innerHTML !== nw.innerHTML) [...nw.children].forEach((c, i) => { const o = old.children[i]; if (!o) return; if (o.className !== c.className) o.className = c.className; if (o.querySelector('b') && o.querySelector('b').textContent !== c.querySelector('b').textContent) o.querySelector('b').textContent = c.querySelector('b').textContent; }); }
   }
   const close = () => { $('#mis').style.display = 'none'; $('#misOpen').classList.add('on'); }, open = () => { $('#mis').style.display = ''; $('#misOpen').classList.remove('on'); update(true); const c = box.querySelector('li.cur'); if (c && c.offsetTop + Math.min(c.offsetHeight, 240) > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, c.offsetTop - box.offsetTop - 8); };
   $('#misX').onclick = close; $('#misOpen').onclick = open; $('#misAll').onclick = () => catalog();

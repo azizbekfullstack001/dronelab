@@ -7,3 +7,7 @@ mountAuth();
 import './coins.js';
 import { mountPrefs } from './prefs.js';
 mountPrefs();
+import { mountBurger } from './burger.js';
+import { mountLandscape } from './landscape.js';
+mountBurger();
+if (document.body.classList.contains('has-3d') || document.querySelector('.app, .capp, .vapp, .pt-menu')) mountLandscape();        // faqat laboratoriyalarda

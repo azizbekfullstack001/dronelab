@@ -1,5 +1,5 @@
 // Binodagi hamma xona eshiklari: E bilan ochiladi va yopiladi, yopiq eshikdan o'tib bo'lmaydi.
-// Tabaqa odamdan nariga ochiladi (ikki tomonga ochiladigan oshiq-moshiq); yo'lida odam turgan bo'lsa kutib turadi.
+// Har eshik faqat bitta tomonga ochiladi (odatda xona ichiga, mebel xalaqit bersa — yo'lakka); yo'lida turgan odam bir qadam chekinadi.
 import * as THREE from 'three';
 import { backDoors, FH, LEVELS } from './building.js';
 
@@ -17,11 +17,18 @@ export function buildDoors(bld, world) {
   // tabaqa shu burchakka mebel yoki devorga tegmasdan ochiladimi
   const clear = (d, s, dir, lw, u) => { const lf = { s, w: lw, u, N: Math.ceil(lw / 0.2) }, y = d.L * FH + 0.5; for (const f of [0.3, 0.6, 0.85, 1]) for (const [cu, cn, hu, hn] of segs(lf, s * dir * OPEN * f)) { if (Math.abs(cn) < 0.16) continue; const [x, z] = world2(d, cu, cn), hx = d.ax === 'z' ? hu : hn, hz = d.ax === 'z' ? hn : hu; if (world.colliders.some(c => !c.door && y >= (c.y0 ?? -1) && y <= (c.y1 ?? 2.6) && x + hx > c.x0 && x - hx < c.x1 && z + hz > c.z0 && z - hz < c.z1)) return false; } return true; };
 
+  // ochiq tabaqa yonidan o'tib, xona va yo'lakning qancha joyiga yetib bo'ladi (13 sm li kataklar; odam eni hisobga olingan)
+  const space = (d, ss, dir, lw) => {
+    const Q = 0.13, m = 0.335, y = d.L * FH + 0.5, near = world.colliders.filter(c => !c.door && y >= (c.y0 ?? -1) && y <= (c.y1 ?? 2.6) && c.x1 > d.x - 5 && c.x0 < d.x + 5), leaf = ss.flatMap(s => segs({ s, w: lw, u: s * (d.w / 2 - 0.024), N: Math.ceil(lw / 0.2) }, s * dir * OPEN));
+    const bad = (u, n) => { if (Math.abs(n) < 0.42 && Math.abs(u) > d.w / 2 - m + 0.02) return true; if (leaf.some(([cu, cn, hu, hn]) => Math.abs(u - cu) < hu + m && Math.abs(n - cn) < hn + m)) return true; const [x, z] = world2(d, u, n); return near.some(c => x > c.x0 - m && x < c.x1 + m && z > c.z0 - m && z < c.z1 + m); };
+    let n0 = 0; for (const side of [1, -1]) { const seen = new Set(), st = []; for (let i = -3; i <= 3; i++) if (!bad(i * Q, 0)) st.push([i, 0]); let k = 0; while (st.length) { const [i, j] = st.pop(), id = i + ',' + j; if (seen.has(id) || Math.abs(i) > 30 || j < 0 || j > (side > 0 ? 34 : 20) || bad(i * Q, j * Q * side)) continue; seen.add(id); k++; st.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); } n0 += k; }
+    return n0;
+  };
   for (const d of defs) {
     const two = d.w > 1.2, lw = two ? d.w / 2 - 0.026 : d.w - 0.05, g = new THREE.Group(); g.position.set(d.x, d.L * FH, d.z); g.rotation.y = d.ax === 'z' ? 0 : Math.PI / 2; bld.levels[d.L].add(g);
-    const pick = two ? [[-1, 1]] : [[-1], [1]]; let best = null;
-    for (const ss of pick) { const dirs = [1, -1].filter(dir => ss.every(s => clear(d, s, dir, lw, s * (d.w / 2 - 0.024)))); if (!best || dirs.length > best.dirs.length) best = { ss, dirs }; }
-    const D = { ...d, g, dirs: best.dirs.length ? best.dirs : [1], to: 0, leaves: [], c: new THREE.Vector3(d.x, d.L * FH + 1.05, d.z), held: 0 };
+    // oshiq-moshiq tomoni va ochilish yo'nalishi: tabaqa to'liq ochilganda odam eng bemalol o'tadigani; teng bo'lsa — xona ichiga
+    let best = null; for (const ss of two ? [[-1, 1]] : [[-1], [1]]) for (const dir of [1, -1]) { const fits = ss.every(s => clear(d, s, dir, lw, s * (d.w / 2 - 0.024))), v = (fits ? 1000 : 0) + space(d, ss, dir, lw) * (dir > 0 ? 1.6 : 1); if (!best || v > best.v) best = { ss, dir, v }; }
+    const D = { ...d, g, dir: best.dir, to: 0, leaves: [], c: new THREE.Vector3(d.x, d.L * FH + 1.05, d.z), held: 0 };
     for (const s of best.ss) {
       const h = new THREE.Group(), u = s * (d.w / 2 - 0.024), mid = -s * lw / 2, edge = -s * (lw - 0.075); h.position.set(u, 0, 0); g.add(h);
       const add = (geo, m, sh = false) => { const q = new THREE.Mesh(geo, m); q.castShadow = sh; q.receiveShadow = true; h.add(q); return q; };
@@ -45,11 +52,11 @@ export function buildDoors(bld, world) {
     isOpen: D => D.to !== 0, shut: D => D.to === 0 && D.leaves.every(l => Math.abs(l.a) < 0.012), ready: D => D.to !== 0 && D.leaves.every(l => Math.abs(l.a) > OPEN * 0.8),
     // to'liq ochilgan va to'xtagan (yo'l xaritasida tabaqa shundagina to'siq hisoblanadi: ochilayotgan eshik yo'lni bekitmaydi)
     still: D => D.to !== 0 && D.leaves.every(l => Math.abs(l.a - goal(D, l)) < 0.03),
-    // from — ochayotgan odam: tabaqa undan nariga ketadi
-    set(D, to, instant = false) { if (D.to === to && !instant) return; const was = D.to; D.to = to; D.held = 0; if (was) D.side = was; if (instant) { for (const l of D.leaves) { l.a = goal(D, l); l.v = 0; } place(D); } else for (const l of D.leaves) l.turn = to ? 1 : 0; api.onChange && api.onChange(D, instant); if (!instant && api.onSound) api.onSound(D, to ? 'open' : 'swing'); },
-    toggle(D, from) { if (D.to) return api.set(D, 0); const n = local2(D, from.x, from.z)[1], want = n > 0 ? -1 : 1; api.set(D, D.dirs.includes(want) ? want : D.dirs[0]); },
+    // to: 0 — yopiq, boshqasi — ochiq (tomoni eshikning o'ziga bog'liq; eski yozuvdagi teskari tomon ham shunga keltiriladi)
+    set(D, to, instant = false) { to = to ? D.dir : 0; if (D.to === to && !instant) return; const was = D.to; D.to = to; D.held = 0; D.side = was || to; if (instant) { for (const l of D.leaves) { l.a = goal(D, l); l.v = 0; } place(D); } else for (const l of D.leaves) l.turn = to ? 1 : 0; api.onChange && api.onChange(D, instant); if (!instant && api.onSound) api.onSound(D, to ? 'open' : 'swing'); },
+    toggle(D) { api.set(D, D.to ? 0 : D.dir); },
     // yopilayotgan tabaqa yo'lida turgan odam qaysi tomonga chekinishi kerak (dunyo yo'nalishi) yoki null
-    stepBack(p) { for (const D of list) { if (D.to || !D.side || Math.abs(p.y - D.L * FH) > 1.2 || D.leaves.every(l => Math.abs(l.a) < 0.05)) continue; const [u, n] = local2(D, p.x, p.z), far = D.leaves[0].w + R + 0.04, k = n * D.side; if (Math.abs(u) > D.w / 2 + R || k < -R || k > far) continue; const s = k < 0.12 ? -D.side : D.side, [ax, az] = world2(D, 0, 0), [bx, bz] = world2(D, 0, s); return new THREE.Vector3(bx - ax, 0, bz - az); } return null; },
+    stepBack(p) { for (const D of list) { if (!D.side || Math.abs(p.y - D.L * FH) > 1.2 || D.leaves.every(l => D.to ? Math.abs(l.a) > OPEN * 0.9 : Math.abs(l.a) < 0.05)) continue; const [u, n] = local2(D, p.x, p.z), far = D.leaves[0].w + R + 0.04, k = n * D.side; if (Math.abs(u) > D.w / 2 + R || k < -R || k > far) continue; const s = k < 0.12 ? -D.side : D.side, [ax, az] = world2(D, 0, 0), [bx, bz] = world2(D, 0, s); return new THREE.Vector3(bx - ax, 0, bz - az); } return null; },
     state: () => Object.fromEntries(list.filter(d => d.to).map(d => [d.id, d.to])),
     load(st, instant = true) { for (const d of list) api.set(d, (st && st[d.id]) || 0, instant); },
     // yurish yo'lidagi (p → q kesma bilan kesishgan) hali ochilmagan eshik

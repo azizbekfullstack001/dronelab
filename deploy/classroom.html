@@ -33,9 +33,10 @@
   kbd { display: inline-block; min-width: 22px; padding: 1px 6px; margin: 0 3px; border-radius: 5px; background: #fff; color: #111827; border: 1px solid #cbd5e1; border-bottom-width: 2px; font: 600 12px/1.5 var(--mono); text-align: center; }
   /* qo'ldagi kabel: pastda, bir qatorda — nima ushlab turibman va uni qanday qaytaraman */
   #hold { position: fixed; left: 50%; bottom: 136px; transform: translateX(-50%); z-index: 24; display: none; align-items: center; gap: 14px; width: max-content; max-width: min(560px, calc(100vw - 24px)); padding: 9px 9px 9px 14px; border-radius: 12px; background: rgba(18,28,62,.94); color: #fff; font: 500 13px/1.35 Archivo, system-ui, sans-serif; box-shadow: 0 10px 30px rgba(10,16,40,.35); }
-  #hold.on { display: flex; } #hold .hi { min-width: 0; } #hold .hi b { display: flex; align-items: center; gap: 9px; font-size: 14.5px; font-weight: 700; } #hold .hi b i { flex: none; width: 26px; height: 7px; border-radius: 4px; } #hold .hi span { display: block; color: #c3cdf0; }
+  #hold.on { display: flex; } #hold .hi { flex: 1 1 250px; min-width: 0; } #hold .hi b { display: flex; align-items: center; gap: 9px; font-size: 14.5px; font-weight: 700; } #hold .hi b i { flex: none; width: 26px; height: 7px; border-radius: 4px; } #hold .hi span { display: block; color: #c3cdf0; }
   #hold em { font-style: normal; font-weight: 750; font-variant-numeric: tabular-nums; margin-left: auto; padding-left: 8px; } #hold em.over { color: #ffb4ab; } .cblen { display: flex !important; align-items: center; gap: 10px; flex-wrap: wrap; } .cblen.over { color: #b3261e !important; font-weight: 700; }
   #hold .hq { flex: none; display: flex; align-items: center; gap: 9px; padding: 10px 13px; border: 0; border-radius: 9px; background: #fff; color: #16224a; font: 700 13.5px Archivo, system-ui, sans-serif; cursor: pointer; } #hold .hq:hover { background: #dfe6fb; } #hold .hq:focus-visible { outline: 3px solid #6d8bff; outline-offset: 2px; }
+  #hold .hw { flex: none; display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 7px 12px; border: 0; border-radius: 9px; background: rgba(255,255,255,.13); color: #fff; font: 650 13.5px Archivo, system-ui, sans-serif; cursor: pointer; } #hold .hw:hover { background: rgba(255,255,255,.22); } #hold .hw.on { background: #35d07f; color: #06270f; } #hold .hw .ic { color: inherit; } #hold .hw:focus-visible { outline: 3px solid #6d8bff; outline-offset: 2px; } #hold { max-width: min(820px, calc(100vw - 24px)); }
   @media (max-width: 860px), (pointer: coarse) { #hold { bottom: calc(292px + env(safe-area-inset-bottom, 0px)); padding: 7px 7px 7px 12px; gap: 10px; } #hold .hq { min-height: 44px; } #hold .hq kbd { display: none; } body:has(.bld-belt.on) #hold { bottom: calc(342px + env(safe-area-inset-bottom, 0px)); } }
   @media (max-height: 520px) and (orientation: landscape) { #hold, body:has(.bld-belt.on) #hold { bottom: 58px; left: calc(50% - 66px); max-width: calc(100vw - 430px); } #hold .hi span { display: none; } }
   /* telefonda ochiq mashg'ulot oynasi ustiga chiqmaydi: oyna yopilganda yana ko'rinadi */
@@ -141,7 +142,7 @@
   #os.anim { transition: transform .55s cubic-bezier(.2,.8,.2,1), opacity .4s; }
   .os-desk { position: absolute; inset: 0 0 48px 0; background: radial-gradient(ellipse at 30% 20%, #1b4c96 0%, #0b2a5c 45%, #0a1838 100%); overflow: hidden; }
   .os-desk::before { content: ''; position: absolute; left: 50%; top: 50%; width: 360px; height: 468px; transform: translate(-50%, -50%); background: url(img/oxu-logo.webp) center/contain no-repeat; opacity: .1; }
-  .os-icons { position: absolute; left: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .os-icons { position: absolute; left: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; max-height: calc(100% - 20px); overflow: auto; scrollbar-width: none; }
   .os-icon { width: 92px; padding: 6px 4px; border: 1px solid transparent; border-radius: 3px; background: transparent; color: #fff; font: 12px var(--ui); text-align: center; cursor: pointer; text-shadow: 0 1px 2px #000; }
   .os-icon:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.25); }
   .os-icon span { display: block; width: 46px; height: 40px; margin: 0 auto 4px; border-radius: 4px; display: grid; place-items: center; font: 700 15px var(--mono); }
@@ -155,6 +156,11 @@
   .os-tb button { width: 46px; height: 32px; border: 0; background: transparent; color: inherit; font-size: 13px; cursor: pointer; } .os-tb button:hover { background: rgba(127,127,127,.25); } .os-tb button.x:hover { background: #e81123; color: #fff; }
   #osTerm { flex: 1; margin: 0; padding: 6px 8px; overflow: auto; color: #cccccc; font: 16px/1.25 var(--mono); white-space: pre-wrap; word-break: break-all; outline: none; }
   .os-win.con #osTerm { color: #f2f2f2; }
+  .os-line { display: none; } body.touch .os-line { display: flex; flex: none; align-items: center; gap: 6px; padding: 5px 6px; background: #1b2236; } body.touch .os-win.gui .os-line { display: none; } .os-line .ks { display: flex; gap: 4px; flex: none; }
+  .os-line button { flex: none; min-width: 40px; height: 40px; padding: 0 9px; border: 0; border-radius: 8px; background: #2f3a5c; color: #eef2fc; font: 650 13px var(--ui); } .os-line > button { background: #2f6bff; font-size: 18px; } #osLine { flex: 1 1 90px; min-width: 0; height: 40px; border: 1px solid #46527a; border-radius: 8px; padding: 0 10px; background: #0c1122; color: #fff; font: 16px var(--mono); } #osLine:focus { outline: 2px solid #6d8bff; }
+  @media (max-width: 860px), (max-height: 520px) { body.touch .os-win:not(.full) .os-line .ks button:nth-child(n+3) { display: none; } body.touch .os-win .os-tb { height: 30px; } body.touch #osTerm { font-size: 14.5px; } }
+  #gfx { min-height: 38px; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: inherit; font: 600 14px var(--ui); }
+  #os.kb { overflow: hidden; } #os.kb :is(.os-task, .os-side, #osSideOpen, .os-icon, .os-tb) { display: none !important; } #os.kb .os-desk, #os.kb .os-win { left: 0 !important; right: 0 !important; top: 0 !important; bottom: 0 !important; width: auto !important; height: auto !important; border: 0; } #os.kb .os-line .ks button { display: block !important; }
   #osTerm .cur { background: #cccccc; color: #0c0c0c; animation: blink 1.06s steps(1) infinite; }
   #osTerm .cur.ul { background: transparent; color: inherit; border-bottom: 2px solid #ccc; }
   @keyframes blink { 50% { background: transparent; color: inherit; border-color: transparent; } }
@@ -223,6 +229,7 @@
 <link rel="stylesheet" href="css/oxu-ui.css">
 <link rel="stylesheet" href="css/board.css">
 <link rel="stylesheet" href="css/gear.css">
+<link rel="stylesheet" href="css/touch.css">
 <script>try{var __t=localStorage.getItem("lab.theme");if(__t==="dark"||(__t===null&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
 <link rel="stylesheet" href="css/theme.css">
 <style>
@@ -230,6 +237,132 @@
   @media (pointer: coarse) and (orientation: portrait), (max-width: 860px) and (orientation: portrait) { #hint { bottom: 232px !important; font-size: 12.5px !important; } .bld-belt { bottom: calc(306px + env(safe-area-inset-bottom, 0px)) !important; width: max-content; flex-wrap: nowrap !important; gap: 4px !important; padding: 4px !important; } .bld-belt .carry { flex-basis: auto !important; min-width: 0; } }
   @media (max-height: 520px) and (orientation: landscape) { .bld-belt { left: 42.5% !important; gap: 4px !important; padding: 4px !important; } .bld-belt { flex-wrap: nowrap !important; } .bld-belt .carry { font-size: 10.5px !important; padding: 2px 6px !important; white-space: normal !important; max-width: 150px !important; flex-basis: auto !important; line-height: 1.15; } .bld-belt .carry img { width: 72px !important; } #hint { bottom: 68px !important; left: 42.5% !important; max-width: calc(100vw - 424px) !important; width: max-content; white-space: normal; font-size: 12px !important; line-height: 1.6; text-align: center; padding: 4px 10px !important; } }
 </style>
+<!-- yuklash: tools/preload-list.mjs yozadi -->
+<link rel="modulepreload" href="js/oxu/main.js">
+<link rel="modulepreload" href="js/common/clean.js">
+<link rel="modulepreload" href="js/common/vpad.js">
+<link rel="modulepreload" href="js/oxu/touchui.js">
+<link rel="modulepreload" href="js/oxu/icons.js">
+<link rel="modulepreload" href="js/common/ui.js">
+<link rel="modulepreload" href="js/common/audio.js">
+<link rel="modulepreload" href="js/oxu/internet.js">
+<link rel="modulepreload" href="vendor/three/three.module.js">
+<link rel="modulepreload" href="js/net/engine.js">
+<link rel="modulepreload" href="js/net/catalog.js">
+<link rel="modulepreload" href="js/net/iot.js">
+<link rel="modulepreload" href="js/net/control.js">
+<link rel="modulepreload" href="js/net/services.js">
+<link rel="modulepreload" href="js/net/ip6.js">
+<link rel="modulepreload" href="js/net/wan.js">
+<link rel="modulepreload" href="js/net/access.js">
+<link rel="modulepreload" href="js/net/qos.js">
+<link rel="modulepreload" href="js/net/wireless.js">
+<link rel="modulepreload" href="js/net/mcu.js">
+<link rel="modulepreload" href="js/net/vpn.js">
+<link rel="modulepreload" href="js/oxu/wan.js">
+<link rel="modulepreload" href="js/oxu/hdmi.js">
+<link rel="modulepreload" href="js/oxu/quality.js">
+<link rel="modulepreload" href="js/oxu/term.js">
+<link rel="modulepreload" href="js/net/ios.js">
+<link rel="modulepreload" href="js/net/ios-admin.js">
+<link rel="modulepreload" href="js/net/ios6.js">
+<link rel="modulepreload" href="js/net/ios-sec.js">
+<link rel="modulepreload" href="js/net/ios-access.js">
+<link rel="modulepreload" href="js/net/ios-dev.js">
+<link rel="modulepreload" href="js/common/touchjoy.js">
+<link rel="modulepreload" href="js/oxu/world.js">
+<link rel="modulepreload" href="js/oxu/window.js">
+<link rel="modulepreload" href="js/oxu/bake.js">
+<link rel="modulepreload" href="js/oxu/banners.js">
+<link rel="modulepreload" href="js/oxu/textfit.js">
+<link rel="modulepreload" href="js/oxu/autolay.js">
+<link rel="modulepreload" href="js/oxu/pcmodel.js">
+<link rel="modulepreload" href="js/common/thin.js">
+<link rel="modulepreload" href="js/vrlab/glb.js">
+<link rel="modulepreload" href="js/oxu/devices.js">
+<link rel="modulepreload" href="js/net/devart.js">
+<link rel="modulepreload" href="js/net/iconsiot.js">
+<link rel="modulepreload" href="js/net/panels.js">
+<link rel="modulepreload" href="js/oxu/rj45.js">
+<link rel="modulepreload" href="js/oxu/floors.js">
+<link rel="modulepreload" href="js/oxu/building.js">
+<link rel="modulepreload" href="js/oxu/doors.js">
+<link rel="modulepreload" href="js/oxu/zones.js">
+<link rel="modulepreload" href="js/oxu/camera.js">
+<link rel="modulepreload" href="js/oxu/decor.js">
+<link rel="modulepreload" href="js/oxu/build.js">
+<link rel="modulepreload" href="js/oxu/tools.js">
+<link rel="modulepreload" href="js/oxu/serverroom.js">
+<link rel="modulepreload" href="js/common/i18n.js">
+<link rel="modulepreload" href="js/common/i18n-rooms.js">
+<link rel="modulepreload" href="js/oxu/wallart.js">
+<link rel="modulepreload" href="js/oxu/server3d.js">
+<link rel="modulepreload" href="js/oxu/serverparts.js">
+<link rel="modulepreload" href="js/oxu/gear3d.js">
+<link rel="modulepreload" href="js/oxu/crimp3d.js">
+<link rel="modulepreload" href="js/net/crimp.js">
+<link rel="modulepreload" href="js/common/auth.js">
+<link rel="modulepreload" href="js/common/supa.js">
+<link rel="modulepreload" href="js/common/config.js">
+<link rel="modulepreload" href="js/common/demo-game.js">
+<link rel="modulepreload" href="js/common/tasks.js">
+<link rel="modulepreload" href="js/oxu/assemble.js">
+<link rel="modulepreload" href="js/oxu/workstation.js">
+<link rel="modulepreload" href="js/oxu/gearcat.js">
+<link rel="modulepreload" href="js/oxu/wall.js">
+<link rel="modulepreload" href="js/oxu/cammount3d.js">
+<link rel="modulepreload" href="js/vrlab/hands.js">
+<link rel="modulepreload" href="js/oxu/wallpath.js">
+<link rel="modulepreload" href="js/oxu/cctv.js">
+<link rel="modulepreload" href="js/vrlab/avatar.js">
+<link rel="modulepreload" href="js/vrlab/gait.js">
+<link rel="modulepreload" href="js/common/human3d.js">
+<link rel="modulepreload" href="js/oxu/portpanel.js">
+<link rel="modulepreload" href="js/oxu/apps.js">
+<link rel="modulepreload" href="js/oxu/wlan.js">
+<link rel="modulepreload" href="js/net/windows.js">
+<link rel="modulepreload" href="js/net/icons.js">
+<link rel="modulepreload" href="js/net/devui.js">
+<link rel="modulepreload" href="js/net/guide.js">
+<link rel="modulepreload" href="js/net/appui.js">
+<link rel="modulepreload" href="js/net/i18n.js">
+<link rel="modulepreload" href="js/net/ptwin.js">
+<link rel="modulepreload" href="js/oxu/gear.js">
+<link rel="modulepreload" href="js/common/i18n-wall.js">
+<link rel="modulepreload" href="js/common/i18n-oxui.js">
+<link rel="modulepreload" href="js/common/i18n-lessons.js">
+<link rel="modulepreload" href="js/common/i18n-gear.js">
+<link rel="modulepreload" href="js/common/i18n-inet.js">
+<link rel="modulepreload" href="js/oxu/bonus.js">
+<link rel="modulepreload" href="js/oxu/radar.js">
+<link rel="modulepreload" href="js/oxu/boards.js">
+<link rel="modulepreload" href="js/oxu/boardcore.js">
+<link rel="modulepreload" href="js/oxu/boardui.js">
+<link rel="modulepreload" href="js/oxu/map3d.js">
+<link rel="modulepreload" href="js/oxu/mappeople.js">
+<link rel="modulepreload" href="js/oxu/live.js">
+<link rel="modulepreload" href="js/oxu/lessons.js">
+<link rel="modulepreload" href="js/oxu/waypoint.js">
+<link rel="modulepreload" href="js/oxu/lessonpanel.js">
+<link rel="modulepreload" href="js/oxu/microsteps.js">
+<link rel="modulepreload" href="js/oxu/lessonart.js">
+<link rel="modulepreload" href="js/oxu/hudfit.js">
+<link rel="modulepreload" href="js/common/rooms.js">
+<link rel="modulepreload" href="js/common/remote3d.js">
+<link rel="modulepreload" href="js/common/social.js">
+<link rel="modulepreload" href="js/common/coins.js">
+<link rel="modulepreload" href="js/common/prefs.js">
+<link rel="modulepreload" href="js/common/i18n-data.js">
+<link rel="modulepreload" href="js/common/i18n-circuit.js">
+<link rel="modulepreload" href="js/common/i18n-labs.js">
+<link rel="modulepreload" href="js/common/i18n-game.js">
+<link rel="modulepreload" href="js/common/burger.js">
+<link rel="modulepreload" href="js/common/landscape.js">
+<link rel="preload" as="fetch" crossorigin href="models/komputer_desktop.glb.gz">
+<link rel="preload" as="fetch" crossorigin href="models/talaba.glb.gz">
+<link rel="preload" as="fetch" crossorigin href="models/hands/right.glb">
+<link rel="preload" as="fetch" crossorigin href="models/hands/left.glb">
+<!-- /yuklash -->
 </head>
 <body class="has-3d">
 <canvas id="c3d" tabindex="0"></canvas>
@@ -266,6 +399,8 @@
     <tr><td><kbd>C</kbd></td><td>Konsol CLI (PuTTY) · shkafda — Server konsoli (KVM)</td></tr>
     <tr><td><kbd>B</kbd></td><td>Qurilma ma'lumoti: portlar, ulangan kabellar, IP</td></tr>
     <tr><td>Port paneli</td><td>Qo'ldagi kabel uchini sichqoncha bilan portga sudrab, qo'yib yuboring</td></tr>
+    <tr><td><kbd>L</kbd></td><td>Kabel yo'lini devorga chizish; yana <kbd>L</kbd>: kabel o'zi tortiladi. <kbd>Ctrl</kbd>+<kbd>Z</kbd>: bekor qilish</td></tr>
+    <tr><td><kbd>T</kbd></td><td>Asboblar sumkasi</td></tr>
     <tr><td><kbd>Q</kbd></td><td>Qo'ldagi kabelni yoki qurilmani joyiga qaytarish</td></tr>
     <tr><td><kbd>M</kbd></td><td>Bino xaritasi: uch qavat, xonalar, jihozlar; bosilgan joyga yurib borish</td></tr>
     <tr><td><kbd>V</kbd></td><td>Kamera: 1-shaxs / 3-shaxs (g'ildirak — masofa)</td></tr>
@@ -273,6 +408,7 @@
   </table>
   <p style="font-size:13px;color:#475569">Kompyuterda: <b>Command Prompt</b> — <code>ipconfig</code>, <code>netsh interface ip set address</code>, <code>ping</code>, <code>tracert</code>, <code>arp -a</code>. <b>PuTTY (COM1)</b> — konsol kabeli bilan ulangan router/kommutatorning Cisco IOS CLI si. O'ngdagi «Namuna buyruqlar» satrini bossangiz, u klaviaturada yozilgandek terib chiqiladi.</p>
   <div class="set-row"><span>Qarash sezgirligi</span><input type="range" id="sens" min="0.3" max="2.5" step="0.1"><b id="sensV"></b></div>
+  <div class="set-row"><span>Tasvir sifati</span><select id="gfx" aria-label="Tasvir sifati"><option value="auto">O'zi tanlaydi</option><option value="lite">Yengil: tez ishlaydi</option><option value="high">Yuqori: tiniqroq</option></select></div>
   <label class="set-row"><input type="checkbox" id="invY"> Yuqori/pastga qarashni teskari qilish</label>
   <p style="font-size:12px;color:#475569"><span>Derazadagi manzara: Buxoro, Poi Kalon.</span> <span class="notr">Euyasik, <a href="https://commons.wikimedia.org/wiki/File:Kalon-Ensemble_Buchara.jpg" target="_blank" rel="noopener">Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a></span></p>
   <div style="text-align:right"><button class="btn" id="helpOk">Boshlash</button></div>
@@ -282,6 +418,7 @@
     <div class="os-icons">
       <button class="os-icon" data-app="cmd"><span style="background:#0c0c0c;color:#ccc;border:1px solid #555">C:\&gt;</span>Command Prompt</button>
       <button class="os-icon" data-app="con"><span style="background:#1f4e8a;color:#fff">PuTTY</span>PuTTY (COM1)</button>
+      <button class="os-icon" data-app="web"><span style="background:#1668ff;color:#fff;font-size:14px">www</span>Internet</button>
       <button class="os-icon" data-app="ipcfg"><span style="background:#e5e7eb;color:#1f2937;font-size:11px">IPv4</span>IP Configuration</button>
       <button class="os-icon" data-app="msg"><span style="background:#16a34a;color:#fff;font-size:20px">✉</span>Xabarlar</button>
       <button class="os-icon" data-app="file"><span style="background:#f59e0b;color:#fff;font-size:20px">⇄</span>Fayl almashish</button>
@@ -293,7 +430,7 @@
     <div id="osErr"></div><div id="notif"></div>
   </div>
   <div class="os-task"><span class="st"><svg width="18" height="18" viewBox="0 0 18 18"><rect width="8" height="8" fill="#5aa0ff"/><rect x="10" width="8" height="8" fill="#5aa0ff"/><rect y="10" width="8" height="8" fill="#5aa0ff"/><rect x="10" y="10" width="8" height="8" fill="#5aa0ff"/></svg></span><span class="srch">Type here to search</span>
-    <span class="app" data-app="cmd" title="Command Prompt">C:\</span><span class="app" data-app="con" title="PuTTY" style="color:#93c5fd">Pu</span><span class="app" data-app="ipcfg" title="IP Configuration">IP</span><span class="app" data-app="msg" title="Xabarlar" style="color:#4ade80">✉</span><span class="app" data-app="file" title="Fayl almashish" style="color:#fbbf24">⇄</span><span class="app" data-app="cctv" title="Kameralar" style="color:#ff9d95">CAM</span><span class="app" data-app="wifi" title="Wi-Fi" aria-label="Wi-Fi"><svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round"><path d="M2 6a12 12 0 0 1 16 0M5 9.5a7.5 7.5 0 0 1 10 0"/><circle cx="10" cy="13" r="1.4" fill="#7dd3fc" stroke="none"/></svg></span>
+    <span class="app" data-app="cmd" title="Command Prompt">C:\</span><span class="app" data-app="con" title="PuTTY" style="color:#93c5fd">Pu</span><span class="app" data-app="web" title="Internet" style="color:#7db4ff">www</span><span class="app" data-app="ipcfg" title="IP Configuration">IP</span><span class="app" data-app="msg" title="Xabarlar" style="color:#4ade80">✉</span><span class="app" data-app="file" title="Fayl almashish" style="color:#fbbf24">⇄</span><span class="app" data-app="cctv" title="Kameralar" style="color:#ff9d95">CAM</span><span class="app" data-app="wifi" title="Wi-Fi" aria-label="Wi-Fi"><svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round"><path d="M2 6a12 12 0 0 1 16 0M5 9.5a7.5 7.5 0 0 1 10 0"/><circle cx="10" cy="13" r="1.4" fill="#7dd3fc" stroke="none"/></svg></span>
     <span class="sp"></span><button class="ex" id="osExit">Chiqish (Esc)</button><span class="clk" id="osClk"></span></div>
 </div>
 <div id="load"><div><img src="img/oxu-logo.webp" alt=""><h2 style="margin:14px 0 4px;font:700 22px Georgia,serif">Osiyo Xalqaro Universiteti</h2><div style="opacity:.8">Kompyuter tarmoqlari laboratoriyasi yuklanmoqda…</div><div class="pb"><i id="loadBar"></i></div><div id="loadTxt" style="font-size:12px;opacity:.7"></div></div></div>

@@ -6,7 +6,7 @@ import * as ROOM from './i18n-rooms.js';
 import * as LABS from './i18n-labs.js';
 import * as GAME from './i18n-game.js';
 
-addRaw(DATA); addRx(RXS); addRaw(CIRC.DATA); addRx(CIRC.RXS); addRaw(ROOM.DATA); addRx(ROOM.RXS); addRaw(LABS.DATA); addRx(LABS.RXS); addRaw(GAME.DATA); addRx(GAME.RXS);
+addRaw('Menyu|Menu|Меню\nTo\'liq ekran|Full screen|Во весь экран\nTo\'liq ekrandan chiqish|Exit full screen|Выйти из полного экрана'); addRaw(DATA); addRx(RXS); addRaw(CIRC.DATA); addRx(CIRC.RXS); addRaw(ROOM.DATA); addRx(ROOM.RXS); addRaw(LABS.DATA); addRx(LABS.RXS); addRaw(GAME.DATA); addRx(GAME.RXS);
 const KEY = 'lab.theme';
 const stored = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 export const theme = () => document.documentElement.classList.contains('dark') ? 'dark' : 'light';

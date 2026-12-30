@@ -1,4 +1,5 @@
 // Talaba modeli noldan: tana, kiyim, soch va ryukzak matematik sirtlar (SDF) bilan chiziladi, to'rga aylantiriladi, skeletga bog'lanadi.
+// Keyin yengil nusxa ham yangilanadi (models/talaba.glb.gz, tools/slim-glb.html + gzip -9).
 // Ishga tushirish: node tools/model/student.mjs  →  models/talaba.glb   (tashqi model yoki kutubxona ishlatilmaydi)
 import { writeFileSync } from 'node:fs';
 const { sin, cos, abs, max, min, sqrt, hypot, PI, exp } = Math;

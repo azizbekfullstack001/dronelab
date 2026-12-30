@@ -34,7 +34,7 @@ function dock() {
     tg.onclick = () => d.classList.toggle('min'); d.append(tg); stage.append(d);
     if (matchMedia('(max-height: 520px) and (orientation: landscape)').matches) d.classList.add('min');   // gorizontal telefonda sahna katta bo'lsin
     // varaq balandligi: 3D sahna va chizmalar varaqdan yuqoridagi ko'rinadigan qismga sig'adi
-    const sync = () => stage.style.setProperty('--dock-h', (d.offsetParent && d.querySelector('.panel') ? d.offsetHeight : 0) + 'px');
+    const flat = matchMedia('(max-height: 520px) and (orientation: landscape)'), sync = () => stage.style.setProperty('--dock-h', (!flat.matches && d.offsetParent && d.querySelector('.panel') ? d.offsetHeight : 0) + 'px'); flat.addEventListener('change', () => { d.classList.toggle('min', flat.matches); sync(); });        // yotiq telefonda panel yonda ochiladi
     new ResizeObserver(sync).observe(d); new MutationObserver(sync).observe(d, { childList: true }); sync();
   }
   return d;
@@ -95,7 +95,7 @@ function setupCircuit() {
   document.body.append(bar2);
   // hisob, xona, til: ish maydonining o'ng yuqori burchagida
   const acc = document.createElement('div'); acc.id = 'cAcc'; document.body.append(acc);
-  const place = () => { for (const sel of ['.auth-chip', '.room-btn']) { const n = document.querySelector(sel); if (n && n.parentElement !== acc) acc.append(n); } };
+  const place = () => { for (const sel of ['.auth-chip', '.room-btn']) { const n = document.querySelector(sel); if (n && n.parentElement !== acc && !n.closest('.bgr')) acc.append(n); } };
   const fixAcc = () => { acc.style.right = Math.max(12, innerWidth - $('#board').getBoundingClientRect().right + 12) + 'px'; };
   place(); fixAcc(); addEventListener('resize', fixAcc); new ResizeObserver(fixAcc).observe($('#board'));
   new MutationObserver(place).observe(document.body, { childList: true, subtree: true });

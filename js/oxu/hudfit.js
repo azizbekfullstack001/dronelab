@@ -31,7 +31,7 @@ export function setupHudFit() {
       if (belt.offsetWidth > free) { belt.classList.add('two'); belt.style.maxWidth = free + 'px'; }
       place(belt, L, R); up += belt.offsetHeight + 8;
     }
-    if (shown(hold)) { hold.style.maxWidth = Math.min(560, free) + 'px'; hold.style.bottom = Math.max(up, 76) + 'px'; place(hold, L, R); up = Math.max(up, 76) + hold.offsetHeight + 8; }
+    if (shown(hold)) { hold.style.maxWidth = Math.min(820, free) + 'px'; hold.style.bottom = Math.max(up, 76) + 'px'; place(hold, L, R); up = Math.max(up, 76) + hold.offsetHeight + 8; }
     if (hint) { hint.classList.add('fit'); hint.style.maxWidth = free + 'px'; hint.style.bottom = Math.max(up, 76) + 'px'; place(hint, L, R); up = Math.max(up, 76) + hint.offsetHeight + 8; }
     if (shown(lock)) { lock.style.maxWidth = free + 'px'; lock.style.top = Math.round(Math.min(innerHeight * .58, innerHeight - up - lock.offsetHeight)) + 'px'; place(lock, L, R); }
     const TL = shown(mis) ? L : shown(open) ? open.offsetLeft + open.offsetWidth + GAP : GAP, TR = innerWidth - GAP;

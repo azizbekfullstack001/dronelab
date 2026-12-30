@@ -333,7 +333,7 @@ function iotService(S2, main, w) {
 // ---- Terminal vidjeti ----
 const terms = new Set();
 function makeTerm(b, o) {
-  const t = el('div', { class: 'term' }), pre = el('span'), line = el('div'), pr = el('span', { class: 'pr' }), inp = el('input', { spellcheck: 'false', autocomplete: 'off' });
+  const t = el('div', { class: 'term' }), pre = el('span'), line = el('div'), pr = el('span', { class: 'pr' }), inp = el('input', { spellcheck: 'false', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', enterkeyhint: 'send' });
   line.append(pr, inp); t.append(pre, line); b.append(t);
   let hi = -1; const hist = o.hist;
   const draw = () => { const lg = o.log(); pre.textContent = lg; pr.textContent = o.prompt(); inp.style.setProperty('width', !o.prompt() && lg && !lg.endsWith('\n') ? '10ch' : 'calc(100% - ' + (o.prompt().length + 2) + 'ch)', 'important'); inp.type = o.password && o.password() ? 'password' : 'text'; line.style.display = o.busy && o.busy() ? 'none' : ''; t.scrollTop = t.scrollHeight; };
@@ -345,6 +345,14 @@ function makeTerm(b, o) {
     else if (e.key === 'z' && e.ctrlKey) { e.preventDefault(); o.ctrlZ && o.ctrlZ(); draw(); }
     else if (e.key === 'F6' && e.ctrlKey) { e.preventDefault(); inp.blur(); }
   });
+  // telefon klaviaturasida Tab, strelka va Ctrl yo'q: ular terminal ostida tugma bo'lib turadi
+  if (matchMedia('(pointer: coarse)').matches || matchMedia('(max-width: 860px)').matches) {
+    const sim = (key, x = {}) => { inp.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...x })); inp.focus({ preventScroll: true }); }, k = (n, l, f) => el('button', { type: 'button', class: 'notr', 'aria-label': l, onpointerdown: e => e.preventDefault(), onclick: f }, n);
+    b.append(el('div', { class: 'term-keys' }, k('Tab', 'Tab', () => sim('Tab')), k('↑', 'Oldingi buyruq', () => sim('ArrowUp')), k('↓', 'Keyingi buyruq', () => sim('ArrowDown')), k('?', '?', () => { inp.value += '?'; sim('Enter'); }), o.ctrlZ ? k('Ctrl+Z', 'Ctrl+Z', () => sim('z', { ctrlKey: true })) : null, k('↵', 'Yuborish', () => sim('Enter')))); b.classList.add('has-keys');
+    // klaviatura ochilganda terminal ko'rinib turgan joyning hammasini egallaydi
+    const vv = window.visualViewport, fit = () => { if (!t.isConnected) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); return; } const on = document.activeElement === inp && (vv.height < innerHeight - 90 || vv.height < 250); b.classList.toggle('kb', on); b.style.top = on ? vv.offsetTop + 'px' : ''; b.style.height = on ? vv.height + 'px' : ''; t.scrollTop = t.scrollHeight; };
+    if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); inp.addEventListener('focus', () => setTimeout(fit, 80)); inp.addEventListener('blur', () => setTimeout(fit, 80)); }
+  }
   t.addEventListener('mouseup', () => { if (!getSelection().toString()) inp.focus(); });
   // bir necha qatorli konfiguratsiyani joylash — har bir qator alohida buyruq
   inp.addEventListener('paste', e => { const txt = (e.clipboardData || window.clipboardData).getData('text'); if (!/\n/.test(txt)) return; e.preventDefault(); for (const L of txt.replace(/\r/g, '').split('\n')) { if (!L.trim()) continue; if (L.trim()[0] !== '!') hist.push(L); o.exec(L); } draw(); });

@@ -836,7 +836,7 @@ function frame(dt, noRender) {
 // ---------- xona: do'st bilan bitta laboratoriyada (ikkala avatar ko'rinadi, maket umumiy) ----------
 mountAuth();
 {
-  const remote = new RemotePlayers(scene, nick => loadHuman({ tint: tintOf(nick) }), { ik: true }); let lastSig = '';
+  const remote = new RemotePlayers(scene, nick => loadHuman({ tint: tintOf(nick), thinCell: 0.011 }), { ik: true }); let lastSig = '';
   const vrState = () => ({ proj: { id: proj.id, title: proj.title, circuit: proj.circuit, code: proj.code }, epoch, placed: items.map(i => !!i.placed), wires: wires.map(w => !!w.done) });
   const sigOf = () => JSON.stringify([proj.id, epoch, items.map(i => i.placed ? 1 : 0).join(''), wires.map(w => w.done ? 1 : 0).join('')]);
   async function applyVr(st) {

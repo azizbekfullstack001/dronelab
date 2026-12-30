@@ -1,7 +1,7 @@
 // OXU (Osiyo Xalqaro Universiteti) binosi: 214-xona — Kompyuter tarmoqlari laboratoriyasi, yo'lak,
 // 215-xona — Server xonasi. Hamma tekstura kod bilan chiziladi, logo — img/oxu-logo.webp.
 import * as THREE from 'three';
-import { hqCanvas, HQ, ANISO } from './quality.js';
+import { hqCanvas, ANISO, grain, texLoad } from './quality.js';
 import { buildWindow } from './window.js';
 import { networkBanner, worldBanner } from './banners.js';
 import { drawLines } from './textfit.js';
@@ -18,7 +18,7 @@ const tex = (w, h, draw, rep) => {
   if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); }
   return t;
 };
-const noise = (g, w, h, a, n = 9000) => { n *= HQ * HQ; for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${Math.random() * a})`; g.fillRect(Math.random() * w, Math.random() * h, 1.5 / HQ, 1.5 / HQ); } };
+const noise = (g, w, h, a, n = 9000) => grain(g, w, h, a, n);
 
 export function buildWorld(scene) {
   const colliders = [], walls = new THREE.Group(), anchors = {}; scene.add(walls);
@@ -40,7 +40,7 @@ export function buildWorld(scene) {
   const raisedTex = tex(512, 512, (g, w, h) => { g.fillStyle = '#c9ced6'; g.fillRect(0, 0, w, h); noise(g, w, h, 0.07, 15000); g.strokeStyle = '#7b8494'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6); for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) { g.fillStyle = 'rgba(60,70,90,.25)'; g.beginPath(); g.arc(40 + i * 40, 40 + j * 40, 5, 0, 7); g.fill(); } }, [10, 15]);
   const ceilTex = tex(512, 512, (g, w, h) => { g.fillStyle = '#f7f7f5'; g.fillRect(0, 0, w, h); noise(g, w, h, 0.06, 20000); g.strokeStyle = '#c9c9c4'; g.lineWidth = 5; g.strokeRect(0, 0, w, h); }, [20, 9]);
   // eshiklar: yong'oq shpon fotosurati (Poly Haven, CC0) — oddiy tekis sirt, naqshsiz
-  const doorT = new THREE.TextureLoader().load('img/building/walnut_veneer_diff.webp'); doorT.colorSpace = THREE.SRGBColorSpace; doorT.wrapS = doorT.wrapT = THREE.RepeatWrapping; doorT.repeat.set(0.45, 1); doorT.anisotropy = ANISO;
+  const doorT = texLoad('img/building/walnut_veneer_diff.webp'); doorT.colorSpace = THREE.SRGBColorSpace; doorT.wrapS = doorT.wrapT = THREE.RepeatWrapping; doorT.repeat.set(0.45, 1); doorT.anisotropy = ANISO;
   const doorM = new THREE.MeshStandardMaterial({ map: doorT, color: 0xffe9d2, roughness: 0.5 });
   const metalM = new THREE.MeshStandardMaterial({ color: 0xb8bec7, metalness: 0.7, roughness: 0.35 });
 
@@ -71,7 +71,7 @@ export function buildWorld(scene) {
   dado(0, 4.5, 3, 4.5, 0, -1); dado(0, -4.5, 0, 4.5, 1, 0); dado(3, -4.5, 3, 4.5, -1, 0);
 
   // ---- logo va yozuvlar ----
-  const logoTex = new THREE.TextureLoader().load('img/oxu-logo.webp'); logoTex.colorSpace = THREE.SRGBColorSpace; logoTex.anisotropy = ANISO;
+  const logoTex = texLoad('img/oxu-logo.webp'); logoTex.colorSpace = THREE.SRGBColorSpace; logoTex.anisotropy = ANISO;
   const plane = (w, h, mat, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); return m; };
   const logoMat = new THREE.MeshStandardMaterial({ map: logoTex, transparent: true, alphaTest: 0.05, roughness: 0.5 });
   const logo = (h, x, y, z, ry) => plane(h * 0.77, h, logoMat, x, y, z, ry);
@@ -133,7 +133,7 @@ export function buildWorld(scene) {
   const ext = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.5, 16), new THREE.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.4 })); ext.position.set(8.8, 0.3, 3.9); scene.add(ext);
   box(0.32, 0.06, 5.4, metalM, 7.8, 2.75, 1.0, false);
   // ---- bannerlar (foydalanuvchi rasmlari) ----
-  const imgTex = url => { const t = new THREE.TextureLoader().load(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; return t; };
+  const imgTex = url => { const t = texLoad(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; return t; };
   const posters = [];
   const banner = (map, w, h, x, y, z, ry) => {
     const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g); posters.push({ g, w: w + 0.1, h: h + 0.1, get url() { return map.image.toDataURL('image/jpeg', 0.9); }, label: 'Banner', html: '' });

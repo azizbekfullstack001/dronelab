@@ -130,7 +130,7 @@ const CSS = `
 .bld-clamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; }
 .bld-prog { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; } .bld-prog div { border-top: 4px solid #d0d8ec; padding-top: 8px; font-size: 13px; color: #55618a; line-height: 1.4; } .bld-prog b { display: block; font-size: 15px; color: #16224a; } .bld-prog .ok { border-color: #2f9e6a; } .bld-prog .cur { border-color: #f5b71f; }
 .bld-belt { position: fixed; z-index: 24; left: 50%; bottom: 70px; transform: translateX(-50%); display: none; gap: 6px; padding: 6px; background: rgba(18,28,62,.93); border-radius: 12px; font-family: Archivo, system-ui, sans-serif; }
-.bld-belt.on { display: flex; } .bld-belt button { display: flex; align-items: center; gap: 7px; padding: 4px 10px 4px 4px; border: 2px solid transparent; background: rgba(255,255,255,.09); color: #e8edfb; border-radius: 9px; font: 600 12.5px Archivo, system-ui; cursor: pointer; } .bld-belt button img { width: 36px; height: 36px; object-fit: contain; background: #e8ecf4; border-radius: 6px; } .bld-belt button kbd { font: 700 11px Archivo, system-ui; color: #a9b8ea; } .bld-belt button.on { border-color: #f5b71f; }
+.bld-belt.on { display: flex; } .bld-belt button { display: flex; align-items: center; gap: 7px; padding: 4px 10px 4px 4px; border: 2px solid transparent; background: rgba(255,255,255,.09); color: #e8edfb; border-radius: 9px; font: 600 12.5px Archivo, system-ui; cursor: pointer; } .bld-belt button img { width: 36px; height: 36px; object-fit: contain; background: #e8ecf4; border-radius: 6px; } .bld-belt button kbd { font: 700 11px Archivo, system-ui; color: #16224a; } .bld-belt button.on { border-color: #f5b71f; } .bld-belt .bag { min-height: 44px; padding: 4px 11px; } .bld-belt .bag b { min-width: 21px; padding: 1px 6px; border-radius: 9px; background: #f5b71f; color: #16224a; font-size: 12px; text-align: center; }
 .bld-belt .carry { display: flex; align-items: center; gap: 10px; padding: 2px 10px 2px 4px; color: #ffd975; font: 700 13px Archivo, system-ui; max-width: 330px; line-height: 1.2; } .bld-belt .carry small { display: block; font-size: 11.5px; font-weight: 600; color: #c3cdf0; } .bld-belt .carry img { width: 150px; height: 30px; object-fit: contain; }
 @media (max-width: 760px) { .bld-ov { padding: 0; } .bld, .bld:has(.bld-shop) { height: 100%; max-height: 100%; border-radius: 0; } .bld-b { padding: 14px; } .bld-shop { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } .bld-cats { flex-direction: row; padding: 8px; } .bld-cats button { white-space: nowrap; padding: 9px 12px; font-size: 13.5px; } .bld-list { padding: 12px; } .bld-kit { flex-wrap: wrap; } .bld-split { grid-template-columns: 1fr; } .bld-item .row { flex-wrap: wrap; gap: 10px; } .bld-item .row > div { flex-basis: 100%; } .bld-item .price { flex: 1; } .bld-item .pic { padding: 14px 8px; } .bld-prog div { font-size: 0; } .bld-prog b { font-size: 12.5px; } .bld-hole { width: 40px; height: 40px; margin: -20px 0 0 -20px; } .bld-hole svg { width: 22px; height: 22px; } }
 @media (max-height: 520px) and (orientation: landscape) { .bld-ov { padding: 0; } .bld, .bld:has(.bld-shop) { width: 100%; height: 100%; max-height: 100%; border-radius: 0; } .bld-h { padding: 7px 14px; } .bld-h h3 { font-size: 16px; } .bld-cats { padding: 6px; } .bld-cats button { padding: 8px 11px; } .bld-stage { padding: 34px 0; } }
@@ -295,7 +295,10 @@ export function setupServerLab(ctx) {
 
   // ---- qo'l: asbob yoki qurilma ----
   st.belt ||= [];
-  let tool = st.belt.includes(st.tool) ? st.tool : null, carry = null, bag = null, handObj = null;
+  // asboblar sumkada turadi: ish boshlanganda kerakligi o'zi qo'lga chiqadi, ish tugagach yana sumkaga qaytadi. pin — talaba o'zi tanlab ushlab turgan asbob
+  let tool = null, pin = false, beltOpen = false, usedAt = 0, carry = null, bag = null, handObj = null; st.tool = null;
+  const working = () => ov.classList.contains('on') || !!asm || !!document.querySelector('.cm-ov, .cr3-ov, .asm-ov, .cv-ov, .pp-ov');
+  const holster = () => { if (!tool) return; const now = performance.now(); if (pin || carry || working()) { usedAt = now; return; } if (now - usedAt > 1200) { tool = st.tool = null; setHand(true); } };
   const belt = el('div', { class: 'bld-belt' }); document.body.append(belt);
   function setHand(quiet) {
     if (handObj) { handObj.removeFromParent(); handObj = null; }
@@ -303,29 +306,31 @@ export function setupServerLab(ctx) {
     if (handObj) { handObj.userData.hand = 1; scene.add(handObj); }         // hand — sahna guruhlarga ajratilganda qo'ldagi narsa ko'chirilmasin
     drawBelt(); if (!quiet) save();
   }
-  function selectTool(id) { if (carry) return toast("Qo'lingiz band: avval qurilmani shkafga qo'ying", 'warn'); tool = tool === id ? null : id; st.tool = tool; if (tool) sfx.click(); setHand(); }
+  function selectTool(id) { if (carry) return toast("Qo'lingiz band: avval qurilmani shkafga qo'ying", 'warn'); tool = tool === id ? null : id; st.tool = tool; pin = !!tool && !working(); beltOpen = false; usedAt = performance.now(); if (tool) sfx.click(); setHand(); }
   function drawBelt() {
     st.belt.sort((a, b) => toolById(a).key - toolById(b).key);       // kamarda 1, 2, 3, 4, 5 tartibida turadi
-    const kids = st.belt.map(id => { const t = toolById(id); return el('button', { type: 'button', class: tool === id ? 'on' : '', title: t.name, onclick: () => selectTool(id) }, img(t.img), el('span', {}, t.name.split(' (')[0]), el('kbd', {}, t.key)); });
+    const bagB = el('button', { type: 'button', class: 'bag', title: 'Asboblar sumkasi (T)', 'aria-expanded': String(beltOpen), onclick: () => { beltOpen = !beltOpen; drawBelt(); } }, ic(beltOpen ? 'close' : 'tools', 20), el('span', {}, 'Asboblar'), beltOpen ? null : el('b', { class: 'notr' }, st.belt.length), el('kbd', {}, 'T'));
+    const kids = !st.belt.length ? [] : (beltOpen ? st.belt : tool ? [tool] : []).map(id => { const t = toolById(id); return el('button', { type: 'button', class: tool === id ? 'on' : '', title: t.name, onclick: () => selectTool(id) }, img(t.img), el('span', {}, t.name.split(' (')[0]), el('kbd', {}, t.key)); }); if (st.belt.length && !carry) kids.push(bagB);
     const c = carry || bag; if (c) kids.push(el('div', { class: 'carry' }, img(productImage(prod(c.pid))), el('div', {}, prod(c.pid).name, bag ? el('small', {}, 'Sumkada') : null)));
-    belt.replaceChildren(...kids); belt.classList.toggle('on', kids.length > 0);
+    belt.replaceChildren(...kids); belt.classList.toggle('on', kids.length > 0); belt.classList.toggle('all', beltOpen);
   }
   addEventListener('keydown', e => {
     if (/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '') || document.querySelector('#mod.on, #os.on')) return;
     const t = TOOLS.find(x => 'Digit' + x.key === e.code); if (t && st.belt.includes(t.id)) { if (tool !== t.id) selectTool(t.id); if (ov.classList.contains('on') && again) again(); }
-    if (e.code === 'Digit0' && tool) { tool = null; st.tool = null; setHand(); }
+    if (e.code === 'Digit0' && tool) { tool = null; st.tool = null; pin = false; setHand(); }
+    if (e.code === 'KeyT' && !e.repeat && st.belt.length && !working()) { beltOpen = !beltOpen; drawBelt(); }
   });
-  const need = (ids, what) => { if (ids.includes(tool)) return true; const have = ids.find(i => st.belt.includes(i)); if (have) { tool = st.tool = have; setHand(); return true; }      // kerakli asbob kamarda — o'zi qo'lga olinadi
+  const need = (ids, what) => { if (ids.includes(tool)) return true; const have = ids.find(i => st.belt.includes(i)); if (have) { tool = st.tool = have; usedAt = performance.now(); setHand(); return true; }      // kerakli asbob kamarda — o'zi qo'lga olinadi
     const names = ids.map(i => toolById(i).name.split(' (')[0]).join(' yoki '); toast(`${what}: qo'lingizda ${names} bo'lishi kerak. Uni asboblar qutisidan oling (do'kon stoli yonida).`, 'warn', 4200); return false; };
   const toolSwitch = (fit = null) => st.belt.length ? el('div', { class: 'bld-pick' }, ...st.belt.map(id => { const t = toolById(id); return el('button', { type: 'button', class: (tool === id ? 'on' : '') + (fit && !fit.includes(id) ? ' off' : ''), disabled: !!fit && !fit.includes(id), 'aria-pressed': String(tool === id), onclick: () => { if (tool !== id) selectTool(id); again && again(); } }, img(t.img), t.name.split(' (')[0]); })) : el('button', { type: 'button', class: 'bld-btn go', onclick: () => openToolbox() }, 'Avval asboblarni olish');
   let again = null;
 
   function openToolbox() {
     const render = () => { again = null; show(head('Asboblar qutisi', false), el('div', { class: 'bld-b' },
-      el('p', { style: 'margin:0 0 12px;color:#5a6b7a;font-size:13px' }, "Qurilmani shkafga o'rnatish uchun asboblar. Asbobni olsangiz u belbog'ingizga taqiladi; ekranning pastidagi paneldan yoki 1–5 tugmalari bilan qo'lga olasiz, 0 — qo'lni bo'shatish."),
+      el('p', { style: 'margin:0 0 12px;color:#5a6b7a;font-size:13px' }, "Qurilmani shkafga o'rnatish uchun asboblar. Olingan asbob sumkangizga tushadi va ish boshlanganda o'zi qo'lga chiqadi. O'zingiz olmoqchi bo'lsangiz: T — sumka, 1–5 — asbob, 0 — sumkaga solish."),
       el('div', { class: 'bld-tools' }, ...TOOLS.map(t => el('div', { class: 'bld-tool' + (tool === t.id ? ' on' : '') }, img(t.img), el('b', {}, t.name), el('small', {}, t.use),
         st.belt.includes(t.id) ? el('button', { class: 'bld-btn ' + (tool === t.id ? '' : 'sec'), type: 'button', onclick: () => { selectTool(t.id); render(); } }, tool === t.id ? "Qo'lda" : "Qo'lga olish") : el('button', { class: 'bld-btn', type: 'button', onclick: () => { st.belt.push(t.id); tool = t.id; st.tool = tool; sfx.click(); setHand(); render(); } }, 'Olish')))),
-      el('div', { class: 'bld-row', style: 'margin-top:14px' }, el('button', { class: 'bld-btn', type: 'button', onclick: () => { for (const t of TOOLS) if (!st.belt.includes(t.id)) st.belt.push(t.id); setHand(); toast("Hamma asboblar belbog'ingizda", 'ok', 2200); render(); } }, "Hammasini belbog'ga taqish"), st.belt.length ? el('button', { class: 'bld-btn sec', type: 'button', onclick: () => { st.belt = []; tool = null; st.tool = null; setHand(); render(); } }, 'Asboblarni qutiga qaytarish') : null))); };
+      el('div', { class: 'bld-row', style: 'margin-top:14px' }, el('button', { class: 'bld-btn', type: 'button', onclick: () => { for (const t of TOOLS) if (!st.belt.includes(t.id)) st.belt.push(t.id); setHand(); toast("Hamma asboblar sumkangizda", 'ok', 2200); render(); } }, "Hammasini sumkaga solish"), st.belt.length ? el('button', { class: 'bld-btn sec', type: 'button', onclick: () => { st.belt = []; tool = null; st.tool = null; setHand(); render(); } }, 'Asboblarni qutiga qaytarish') : null))); };
     render();
   }
 
@@ -547,7 +552,7 @@ export function setupServerLab(ctx) {
   let freeHook = null;               // erkin qo'yilgan qurilmalar (gear.js)
   function putBack() { if (!carry || moving) return false; const i = carry; carry = null; setHand(); toast(`${prod(i.pid).name} stolga qaytarildi`, 'info', 2200); return true; }
 
-  function update() {
+  function update() { holster();
     for (const k in cab.tools) cab.tools[k].visible = !st.belt.includes(k);      // belbog'dagi asbob panelda ko'rinmaydi
     const pos = ctx.player && ctx.player(), inRoom = !!pos && pos.x > 3.05 && pos.x < 9.1 && Math.abs(pos.y) < 1 && pos.z > -4.6;
     if (performance.now() - gT > 250) { gT = performance.now(); gS = inRoom && (!ctx.guideOn || ctx.guideOn()) ? nextStep() : null; }
@@ -571,7 +576,7 @@ export function setupServerLab(ctx) {
     st.parts = asm ? st.parts : readStock(b.parts); if (!asm) { const nb = clean(b.bench), diff = JSON.stringify(nb) !== JSON.stringify(st.bench); Object.assign(st.bench, nb); if (diff) syncBench(); }
     Object.assign(st, { trunk: +b.trunk || 0, nics: b.nics || st.nics || [], free: freeHook ? freeHook.sync(b.free) : b.free || [], inv: (b.inv || []).filter(i => prod(i.pid)), seq: Math.max(st.seq || 0, b.seq || 0) }); for (const s of st.slots) mountSlot(s, false); if (carry && !moving) { const i = st.inv.find(x => x.id === carry.id); if (i) carry = i; else { carry = null; setHand(true); } } if (bag) { bag = st.inv.find(x => x.id === bag.id) || null; drawBelt(); } syncBoxes(); if (ov.classList.contains('on') && again) again();
   }
-  const giveTool = id => { if (!st.belt.includes(id)) st.belt.push(id); if (!carry) { tool = st.tool = id; setHand(); } else drawBelt(); };
+  const giveTool = id => { if (!st.belt.includes(id)) st.belt.push(id); if (!carry) { tool = st.tool = id; pin = false; usedAt = performance.now(); setHand(); } else drawBelt(); };
   const api = { ui: { show, head, close, el, img, money, toolSwitch, need, setAgain: f => { again = f; }, get open() { return ov.classList.contains('on'); } }, setWallCost: f => { wallCost = f; },
     // devor montaji: qo'ldagi quti sarflanadi yoki yechilgan jihoz stolga qaytadi
     consume(pid) { const i = carry && (!pid || carry.pid === pid) ? carry : pid && st.inv.find(x => x.pid === pid); if (!i) return false; st.inv = st.inv.filter(x => x !== i); if (i === carry) { carry = null; setHand(); } syncBoxes(); save(); return true; },

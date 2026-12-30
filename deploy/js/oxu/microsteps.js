@@ -1,7 +1,7 @@
 // Mashg'ulot qadamining ichidagi mayda ishlar: «hozir aynan nima qilaman». Holat har safar xonaning haqiqiy ahvolidan olinadi,
 // shuning uchun belgi o'zi qo'yiladi. Tangalar va qadamlar soniga ta'sir qilmaydi (ular lessons.js da).
 import { nic, isOn } from '../net/engine.js';
-import { ROUTE, slots, inv, wl, hasIp, wired, myCamW, poeSw, cabSw, POE, ladAt, ladHand, needTools } from './waypoint.js';
+import { ROUTE, slots, inv, wl, hasIp, wired, myCamW, poeSw, cabSw, POE, ladAt, ladHand, needTools, outOwned } from './waypoint.js';
 
 const KB = k => ` <kbd>${k}</kbd>`, TAKE = { straight: "To'g'ri (ko'k) kabelni oling", cross: "Kesishgan (to'q sariq) kabelni oling", console: 'Konsol (havorang) kabelni oling' };
 const joined = (n, a, b) => n.links.some(l => n.cableOk(l) && ((l.a.dev.name === a && l.b.dev.name === b) || (l.a.dev.name === b && l.b.dev.name === a)));
@@ -23,7 +23,14 @@ const mount = (n, c, re, where, slot) => [
   { t: "Gayka, qisqich va 4 ta vint bilan mahkamlang", ok: !!(slot && slot.secured) }];
 
 const CAM = /^cam/, SWS = /^(s\d|sg|sie)/;
+const lineNo = w => w ? w.id : '214-3';
 const MAP = {
+  L11: {
+    0: (n, H, c) => buy(c, 'cable', 'Kabel va rozetka', 'Devor rozetkasini sotib oling', has(n, /^roz2$/) || carries(c, /^roz2$/) || !!outOwned(n)),
+    1: (n, H, c) => { const w = outOwned(n), held = carries(c, /^roz2$/); return [{ t: 'Asboblar qutisidan ombur va otvertkani oling' + KB('E'), ok: !!w || held || !needTools(n, ['pliers', 'screwdriver']) }, { t: "Do'kon stolidan rozetkani oling" + KB('E'), ok: !!w || held }, { t: "214-xonadagi sariq halqali qutiga qarab bosing" + KB('E'), ok: !!w }, { t: 'Qobiq, simlar, mexanizm, ramka va sinovni bajaring', ok: !!w }]; },
+    2: (n, H) => { const w = outOwned(n), r = GEN.cable(n, H, { type: 'straight', a: 'PP215', b: 'SW2' }); r[1].t = `Bir uchini PP215 ning ${lineNo(w)} portiga ulang`; r[2].t = "Ikkinchi uchini SW2 ning bo'sh portiga ulang"; return r; },
+    3: (n, H) => { const w = outOwned(n); return GEN.cable(n, H, { type: 'straight', a: 'PC1', b: w ? w.name : 'ROZ-214' }); }
+  },
   L9: {
     0: (n, H, c) => buy(c, 'switch', 'Kommutatorlar', "Kommutatorni tanlab, «Sotib olish» ni bosing", has(n, SWS) || carries(c, SWS) || slots(n).some(s => s.r === 'cab114')),
     1: (n, H, c) => mount(n, c, SWS, "1-qavatga tushing, 114-xona shkafidagi yashil joyga qarab bosing" + KB('E'), slots(n, 'SW').find(s => s.r === 'cab114')),
@@ -81,7 +88,12 @@ export function micro(id, k, n, H, c) {
   const f = (MAP[id] || {})[k]; if (f) return f(n, H, c); if (id === 'L1') return []; const m = ((ROUTE[id] || [])[k] || {}).m; return m ? GEN[m.kind](n, H, m) : [];
 }
 // do'kon oynasi ochilganda kerakli bo'lim o'zi tanlanadi
-export const wantCat = (id, k, n) => id === 'L9' && k === 0 ? 'switch' : id === 'L10' && k === 0 ? 'cam' : id === 'L10' && k === 2 && !poeSw(n) ? 'switch' : null;
+export const wantCat = (id, k, n) => id === 'L9' && k === 0 ? 'switch' : id === 'L11' && k === 0 ? 'cable' : id === 'L10' && k === 0 ? 'cam' : id === 'L10' && k === 2 && !poeSw(n) ? 'switch' : null;
+// internet zanjiri: kompyuterdan saytgacha
+export function netChain(n) {
+  const w = outOwned(n), d = w && n.byName(w.name), ps = d ? [...d.ifaces.values()] : [], pc = n.byName('PC1'), i = nic(pc), here = !!i.link && ps.some(p => p.link === i.link), pp = n.byName('PP215'), sw = !!d && [...pp.ifaces.values()].some(p => p.link && p.name.startsWith('214-') && [p.link.a, p.link.b].some(q => q.dev.name === 'SW2')), up = here && n.linkUp(i.link), ip = !!i.ip, web = !!(n.extra.web || {})['PC1>oxu.uz'] || !!(n.extra.pings || {})['PC1>8.8.8.8'];
+  return [{ i: 'pc', n: 'PC1', ok: up && ip }, { link: here }, { i: 'outlet', n: w ? w.name.replace('ROZ-', '') : 'Rozetka', ok: !!w }, { link: !!w }, { i: 'rack', n: 'PP215', ok: sw }, { link: up }, { i: 'switch', n: 'SW2', ok: up }, { link: ip }, { i: 'router', n: 'R2', ok: ip }, { link: web }, { i: 'globe', n: 'Internet', ok: web }];
+}
 // videokuzatuv zanjiri: tasvir kameradan serverga qanday yetib boradi. Yongan bo'g'in — tayyor
 export function chain(n, rec) {
   const w = myCamW(n), cam = w && n.byName(w.name), src = poeSw(n), up = (a, b) => n.links.some(l => n.linkUp(l) && [l.a, l.b].some(p => p.dev.name === a) && [l.a, l.b].some(p => p.dev.name === b)), fed = !!cam && isOn(cam) && !!nic(cam).link && n.linkUp(nic(cam).link);

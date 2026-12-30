@@ -15,6 +15,7 @@ const CSS = `
 @media (orientation: landscape) and (max-height: 520px) { .vpad.oxu-pad { bottom: calc(52px + env(safe-area-inset-bottom, 0px)); } .vpad.oxu-pad .act { grid-template-columns: 92px 74px 74px; } .vpad.oxu-pad .act button { height: 44px; } .vpad.oxu-pad .act button.main { grid-column: 1; grid-row: 1 / span 2; height: auto; } }
 .vpad .mid { display: grid; grid-auto-flow: column; gap: 6px; width: 100%; justify-content: center; order: -1; margin-bottom: 8px; pointer-events: auto; }
 .vpad .mid button { height: 40px; padding: 0 12px; font: 700 12.5px Archivo, "Segoe UI", sans-serif; }
+@media (orientation: landscape) and (max-height: 520px) { .vpad .mid { position: absolute; right: 168px; bottom: 0; width: auto; margin: 0 !important; order: 0; } .vpad .mid button { height: 44px !important; } }
 `;
 const KEYS = { Space: ['Space', ' '], ArrowUp: ['ArrowUp', 'ArrowUp'], ArrowDown: ['ArrowDown', 'ArrowDown'], ArrowLeft: ['ArrowLeft', 'ArrowLeft'], ArrowRight: ['ArrowRight', 'ArrowRight'] };
 const keyOf = id => KEYS[id] || (/^[A-Z]$/.test(id) ? ['Key' + id, id.toLowerCase()] : [id, id]);

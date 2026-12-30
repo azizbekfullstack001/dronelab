@@ -79,7 +79,7 @@ export function setupBoards(ctx) {
   // ---------- 3D dagi jihoz sifatida ----------
   const items = list.map(s => {
     const n = V(Math.sin(s.ry), 0, Math.cos(s.ry)), fy = s.level * ctx.FH, c = s.pos.clone(), ax = Math.abs(n.x) > 0.5, it = { id: 'bd-' + s.id, kind: 'board', surf: s, label: s.label, level: s.level, center: c, n, stand: s.pos.clone().addScaledVector(n, ctx.standOff ? ctx.standOff(s) : 0.95).setY(fy), pickBox: { s: V(ax ? 0.08 : s.w, s.h, ax ? s.w : 0.08), p: c } };
-    it.hint = () => `<b>${s.label}</b> &nbsp; <kbd>E</kbd> Yozish va chizish`; it.onInteract = key => { if (key === 'E') ctx.act(async () => { open(s.id); }, it); return true; }; return it;
+    const tv = s.kind !== 'white' && ctx.hdmi; it.hint = () => `<b>${s.label}</b> &nbsp; <kbd>E</kbd> Yozish va chizish${tv ? ' &nbsp;|&nbsp; <kbd>C</kbd> HDMI ulash' : ''}`; it.onInteract = key => { if (key === 'C' && tv) ctx.hdmi(s); if (key === 'E') ctx.act(async () => { open(s.id); }, it); return true; }; return it;
   });
   ctx.items.push(...items);
 

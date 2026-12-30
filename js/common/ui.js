@@ -18,8 +18,9 @@ export function el(tag, attrs = {}, ...kids) {
 
 let toastBox;
 export function toast(msg, kind = 'info', ms = 3200) {
-  if (!toastBox) { toastBox = el('div', { class: 'toasts' }); document.body.append(toastBox); }
+  if (!toastBox) { toastBox = document.getElementById('toast'); if (!toastBox) { toastBox = el('div', { class: 'toasts' }); document.body.append(toastBox); } }      // 3D xonada o'z qutisi bor: ikkalasi ustma-ust chiqmasin
   const t = el('div', { class: 'toast ' + kind }, cleanHtml(msg, { cls: true }));
+  for (const o of [...toastBox.children]) if (o.textContent === t.textContent) o.remove(); while (toastBox.children.length >= (innerHeight < 420 ? 1 : innerHeight < 520 || innerWidth < 600 ? 2 : 3)) toastBox.firstElementChild.remove();
   toastBox.append(t);
   if (kind === 'ok') sfx.success(); else if (kind === 'err') sfx.error(); else if (kind === 'warn') sfx.warn(); else sfx.click();
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, ms);
@@ -43,7 +44,7 @@ export function safetyAlert({ title, body, fix, onFix, fixLabel = "Ko'rsat" }) {
 
 export function muteButton() {
   const b = el('button', { class: 'icon-btn', title: 'Ovoz' });
-  const upd = () => b.textContent = sfx.muted ? '🔇' : '🔊';
+  const upd = () => { b.setAttribute('aria-label', 'Ovoz'); b.setAttribute('aria-pressed', String(!sfx.muted)); b.innerHTML = `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500Z"/>${sfx.muted ? '<path d="m16 9.500 5 5m0-5-5 5"/>' : '<path d="M15.500 9a4.200 4.200 0 0 1 0 6M18.200 6.500a8 8 0 0 1 0 11"/>'}</svg>`; };
   b.onclick = () => { sfx.init(); sfx.setMuted(!sfx.muted); upd(); };
   upd();
   return b;

@@ -1,0 +1,46 @@
+// Internet: provayder optikasi (215-xona devoridagi terminal) → R2 → SW2 → patch-panel → rozetka → kompyuter.
+// ISP routeri va WWW serveri tarmoq dvigatelida haqiqiy ishlaydi (marshrut, NAT, DNS, HTTP), lekin xonada ko'rinmaydi: ular provayder tomonida.
+import * as THREE from 'three';
+import { nic, isOn, httpGet, validIp } from '../net/engine.js';
+import { el } from '../common/ui.js';
+import { ic, svg } from './icons.js';
+
+import { WAN, isWan, ensureWan, R2CMDS } from './wan.js';
+export { WAN, isWan, ensureWan, R2CMDS };
+
+// ---------------- devordagi terminal ----------------
+export function setupInternet({ net, items, levels, openModal, closeModal, toast, configure, face }) {
+  ensureWan(net); const n = new THREE.Vector3(-1, 0, 0), p = face(new THREE.Vector3(9, 1.62, -1.35), n), g = new THREE.Group(); g.position.copy(p); g.rotation.y = -Math.PI / 2; g.name = 'ont'; levels[0].add(g);
+  const M = (c, r = 0.45, e = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, emissive: e ? c : 0, emissiveIntensity: e }), add = (w, h, d, m, x, y, z) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; g.add(q); return q; };
+  add(0.24, 0.17, 0.004, M(0x7f8791, 0.9), 0, 0, 0.001); add(0.23, 0.16, 0.036, M(0xf3f5f8), 0, 0, 0.02); add(0.23, 0.034, 0.002, M(0x1b2750), 0, 0.052, 0.039); const leds = [0, 1, 2, 3].map(i => add(0.007, 0.007, 0.002, M(0x2fe08a, 0.4, 1), -0.09 + i * 0.022, -0.035, 0.039));
+  const c = document.createElement('canvas'); c.width = 512; c.height = 80; const k = c.getContext('2d'); k.fillStyle = '#1b2750'; k.fillRect(0, 0, 512, 80); k.fillStyle = '#fff'; k.font = '700 50px Archivo, Arial'; k.textBaseline = 'middle'; k.fillText('INTERNET', 26, 43); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.031), new THREE.MeshBasicMaterial({ map: t })); lab.position.set(0, 0.052, 0.0405); g.add(lab);
+  add(0.0135, 0.011, 0.001, M(0x0b0e13), 0.075, -0.045, 0.0385); add(0.012, 1.55, 0.008, M(0xf2c230, 0.5), -0.06, 0.855, 0.006);        // sariq optik tola shiftdan keladi
+  const at = p.clone().addScaledVector(n, 0.04), spot = { L: 0, sub: 'ont', p, n, fy: 0 }, it = { id: 'ont', kind: 'wall', sub: 'ont', level: 0, label: 'Provayder terminali', n, center: at.clone(), stand: new THREE.Vector3(8.05, 0, -1.35), devs: [], dev: null, spot, ports: () => [], fits: () => false, on: () => true, pickBox: { s: new THREE.Vector3(0.2, 0.34, 0.4), p: at.clone() },
+    hint: () => `<b>Provayder terminali</b> · ${ready() ? 'internet ishlayapti' : 'R2 sozlanmagan'} &nbsp; <kbd>E</kbd> Internet yo'lini ko'rish`, onInteract: key => { if (key === 'E') dialog(); return true; } }; items.push(it);
+  const R2 = () => net.byName('R2'), ready = () => { const r = R2(); return !!r && isOn(r) && r.ifaces.get('GigabitEthernet0/0/1').ip === '203.0.113.2' && !!r.nat; };
+  function dialog() {
+    const r = R2(), a = r.ifaces.get('GigabitEthernet0/0/0'), b = r.ifaces.get('GigabitEthernet0/0/1'), up = q => !!q.link && net.linkUp(q.link), rows = [[up(b), 'Optik liniya', up(b) ? 'Provayder signali bor, R2 ga ulangan' : 'R2 ning Gig0/0/1 porti yoqilmagan'], [b.ip === '203.0.113.2', 'Tashqi manzil', b.ip || 'R2 ga hali berilmagan'], [!!r.nat && r.nat.pats.length > 0, 'NAT', r.nat && r.nat.pats.length ? "Ichki manzillar bitta tashqi manzil bilan chiqadi" : "Yo'q: ichki kompyuterlar internetga chiqa olmaydi"], [up(a) && a.ip === '192.168.10.1', 'Ichki tarmoq', up(a) && a.ip ? `Shlyuz ${a.ip}, SW2 ga ulangan` : 'Shlyuz 192.168.10.1 berilmagan'], [r.pools && r.pools.size > 0, 'DHCP', r.pools && r.pools.size ? 'Kompyuterlarga manzilni o\'zi tarqatadi' : 'Manzillar qo\'lda beriladi']];
+    openModal('Internet qayerdan keladi', [el('p', { style: 'margin:0 0 14px;font-size:15px;line-height:1.6' }, "Provayder optik tolasi shu terminalga keladi. Undan kabel routerga (R2), so'ng kommutatorga (SW2), patch-panelga va devor ichidan xonalardagi rozetkalarga boradi."), el('div', { class: 'wl' }, ...rows.map(([ok, h, d]) => el('div', { class: 'wl-r' }, el('i', { class: ok ? 'g' : 'r' }), el('div', {}, el('b', {}, h), el('small', {}, d))))),
+      ready() ? null : el('div', { style: 'margin-top:16px;display:flex;gap:8px;flex-wrap:wrap' }, el('button', { class: 'btn', type: 'button', onclick: () => { configure(); closeModal(); toast('R2 sozlandi: internet tayyor', 'ok', 3200); } }, 'R2 ni internetga sozlash'), el('details', { class: 'ls-more', style: 'flex:1 1 100%' }, el('summary', {}, 'Buyruqlar'), el('pre', { class: 'ls-cmd', style: 'margin:0' }, ['enable', 'configure terminal', ...R2CMDS, 'end'].join('\n'))))].filter(Boolean));
+  }
+  let tk = 0; return { it, ready, dialog, anchor: q => q.dev.name === 'ISP' ? { pos: g.localToWorld(new THREE.Vector3(0.075, -0.045, 0.04)), n: n.clone(), item: it } : null, update(dt) { if ((tk += dt) < 0.5) return; tk = 0; const on = ready(); leds.forEach((l, i) => { const v = on || i < 2; l.material.emissiveIntensity = v ? 1 : 0; l.material.color.setHex(v ? 0x2fe08a : 0x9aa3af); }); } };
+}
+
+// ---------------- brauzer ----------------
+const SITES = {
+  'oxu.uz': () => [el('div', { class: 'wb-hero' }, el('img', { src: 'img/oxu-logo.webp', alt: '' }), el('div', {}, el('h1', {}, 'Osiyo Xalqaro Universiteti'), el('p', {}, "Buxoro shahri. Talabalar uchun yangiliklar, dars jadvali va elektron xizmatlar."))), el('div', { class: 'wb-g' }, ...[['Dars jadvali', "214-xona: Kompyuter tarmoqlari, juftlik 09:00 da"], ['Qabul', "Hujjatlar onlayn topshiriladi"], ['Kutubxona', 'Elektron darsliklar: kutubxona.oxu.uz']].map(([a, b]) => el('section', {}, el('h2', {}, a), el('p', {}, b))))],
+  'kutubxona.oxu.uz': () => [el('div', { class: 'wb-hero' }, el('div', {}, el('h1', {}, 'Elektron kutubxona'), el('p', {}, 'Tarmoqqa oid darsliklar'))), el('div', { class: 'wb-g' }, ...['Kompyuter tarmoqlari asoslari', 'IP manzillash va subnetting', 'Strukturali kabel tizimlari', 'Tarmoq xavfsizligi'].map(a => el('section', {}, el('h2', {}, a), el('p', {}, 'PDF, 4 MB'))))],
+  'tezlik.uz': c => { const v = c.speed(); return [el('div', { class: 'wb-hero' }, el('div', {}, el('h1', {}, 'Internet tezligi'), el('p', {}, "Kabel turi va uzunligiga qarab o'lchanadi"))), el('div', { class: 'wb-sp' }, el('b', { class: 'notr' }, v.n), el('span', {}, v.u), el('small', {}, v.t))]; }
+};
+export function webApp(box, c) {
+  const d = c.dev, st = c.state, net = c.net; st.url ??= 'www.oxu.uz';
+  const inp = el('input', { type: 'text', value: st.url, spellcheck: 'false', autocapitalize: 'off', 'aria-label': 'Sayt manzili', class: 'notr' }); inp.oninput = () => { st.url = inp.value; }; inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } e.stopPropagation(); };
+  function go(u) { if (u) st.url = u; const url = st.url.trim(); if (!url) return; st.busy = 1; st.page = st.err = null; c.rerender(); const t0 = net.time;
+    httpGet(d, url, (body, err) => { st.busy = 0; if (body == null) st.err = err || 'Xato'; else { st.page = url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, ''); st.ms = Math.max(3, Math.round((net.time - t0) * 1000)); (net.extra.web ||= {})[d.name + '>' + st.page] = 1; } c.changed(); c.rerender(); }); }
+  const i = nic(d), up = !!i.link && net.linkUp(i.link), why = () => [[up, 'Kabel', up ? 'Tarmoqqa ulangan' : "Kabel ulanmagan yoki liniya ishlamayapti"], [!!i.ip, 'IP manzil', i.ip || "Yo'q: IP Configuration da avtomatik olishni yoqing"], [validIp(d.gateway || ''), 'Shlyuz', d.gateway || "Yo'q: boshqa tarmoqqa chiqib bo'lmaydi"], [validIp(d.dns || ''), 'DNS server', d.dns || "Yo'q: sayt nomini manzilga aylantirib bo'lmaydi"]];
+  const body = el('div', { class: 'wb-b' }); box.append(el('div', { class: 'wb' }, el('div', { class: 'wb-bar' }, el('button', { type: 'button', 'aria-label': 'Yangilash', onclick: () => go() }, ic('reset', 18)), el('label', {}, ic('globe', 17), inp), el('button', { type: 'button', class: 'pri', onclick: () => go() }, 'Ochish')), el('div', { class: 'wb-fav' }, ...['www.oxu.uz', 'kutubxona.oxu.uz', 'tezlik.uz'].map(u => el('button', { type: 'button', class: 'notr', onclick: () => go(u) }, u))), body));
+  if (st.busy) body.append(el('div', { class: 'wb-w' }, el('i'), 'Sayt ochilmoqda…'));
+  else if (st.page) { const S = SITES[st.page]; body.append(...(S ? S(c) : [el('div', { class: 'wb-hero' }, el('div', {}, el('h1', {}, 'Sayt ishlayapti'), el('p', { class: 'notr' }, st.page)))])); }
+  else if (st.err) { const W = why(), bad = W.find(x => !x[0]); body.append(el('div', { class: 'wb-e' }, el('span', { html: svg('warn', 40) }), el('h1', {}, 'Saytga ulanib bo\'lmadi'), el('p', {}, bad ? bad[2] : /DNS|nom|Unres/i.test(st.err) ? "Bunday sayt topilmadi yoki DNS server javob bermadi" : "Shlyuz bor, lekin javob kelmadi: 215-xonadagi provayder terminalida internet holatini tekshiring"), el('ul', {}, ...W.map(([ok, h, t]) => el('li', { class: ok ? 'y' : 'n' }, ic(ok ? 'check' : 'close', 17), el('b', {}, h), el('span', {}, t)))), el('button', { type: 'button', class: 'pri', onclick: () => go() }, 'Qayta urinish'))); }
+  else body.append(el('div', { class: 'wb-w' }, 'Manzilni yozing yoki yuqoridagi saytlardan birini tanlang'));
+}

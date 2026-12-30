@@ -23,7 +23,7 @@ function drawTag(s, txt) {
 
 export class RemotePlayers {
   // factory: har bir ishtirokchi uchun yangi { root, byName } (labning o'z odam modeli) qaytaradi
-  constructor(scene, factory, opts = {}) { this.scene = scene; this.factory = factory; this.map = new Map(); this.ik = !!opts.ik; this.terrain = opts.terrain || null; this.arm = opts.arm || { one: { up: 0.62, fo: 0.95, in: 0.2 }, two: { up: 0.75, fo: 1.0, in: 0.1 } }; }
+  constructor(scene, factory, opts = {}) { this.scene = scene; this.factory = factory; this.map = new Map(); this.ik = !!opts.ik; this.terrain = opts.terrain || null; this.view = opts.view || null; this.arm = opts.arm || { one: { up: 0.62, fo: 0.95, in: 0.2 }, two: { up: 0.75, fo: 1.0, in: 0.1 } }; }
   ensure(nick) {
     let r = this.map.get(nick); if (r) return r;
     const holder = new THREE.Group(), tag = makeTag(nick); tag.position.y = 1.92; holder.add(tag); holder.visible = false; this.scene.add(holder);
@@ -62,12 +62,13 @@ export class RemotePlayers {
     dt = Math.min(dt, 0.1);
     for (const r of this.map.values()) {
       if (!r.seen) continue;
+      const look = this.view ? this.view(r.pos) : 1;       // 0 — ko'rinmaydi (boshqa qavat yoki yopiq xona), 1 — yaqin, 3 — uzoq: harakati kamroq hisoblanadi
       const g = r.tgt, px = r.pos.x, pz = r.pos.z;
       // joylashuv 0,16 s kechikish bilan ikki xabar orasida bir tekis siljiydi: tezlik sakramaydi, qadamlar tabiiy chiqadi
-      r.clk = (r.clk || 0) + dt; const B = r.buf || [], at = r.clk - 0.16; let i = B.length - 1; while (i > 0 && B[i].t > at) i--; const p = B[i], q = B[i + 1]; if (p) { const u = q && q.t > p.t ? Math.max(0, Math.min(1, (at - p.t) / Math.min(q.t - p.t, 0.25))) : 0, e = Math.min(1, dt * 30); r.pos.x += ((q ? p.x + (q.x - p.x) * u : p.x) - r.pos.x) * e; r.pos.y += ((q ? p.y + (q.y - p.y) * u : p.y) - r.pos.y) * e; r.pos.z += ((q ? p.z + (q.z - p.z) * u : p.z) - r.pos.z) * e; }
+      r.clk = (r.clk || 0) + dt; const B = r.buf || [], gap = B.length > 1 ? (B[B.length - 1].t - B[0].t) / (B.length - 1) : 0.08, at = r.clk - Math.max(0.16, Math.min(0.6, gap * 1.7)); let i = B.length - 1; while (i > 0 && B[i].t > at) i--; const p = B[i], q = B[i + 1]; if (p) { const u = q && q.t > p.t ? Math.max(0, Math.min(1, (at - p.t) / Math.min(q.t - p.t, Math.max(0.25, gap * 1.4)))) : 0, e = Math.min(1, dt * 30); r.pos.x += ((q ? p.x + (q.x - p.x) * u : p.x) - r.pos.x) * e; r.pos.y += ((q ? p.y + (q.y - p.y) * u : p.y) - r.pos.y) * e; r.pos.z += ((q ? p.z + (q.z - p.z) * u : p.z) - r.pos.z) * e; }
       let d = g.ry - r.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); r.ry += d * Math.min(1, dt * 10);
       const moved = Math.hypot(r.pos.x - px, r.pos.z - pz);
-      r.holder.visible = true; r.holder.position.copy(r.pos); drawTag(r.tag, g.txt);
+      r.holder.visible = look > 0; if (r.a) r.a.root.visible = look > 0; if (!look) { if (r.prop) r.prop.visible = false; continue; } r.holder.position.copy(r.pos); drawTag(r.tag, g.txt);
       if (!r.ready || !r.a) continue;
       const a = r.a; a.root.visible = true; a.root.position.copy(r.pos); a.root.rotation.y = r.ry;
       const W = a.walk, sp = Math.min(1.15, g.sp || 0);
@@ -81,16 +82,17 @@ export class RemotePlayers {
       else { a.fk = two ? { R: this.arm.two, L: this.arm.two } : one ? { R: this.arm.one, L: null } : null; a.arms.R.grip = a.arms.L.grip = one || two ? Math.max(0.5, g.gr || 0) : 0; }
       const pr = this.propFor(r, g.pr);
       if (pr && one) { const h = a.handWorld('R'); pr.position.copy(h); pr.rotation.set(Math.PI / 2.2, r.ry, 0); pr.material.color.setHex(g.col); }
-      a.update(dt);
+      r.ut = (r.ut || 0) + dt; if ((r.un = (r.un || 0) + 1) >= look) { a.update(r.ut); r.ut = 0; r.un = 0; }
     }
   }
 }
 
 // pozani 12 Hz da yuborish (o'zgarmasa ham har soniyada: ishtirokchi «qotib» qolmasligi uchun)
-export function poseSender(rooms, getPose, hz = 12) {
+// Xonada odam ko'paysa, har kim kamroq yuboradi: xona bo'yicha jami sekundiga ~40 xabardan oshmaydi (bepul Supabase chegarasi — 100)
+export function poseSender(rooms, getPose, max = 12) {
   let last = 0, lastJson = '';
   return now => {
-    if (!rooms.inRoom || now - last < 1000 / hz) return;
+    if (!rooms.inRoom) return; const hz = Math.max(2, Math.min(max, 40 / Math.max(1, (rooms.members || []).length))); if (now - last < 1000 / hz) return;
     const p = getPose(); if (!p) return;
     const j = JSON.stringify(p, (k, v) => typeof v === 'number' ? +v.toFixed(2) : v);
     if (j === lastJson && now - last < 1000) return;

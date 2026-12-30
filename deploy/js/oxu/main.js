@@ -2,11 +2,16 @@
 // kompyuter/rack portlariga ulaydi, ikkinchi xonaga olib borib serverga ulaydi va kompyuterda
 // (to'liq ekran) IP manzil, FastEthernet portlarni buyruqlar bilan sozlaydi. Tarmoq — js/net/engine.js.
 import { cleanHtml } from '../common/clean.js';
-import { mountPad, isTouch } from '../common/vpad.js';
+import { isTouch } from '../common/vpad.js';
+import { createTouchUI } from './touchui.js';
+import { setupInternet, webApp, WAN } from './internet.js';
+import { setupHDMI } from './hdmi.js';
 import { touchJoystick } from '../common/touchjoy.js';
 import * as THREE from 'three';
 import { buildWorld, H as CEIL } from './world.js';
-import { loadPCModel } from './pcmodel.js';
+import { sfx } from '../common/audio.js';
+import { createAutoLay } from './autolay.js';
+import { loadPCModel, pcLod } from './pcmodel.js';
 import { createNet, saveNet, resetNet, buildDevices, mountUnit } from './devices.js';
 import { buildBuilding, levelOf, FH, loading, backDoors } from './building.js';
 import { buildDoors } from './doors.js';
@@ -38,7 +43,8 @@ import * as WALLTXT from '../common/i18n-wall.js';
 import * as OXUI from '../common/i18n-oxui.js';
 import * as LESTXT from '../common/i18n-lessons.js';
 import * as GEARTXT from '../common/i18n-gear.js';
-addRaw(WALLTXT.DATA); addRx(WALLTXT.RXS); addRaw(OXUI.DATA); addRx(OXUI.RXS); addRaw(LESTXT.DATA); addRx(LESTXT.RXS); addRaw(GEARTXT.DATA); addRaw(GEARTXT.PARTS); addRaw(GEARTXT.MORE); addRx(GEARTXT.RXS);
+import * as INETTXT from '../common/i18n-inet.js';
+addRaw(WALLTXT.DATA); addRx(WALLTXT.RXS); addRaw(OXUI.DATA); addRx(OXUI.RXS); addRaw(LESTXT.DATA); addRx(LESTXT.RXS); addRaw(GEARTXT.DATA); addRaw(GEARTXT.PARTS); addRaw(GEARTXT.MORE); addRx(GEARTXT.RXS); addRaw(INETTXT.DATA); addRx(INETTXT.RXS);
 import { createBonus } from './bonus.js';
 import { createRadar, ROOMS } from './radar.js';
 import { setupBoards } from './boards.js';
@@ -50,26 +56,28 @@ import { createLessonPanel, askBox } from './lessonpanel.js';
 import { wantCat } from './microsteps.js';
 import { ic, svg, tile } from './icons.js';
 import { setupHudFit } from './hudfit.js';
-import { COARSE } from './quality.js';
+import { COARSE, warmUp, warmRest, LITE, GFX, setGFX } from './quality.js';
 import { initRooms } from '../common/rooms.js';
 import { RemotePlayers, poseSender, arr3 } from '../common/remote3d.js';
-import { LESSONS, lessonById, lessonState, numberOf } from './lessons.js';
+import { LESSONS, lessonById, lessonState, numberOf, setupR2 } from './lessons.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const el = (t, a = {}, ...k) => { const e = document.createElement(t); for (const [x, v] of Object.entries(a)) { if (v == null) continue; if (x.startsWith('on')) e[x] = v; else if (x === 'html') e.innerHTML = v; else e.setAttribute(x, v); } for (const c of k.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c)); return e; };
 // qadam matni bo'laklari bilan chiqadi: har bo'lak alohida tarjima qilinadi (matn faqat lessons.js dan)
+// xabarlar ekran o'rtasini to'smasin: bir vaqtda ko'pi bilan 3 ta (kichik ekranda 2 ta), bir xil matn takrorlanmaydi
+function trimToasts(box) { const n = innerHeight < 420 ? 1 : innerHeight < 520 || innerWidth < 600 ? 2 : 3, last = box.lastElementChild; for (const e of [...box.children]) if (e !== last && last.textContent && e.textContent === last.textContent) e.remove(); while (box.children.length > n) box.firstElementChild.remove(); }
 const toastHtml = (h, c, ms) => { toast('', c, ms); $('#toast').lastElementChild.append(el('span', { html: h })); };
-const toast = (m, c = '', ms = 2600) => { const d = el('div', { class: 'toast ' + (c || 'info') }, m); $('#toast').append(d); setTimeout(() => d.classList.add('out'), Math.max(0, ms - 210)); setTimeout(() => d.remove(), ms); };
+const toast = (m, c = '', ms = 2600) => { const d = el('div', { class: 'toast ' + (c || 'info') }, m); $('#toast').append(d); trimToasts($('#toast')); setTimeout(() => d.classList.add('out'), Math.max(0, ms - 210)); setTimeout(() => d.remove(), ms); };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const loadTxt = t => { $('#loadTxt').textContent = t; }, loadBar = k => { $('#loadBar').style.width = Math.round(k * 100) + '%'; };
+const loadTxt = t => { performance.mark('oxu: ' + t); $('#loadTxt').textContent = t; }, loadBar = k => { $('#loadBar').style.width = Math.round(k * 100) + '%'; };
 
 // ---------------- sahna ----------------
 const canvas = $('#c3d');
 // ekranning haqiqiy piksellarida chiziladi (ilgari 1× chizilib cho'zilardi — hamma narsa xira ko'rinardi)
-const BASE_PR = Math.min(devicePixelRatio || 1, COARSE ? 1.5 : 2);
+const BASE_PR = Math.min(devicePixelRatio || 1, COARSE ? 1.5 : LITE ? 1 : 2);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(BASE_PR); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
+renderer.debug.checkShaderErrors = location.hostname === 'localhost'; renderer.setPixelRatio(BASE_PR); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0e1424);
 { const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(); es.background = new THREE.Color(0xd5dbe4); scene.environment = pm.fromScene(es, 0.04).texture; scene.environmentIntensity = 0.35; }
@@ -77,11 +85,14 @@ const camera = new THREE.PerspectiveCamera(60, 1, 0.03, 80);
 const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
 addEventListener('resize', resize); resize();
 
-loadTxt('Xonalar qurilmoqda…'); loadBar(0.08);
+// ikkala og'ir model darhol ochila boshlaydi: xonalar qurilguncha yordamchi oqimlar bo'sh turmaydi
+let pcK = 0, manK = 0; const pcReady = loadPCModel(k => { pcK = k; }), manReady = loadHuman({ onProgress: k => { manK = k; } }); pcReady.catch(() => {}); manReady.catch(() => {});
+const until = async (p, get, a, b) => { const iv = setInterval(() => loadBar(a + b * get()), 120); try { return await p; } finally { clearInterval(iv); } };
+loadTxt('Xonalar qurilmoqda…'); loadBar(0.08); await new Promise(r => setTimeout(r, 0));
 const world = buildWorld(scene); for (const o of scene.children) if (!o.isLight) o.userData.st = 1;       // st — qo'zg'almas bezak (keyin birlashtiriladi)
 const bld = buildBuilding(scene, world); for (const g of [bld.levels[-1], bld.levels[0], bld.levels[1], bld.stairG]) for (const o of g.children) o.userData.st = 1;            // xonalar orqasidagi yo'lak, zinapoya, 1 va 3-qavat
 loadTxt('Kompyuter modeli (models/komputer_desktop.glb)…'); loadBar(0.15);
-await loadPCModel(k => loadBar(0.15 + 0.45 * k));
+await until(pcReady, () => pcK, 0.15, 0.45);
 loadBar(0.6); loadTxt('Tarmoq qurilmalari…');
 const net = createNet();
 const { items, units } = buildDevices(scene, world, net);
@@ -91,7 +102,8 @@ const decor = buildDecor(scene, bld, world, net); for (const k of [-1, 0, 1]) fo
 let gps = null, map3 = null;
 const lab215 = setupServerLab({ scene, world, net, items, units, mountUnit, useComputer, camera, get avatar() { return avatar; }, get hands() { return hands; }, isFP: () => fp, guideOn: () => { const L = lessonById(LS().id); return !!L && L.id === 'L7'; }, gps: () => !!(gps && gps.on && gps.target), wantCat: () => wantCat(LS().id, LS().done.length, net), save: () => save(), player: () => P.position, holding: () => !!H, handsBusy: () => wall && wall.inHand() >= 0, freeCable: () => { if (H && !H.A) dropCable(); }, act: (f, it) => actAt(f, it), levels: bld.levels, unplug: l => unplug(l, true), cabinets: CABINETS.map(c => ({ ...c, parent: bld.levels[c.level] })) });
 // ekranda oyna ochiqmi (do'kon, shkaf, kabel siqish, ma'lumot): ochiq paytda yurish va tugmalar ishlamaydi
-const modal = () => $('#mod').classList.contains('on') || !!(map3 && map3.isOpen) || !!document.querySelector('.bnx') || lab215.modal || !!document.querySelector('.cr3-ov, .cm-ov, .cv-ov, .ask-ov, .bd-ov:not(.out), #gwin.on');
+const modal0 = () => $('#mod').classList.contains('on') || !!(map3 && map3.isOpen) || !!document.querySelector('.bnx') || lab215.modal || !!document.querySelector('.cr3-ov, .cm-ov, .cv-ov, .ask-ov, .bd-ov:not(.out), #gwin.on');
+let inStep = false, stepModal = false; const modal = () => inStep ? stepModal : modal0();        // bir kadr ichida bir marta tekshiriladi
 const teacher = items.find(i => i.id === 'Oqituvchi-PC'); teacher.chair.position.y = 0.12; teacher.chairHome.y = 0.12;
 { const keep = new Set([bld.levels[-1], bld.levels[0], bld.levels[1], bld.stairG]); for (const o of [...scene.children]) { if (keep.has(o) || o.isLight || o.userData.hand || scene.children.some(l => l.isLight && l.target === o)) continue; bld.levels[0].add(o); } }
 // ilgari ichidan o'tib ketiladigan narsalar: stullar, karton qutilar, polda turgan o't o'chirgich va guldonlar
@@ -100,14 +112,16 @@ const teacher = items.find(i => i.id === 'Oqituvchi-PC'); teacher.chair.position
   solid(3.6, 3.98, 0.28, 0.32, 0); solid(8.8, 3.9, 0.1, 0.1, 0); }
 const doors = buildDoors(bld, world); doors.load(net.extra.doors);
 // devordagi jihozlar: rozetkalar, kameralar, narvon, kabel-kanal (wall.js)
-let ready = false, climbing = false; const wall = setupWall({ scene, world, net, items, bld, lab: lab215, camera, get P() { return P; }, get cables() { return cables; }, openPorts: it => openPorts(it), openModal: (t, b) => openModal(t, b), closeModal: () => closeModal(),
+let ready = false, climbing = false; const wall = setupWall({ anchor: p => anchorOf(p), scene, world, net, items, bld, lab: lab215, camera, get P() { return P; }, get cables() { return cables; }, openPorts: it => openPorts(it), openModal: (t, b) => openModal(t, b), closeModal: () => closeModal(),
   held: () => H, using: () => !!using, goTo: it => goTo(it), face: it => { faceItem(it); const e = avatar.eyeWorld(), c = it.center; yaw = Math.atan2(e.x - c.x, e.z - c.z); pitch = Math.atan2(c.y - 0.04 - e.y, Math.max(0.2, Math.hypot(c.x - e.x, c.z - e.z))); }, act: (f, it) => actAt(f, it), hold: (r, l) => { handR = r; handL = l; }, setAir: on => { climbing = on; if (!on) { baseY = P.position.y; jumpY = 0; vy = 0; } }, plugAt: p => { plugPort(p); plugSound('in'); }, camSetup: s => cctv.setup(s),
   unplug: l => unplug(l, true), unplugToHand: (l, q) => unplugToHand(l, q), link: (a, b, type, cat) => { const l = net.connect(a, b, type); if (l) { (net.extra.cats ||= {})[trailKey(l)] = cat; drawLink(l); } return l; }, cat: l => (net.extra.cats || {})[trailKey(l)] || 'cat6',
   clearGrids: () => { if (ready) for (const k in grids) delete grids[k]; }, pick: it => { if (ready) addPick(it); }, unpick: it => { if (it.pickM) { it.pickM.removeFromParent(); pickMeshes.splice(pickMeshes.indexOf(it.pickM), 1); it.pickM = null; } }, lead: A => lead(A), floorRoute: (a, b) => floorRoute(a, b), toFloor: A => toFloor(A), save: () => saveSoon() });
-const zones = buildZones(scene, bld, doors, renderer); Promise.all(loading).then(() => zones.bake());
+// provayder terminali va internet yo'li (internet.js)
+const inet = setupInternet({ net, items, levels: bld.levels, face: wall.face, openModal: (t, b) => openModal(t, b), closeModal: () => closeModal(), toast: (...a) => toast(...a), configure: () => { setupR2(net); net.emit('topo'); saveSoon(); mark(); } });
+const zones = buildZones(scene, bld, doors, renderer); const baked = Promise.all(loading).then(() => zones.bake());
 loadBar(0.7); loadTxt('Talaba modeli yuklanmoqda…');
 const avatar = new AvatarStudent(scene);
-avatar.height = 1.76; avatar.loadFrom(await loadHuman({ onProgress: k => loadBar(0.7 + 0.2 * k) })); avatar.sitDrop = 0.17; avatar.armSwing = 0.62; avatar.walk.plant = true;
+avatar.height = 1.76; avatar.loadFrom(await until(manReady, () => manK, 0.7, 0.2)); avatar.sitDrop = 0.17; avatar.armSwing = 0.62; avatar.walk.plant = true;
 avatar.groundAt = (x, z) => climbing || wall.perch ? P.position.y : bld.groundAt(x, z, P.position.y - jumpY + 0.35, false) + jumpY;     // oyoqlar zinapoya pog'onalariga tushadi
 // oyoq kafti devor yoki mebel ichiga tushmaydi
 avatar.clearFoot = (x, z) => { const y = P.position.y - jumpY; let m = false; if (avatar.onStairs()) { const e = x > 11.25, q = Math.max((e ? 11.31 : 9.38) + 0.12, Math.min((e ? 13.2 : 11.19) - 0.12, x)); return q === x ? null : [q, z]; } for (const c of world.colliders) { if (y < (c.y0 ?? -1) || y > (c.y1 ?? 2.6)) continue; const r = 0.07, p = P.position, I = 1e9; if (!(p.x > c.x1 || x > c.x0 - r) || !(p.x < c.x0 || x < c.x1 + r) || !(p.z > c.z1 || z > c.z0 - r) || !(p.z < c.z0 || z < c.z1 + r)) continue; if (p.x > c.x1 && x >= c.x1 + r || p.x < c.x0 && x <= c.x0 - r || p.z > c.z1 && z >= c.z1 + r || p.z < c.z0 && z <= c.z0 - r) continue;      // yupqa devorning narigi yuzi ham hisobga olinadi      // oyoq odam turgan tomonga qaytariladi (buyumning narigi tomoniga emas)
@@ -137,7 +151,7 @@ function addPick(it) {
   m.position.copy(it.center).setY(floorOf(it.center.y) + s.y / 2 + (it.kind === 'pc' && it.id === 'Oqituvchi-PC' ? 0.12 : 0)); m.userData.item = it; scene.add(m); pickMeshes.push(m);
 }
 // smart TV, aqlli doska va marker doskalari: yozish, chizish, jamoaviy ekran (boards.js)
-const boards = setupBoards({ levels: bld.levels, surfaces: [...boards0, ...decor.surfaces], items, FH, rooms: () => window.__rooms, me: () => auth.user && auth.user.nick, extra: () => net.extra, save: () => saveSoon(), toast, act: (f, it) => actAt(f, it), busy: () => !!using || busy || modal(), openRoom: () => { const b = document.querySelector('.room-btn'), p = document.querySelector('.room-pop'); if (b && !(p && p.classList.contains('on'))) b.click(); } });
+const boards = setupBoards({ levels: bld.levels, surfaces: [...boards0, ...decor.surfaces], items, FH, rooms: () => window.__rooms, me: () => auth.user && auth.user.nick, extra: () => net.extra, hdmi: s => hdmi.dialog(s), save: () => saveSoon(), toast, act: (f, it) => actAt(f, it), busy: () => !!using || busy || modal(), openRoom: () => { const b = document.querySelector('.room-btn'), p = document.querySelector('.room-pop'); if (b && !(p && p.classList.contains('on'))) b.click(); } });
 for (const it of items) addPick(it);
 
 const posterMeshes = [];
@@ -177,6 +191,8 @@ class Cable3D {
     const geo = new THREE.TubeGeometry(curve, Math.min(1400, Math.round(this.len * 26) + 24), 0.0045, 6, false); if (!this.mesh) { this.mesh = new THREE.Mesh(geo, this.mat); scene.add(this.mesh); } else { this.mesh.geometry.dispose(); this.mesh.geometry = geo; }
     this.trunk = wall.trunkMesh(r.segs); scene.add(this.trunk);
   }
+  // yangi ulangan kabel devor bo'ylab ko'z oldida yotqiziladi, keyin ustidan kanal yopiladi
+  reveal() { if (!this.trunk || !this.mesh || calm.matches) return; const g = this.mesh.geometry, n = g.index.count, t = this.trunk, dur = Math.min(2.6, 0.7 + this.len * 0.09); t.visible = false; tween(dur, k => { if (this.mesh && this.mesh.geometry === g) g.setDrawRange(0, Math.max(6, Math.floor(n * ease(k) / 6) * 6)); }).then(() => { if (this.trunk === t) { g.setDrawRange(0, Infinity); t.visible = true; noiseHit(0.05, 1500, 2, 0.25, 'bandpass'); } }); }
   build(pts) {
     pts = pts.filter((p, i) => i === 0 || p.distanceTo(pts[i - 1]) > 0.015); if (pts.length < 2) return;
     const c0 = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), n0 = Math.max(8, Math.round(c0.getLength() * 12));
@@ -188,7 +204,7 @@ class Cable3D {
   dispose() { if (this.mesh) { scene.remove(this.mesh); this.mesh.geometry.dispose(); } for (const e of this.ends) scene.remove(e); if (this.trunk) { this.trunk.removeFromParent(); this.trunk.traverse(o => o.geometry && o.geometry.dispose()); this.trunk = null; } }
 }
 function anchorOf(p) {
-  const w = wall.anchor(p) || (gear && gear.anchor(p)); if (w) return w;
+  const w = wall.anchor(p) || inet.anchor(p) || (gear && gear.anchor(p)); if (w) return w;
   const it = items.find(i => i.kind === 'pc' && i.dev === p.dev);
   if (it) { const n = V(-Math.cos(it.group.rotation.y), 0, Math.sin(it.group.rotation.y)); return { pos: it.portWorld(p.name), n, item: it }; }
   const u = units.find(u => u.dev === p.dev), rk = items.find(i => i.kind === 'rack' && i.devs.includes(p.dev.name));
@@ -231,14 +247,26 @@ function trailClear(t) {
   const p = V(); for (let i = 1; i < t.length; i++) { const a = trailV(t[i - 1]), b = trailV(t[i]), n = Math.max(1, Math.ceil(a.distanceTo(b) / 0.08)); for (let k = 0; k <= n; k++) { p.lerpVectors(a, b, k / n); p.y += 0.3; if (wallBx.some(q => q.containsPoint(p))) return false; } } return true;
 }
 function drawLink(l) {
-  if (l.cable === 'wireless') return;                                   // Wi-Fi: kabel yo'q
+  if (l.cable === 'wireless' || WAN.includes(l.a.dev.name) && WAN.includes(l.b.dev.name)) return;                                   // Wi-Fi: kabel yo'q; provayder ichidagi aloqa xonada ko'rinmaydi
   if (!anchorOf(l.a) || !anchorOf(l.b)) { net.unlink(l); return; }      // yaroqsiz kabel butun binoni to'xtatib qo'ymasin
   const c = new Cable3D(l.cable in CABLE_COL ? l.cable : 'straight', (net.extra.cats || {})[trailKey(l)] || 'cat6'), A = anchorOf(l.a), B = anchorOf(l.b), tr = (net.extra.trails || {})[trailKey(l)];
-  const rev = tr && tr.a !== `${l.a.dev.name}|${l.a.name}`, ok = tr && trailClear(tr.p); c.startPort = rev ? l.b : l.a;
-  const wr = wall.route(A, B), dt = !wr && gear && gear.direct(A, B); if (wr || dt) c.startPort = l.a;
+  const rev = tr && tr.a !== `${l.a.dev.name}|${l.a.name}`, ok = tr && tr.p && trailClear(tr.p); c.startPort = rev ? l.b : l.a;
+  let dt = gear && gear.direct(A, B); const back = tr && tr.w && rev, wr = dt ? null : back ? wall.route(B, A, tr.w) : wall.route(A, B, tr && tr.w || (A.item === inet.it || B.item === inet.it ? [] : undefined)); if (wr || dt) c.startPort = back ? l.b : l.a;
   c.plug(A.pos, A.n); c.plug(B.pos, B.n); if (wr) c.buildWall(wr); else if (dt) c.build(dt); else c.build(ok ? (rev ? trailPts(B, A, tr.p) : trailPts(A, B, tr.p)) : cablePts(A, B)); l.m = c.len * LM; cables.set(l, c);
 }
 let H = null, heldPlug = null;
+// tidy: ulangan kabel devor bo'ylab kanalga yopiladi (odatdagisi); aks holda polda, yurilgan iz bo'ylab yotadi
+let tidy = true; try { tidy = localStorage.getItem('oxu.tidy') !== '0'; } catch { }
+function setTidy(v) { tidy = v; try { localStorage.setItem('oxu.tidy', v ? '1' : '0'); } catch { } holdUI(); }
+// devorga chizish: tugagach kabel o'zi tortiladi (autolay.js)
+function drawWay() {
+  if (!H || H.type === 'iot' || H.type === 'usb') return; if (wall.path.on) return laying.finish(); if (!fp) toggleCam(); laying.hide(); wall.path.toggle(true); holdUI();
+  if (!localStorage.getItem('oxu.pen2')) { try { localStorage.setItem('oxu.pen2', '1'); } catch { } toast("Devorga nuqtalar qo'ying. Ikkinchi qurilma yoniga yetganda «Tortish»ni bosing: kabel o'zi ulanadi", 'info', 5600); }
+}
+const holdCable = o => { H = { type: o.type, cat: o.cat, A: o.A, B: o.B || null, old: o.old || null, anchor: o.A ? anchorOf(o.A) : null, trail: [], way: o.way || [], c3d: new Cable3D(o.type, o.cat) }; if (H.A) H.c3d.plug(H.anchor.pos, H.anchor.n); holdUI(); };
+const laying = createAutoLay({ items, devsOf: it => devsOf(it), anchorOf: p => anchorOf(p), shortIf, held: () => H, holdUI: () => holdUI(), hold: holdCable, toast: (...a) => toast(...a), openModal: (...a) => openModal(...a), closeModal: () => closeModal(), busy: () => busy || !!using, path: wall.path, where: a => wall.path.where(a), zoneOf: q => { const k = zoneAt(q[1] + q[4] * 0.3, q[3] + q[5] * 0.3, q[0]); return k; },
+  fits: p => portKind(p) === CABLE_KIND[H.type], goal: () => { const t = gps && gps.target; return t && t.it && t.it.id; }, start: p => plugPort(p), plug: p => { const n = new Set(net.links); plugPort(p); return net.links.find(l => !n.has(l)) || null; }, unplug: l => unplug(l, true), live: l => net.links.includes(l), catOf: l => (net.extra.cats || {})[trailKey(l)] || 'cat6',
+  wayOf: l => { const t = (net.extra.trails || {})[trailKey(l)]; return t && t.w ? (t.a === `${l.a.dev.name}|${l.a.name}` ? t.w : t.w.slice().reverse()) : []; } });
 // har bir uzatilgan kadr kabel bo'ylab yorug' nuqta bo'lib yuradi: ARP — sariq, ICMP (ping) — yashil, DHCP — binafsha, boshqa — oq
 const pulses = [], pulseGeo = new THREE.SphereGeometry(0.02, 12, 8), glowGeo = new THREE.SphereGeometry(0.06, 12, 8);
 const txOrig = net.transmit.bind(net);
@@ -267,10 +295,12 @@ function simplifyTrail(t) {             // izdagi deyarli to'g'ri chiziqdagi nuq
   return out.map(([x, z, y]) => y ? [+x.toFixed(2), +z.toFixed(2), +y.toFixed(2)] : [+x.toFixed(2), +z.toFixed(2)]);
 }
 function holdUI() {
-  const h = $('#hold'); h.classList.toggle('on', !!H); if (!H) return;
+  const h = $('#hold'); h.classList.toggle('on', !!H); document.body.classList.toggle('drawing', !!H && wall.path.on); if (!H) return;
   h.replaceChildren(el('div', { class: 'hi' }, el('b', {}, el('i', { style: `background:${hex(catCol(H.type, H.cat))}` }), H.type === 'console' ? CABLE_UZ.console : kindOfCable(H.type, H.cat), H.A ? el('em', { id: 'holdM', class: 'notr' }) : ''),
-    el('span', {}, H.A ? `1-uchi: ${H.A.dev.name} · ${H.A.name}. Ikkinchi qurilmaga olib boring.` : "Uchlari bo'sh — birinchi qurilma portiga ulang.")),
-    el('button', { type: 'button', class: 'hq', onclick: () => dropCable() }, el('span', {}, H.A ? "Uzib, qaytarish" : "Kabelni qaytarish"), el('kbd', {}, 'Q')));
+    el('span', {}, wall.path.on ? "Devorga nuqtalar qo'ying. «Tortish» bosilsa, kabel o'zi ulanadi." : H.A ? `1-uchi: ${H.A.dev.name} · ${H.A.name}. Ikkinchi qurilmaga olib boring.` : "Uchlari bo'sh — birinchi qurilma portiga ulang.")),
+    H.type === 'iot' || H.type === 'usb' ? '' : el('button', { type: 'button', class: 'hw', 'aria-pressed': String(tidy), title: "Kabel yo'li: devor bo'ylab kanalda yoki polda", onclick: () => setTidy(!tidy) }, ic(tidy ? 'wall' : 'floor', 19), el('span', {}, tidy ? "Devor bo'ylab" : 'Polda')),
+    H.type !== 'iot' && H.type !== 'usb' ? el('button', { type: 'button', class: 'hw' + (wall.path.on ? ' on' : ''), title: "Kabel yo'lini devorga chizish (L)", onclick: () => drawWay() }, ic(wall.path.on ? 'check' : 'pen', 19), el('span', {}, wall.path.on ? 'Tortish' : 'Chizish')) : '',
+    el('button', { type: 'button', class: 'hq', onclick: () => { if (!laying.cancel()) dropCable(); } }, el('span', {}, wall.path.on ? 'Bekor qilish' : H.A ? "Uzib, qaytarish" : "Kabelni qaytarish"), el('kbd', {}, 'Q')));
 }
 function takeCable(type, cat = 'cat6') { if (H) dropCable(true); H = { type, cat, A: null, c3d: new Cable3D(type, cat) }; holdUI(); closeModal(); toast(type === 'iot' ? 'IoT simlari olindi' : `${kindOfCable(type, cat)} kabel olindi`, 'ok'); mark(); }
 // kabelni qaytarish: qayerda turganidan qat'i nazar stendga qaytadi; bir uchi ulangan bo'lsa u ham uziladi
@@ -283,8 +313,8 @@ function plugPort(p) {
   if (p.dev === H.A.dev) return toast("Kabelning ikkala uchi bitta qurilmaga ulanmaydi", 'warn');
   const l = net.connect(H.A, p, H.type); if (!l) return toast("Ulab bo'lmadi", 'warn');
   const B = anchorOf(p); H.c3d.ends.forEach(e => scene.remove(e)); H.c3d.ends = []; H.c3d.plug(H.anchor.pos, H.anchor.n); H.c3d.plug(B.pos, B.n);
-  const wr = wall.route(H.anchor, B), dt = !wr && gear.direct(H.anchor, B), tr = wr || dt ? [] : simplifyTrail(H.trail || []); if (wr) H.c3d.buildWall(wr); else H.c3d.build(dt ? dt : tr.length && (H.anchor.item !== B.item || H.anchor.item.kind !== 'rack') ? trailPts(H.anchor, B, tr) : cablePts(H.anchor, B)); l.m = H.c3d.len * LM; cables.set(l, H.c3d);
-  if (tr.length) (net.extra.trails ||= {})[trailKey(l)] = { a: `${H.A.dev.name}|${H.A.name}`, p: tr };
+  const dt = gear.direct(H.anchor, B), w = dt || H.type === 'iot' || H.type === 'usb' ? null : H.way && H.way.length ? H.way : tidy && wall.path.wanted(H.anchor, B) ? [] : null, wr = dt ? null : wall.route(H.anchor, B, w), tr = wr || dt || tidy ? [] : simplifyTrail(H.trail || []); if (wr) { H.c3d.buildWall(wr); H.c3d.reveal(); } else H.c3d.build(dt ? dt : tr.length && (H.anchor.item !== B.item || H.anchor.item.kind !== 'rack') ? trailPts(H.anchor, B, tr) : cablePts(H.anchor, B)); l.m = H.c3d.len * LM; cables.set(l, H.c3d);
+  if (w) (net.extra.trails ||= {})[trailKey(l)] = { a: `${H.A.dev.name}|${H.A.name}`, w }; else if (tr.length) (net.extra.trails ||= {})[trailKey(l)] = { a: `${H.A.dev.name}|${H.A.name}`, p: tr };
   (net.extra.cats ||= {})[trailKey(l)] = H.cat;
   const ok = net.cableOk(l), need = net.correctCable(l.a, l.b);
   H = null; holdUI(); closeModal(); bonus.linked(l); if (wr) wall.count(); save(); net.emit('topo');
@@ -329,9 +359,10 @@ async function plugWithHands(p) {
 function unplugToHand(l, q) {
   if (H) { toast("Qo'lingizda boshqa kabel bor — avval uni ulang yoki Q bilan qo'ying", 'warn'); return; }
   const other = l.a === q ? l.b : l.a, tr = (net.extra.trails || {})[trailKey(l)], type = l.cable in CABLE_COL ? l.cable : 'straight', cat = (net.extra.cats || {})[trailKey(l)] || 'cat6';
-  let trail = tr ? (tr.a === `${other.dev.name}|${other.name}` ? tr.p.slice() : tr.p.slice().reverse()) : [];
+  const way = tr && tr.w ? (tr.a === `${other.dev.name}|${other.name}` ? tr.w.slice() : tr.w.slice().reverse()) : [];
+  let trail = tr && tr.p ? (tr.a === `${other.dev.name}|${other.name}` ? tr.p.slice() : tr.p.slice().reverse()) : [];
   unplug(l, true);
-  H = { type, cat, A: other, anchor: anchorOf(other), trail, c3d: new Cable3D(type, cat) }; H.c3d.plug(H.anchor.pos, H.anchor.n); holdUI();
+  H = { type, cat, A: other, anchor: anchorOf(other), trail, way, c3d: new Cable3D(type, cat) }; H.c3d.plug(H.anchor.pos, H.anchor.n); holdUI();
   toast(`Kabel ${q.dev.name} · ${shortIf(q.name)} dan sug'urildi va qo'lingizda. Ikkinchi uchi ${other.dev.name} · ${shortIf(other.name)} da ulanganicha qoldi.`, 'ok', 4200);
 }
 function unplug(l, quiet) { if (net.extra.trails) delete net.extra.trails[trailKey(l)]; net.unlink(l); const c = cables.get(l); if (c) c.dispose(); cables.delete(l); save(); if (!quiet) toast('Kabel uzildi'); }
@@ -405,12 +436,13 @@ function cableManager() {
       el('p', { style: 'margin:0 0 10px;color:#475569;font-size:13px;line-height:1.5' }, "Noto'g'ri turdagi yoki keraksiz kabelni o'chiring. ✗ belgisi — kabel turi bu ikki qurilma uchun mos emas (masalan, ikki kompyuter orasida to'g'ri kabel)."),
       H ? el('button', { class: 'btn ghost', style: 'margin-bottom:10px', onclick: () => { dropCable(); render(); } }, "Qo'ldagi kabelni tashlash") : null,
       bad.length ? el('button', { class: 'btn', style: 'margin-bottom:10px', onclick: () => { for (const l of bad) unplug(l, true); toast("Noto'g'ri kabellar o'chirildi", 'ok'); render(); } }, `Noto'g'ri kabellarni o'chirish (${bad.length})`) : null,
-      wired.length ? el('div', { class: 'cblist' }, ...wired.map(l => el('div', { class: 'cbrow' + (net.cableOk(l) ? '' : ' bad') }, el('i', { style: `background:${hex(catCol(l.cable, l.cat))}` }), el('div', {}, el('b', {}, desc(l)), el('small', {}, `${CABLE_UZ[l.cable] || l.cable}${net.cableOk(l) ? '' : " · ✗ mos emas"}`), lenRow(l, render)), el('button', { class: 'pdel', type: 'button', title: "O'chirish", onclick: () => { unplug(l); render(); } }, '✕')))) : el('p', { style: 'color:#64748b' }, "Hali kabel tortilmagan.")
+      wired.length ? el('div', { class: 'cblist' }, ...wired.map(l => el('div', { class: 'cbrow' + (net.cableOk(l) ? '' : ' bad') }, el('i', { style: `background:${hex(catCol(l.cable, l.cat))}` }), el('div', {}, el('b', {}, desc(l)), el('small', {}, `${CABLE_UZ[l.cable] || l.cable}${net.cableOk(l) ? '' : " · ✗ mos emas"}`), lenRow(l, render)), l.cable in CABLE_COL && !['iot', 'usb'].includes(l.cable) ? el('button', { class: 'pdel ped', type: 'button', title: "Yo'lini tahrirlash", onclick: () => { if (!fp) toggleCam(); laying.edit(l); } }, ic('pen', 17)) : null, el('button', { class: 'pdel', type: 'button', title: "O'chirish", onclick: () => { unplug(l); render(); } }, '✕')))) : el('p', { style: 'color:#64748b' }, "Hali kabel tortilmagan.")
     ].filter(Boolean));
   };
   render();
 }
 { const b = el('button', { class: 'tb', id: 'bCables', title: "Tortilgan kabellar: ko'rish va o'chirish (K)", onclick: () => cableManager() }, ic('cable', 18), el('span', {}, 'Kabellar')); $('#bCam').after(b); }
+{ const b = el('button', { class: 'tb', id: 'bMap', title: 'Bino xaritasi (M)', onclick: () => { if (!using && !busy && !modal()) map3.open(); } }, ic('building', 18), el('span', {}, 'Bino xaritasi')); $('#bCam').after(b); }
 // erkin amaliy ish uchun bonuslar (bonus.js): kabel, ping, server xonasi, sozlash
 const levelOfDev = d => { const it = items.find(i => i.dev === d || (i.devs && i.devs.includes(d.name))); return it ? it.level || 0 : null; };
 const bonus = createBonus({ net, items, units, levelOfDev, openModal, toast, changed: () => saveSoon() });
@@ -458,7 +490,9 @@ addEventListener('keydown', e => {
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) { if (auto && !busy) { auto.res && auto.res(false); auto = null; } e.preventDefault(); }
   if (e.code === 'KeyE') { if ($('#mod').classList.contains('on')) closeModal(); else if (e.repeat) { /* bosib turish — bitta amal */ } else if (nearDoor && !busy) useDoor(nearDoor); else if (near && !busy) interact(near); else if (nearPoster) openPoster(nearPoster); }
   if ((e.code === 'KeyC' || e.code === 'KeyB') && near && !busy && !$('#mod').classList.contains('on')) interact(near, e.code === 'KeyC' ? 'C' : 'B');
-  if (e.code === 'KeyQ' && !busy && !lab215.putBack() && !wall.putBack()) dropCable();
+  if (e.code === 'KeyL' && !e.repeat && !busy && !using && !modal() && H) drawWay();
+  if (e.code === 'KeyX' && !e.repeat && !busy && wall.path.on) wall.path.undo();
+  if (e.code === 'KeyQ' && !busy && !laying.cancel() && !lab215.putBack() && !wall.putBack()) dropCable();
   if (e.code === 'Space' && !using && wall.perch && !busy) return void wall.climbDown();
   if (e.code === 'Space' && !using && !wall.perch && !busy && jumpY === 0 && vy === 0) { vy = 2.9; noiseHit(0.05, 900, 1, 0.12); }
   if (e.code === 'KeyV') toggleCam();
@@ -639,12 +673,12 @@ function updateMove(dt) {
   moveDir.set(0, 0, 0).addScaledVector(fw, f).addScaledVector(rt, r);
   let target = 0, run = keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.92;
   // avtomatik yurishda yo'ldagi yopiq eshik o'zi ochiladi: odam to'xtab kutadi, so'ng yo'l ochiq tabaqani hisobga olib qayta topiladi
-  if (auto) { const D = doors.across(P.position, auto.pts[auto.i], levelOf(P.position.y)); if (D) { if (!D.to) useDoor(D); auto.wait = D; } if (auto.wait) { if (doors.ready(auto.wait)) { const a = auto; auto = null; routeTo(a.T, a.res); } else auto.stuck = 0; } }
+  if (auto) { const D = doors.across(P.position, auto.pts[auto.i], levelOf(P.position.y)); if (D) { if (!D.to) useDoor(D); auto.wait = D; } if (auto.wait) { if (doors.ready(auto.wait)) { const a = auto; auto = null; routeTo(a.T, a.res); if (auto) auto.n = a.n; } else auto.stuck = 0; } }
   if (auto && !auto.wait) {
     const tp = auto.pts[auto.i], d = V(tp.x - P.position.x, 0, tp.z - P.position.z), L = d.length();
     if (L < (auto.i === auto.pts.length - 1 ? 0.14 : 0.4)) { auto.i++; if (auto.i >= auto.pts.length) { const a = auto; auto = null; spd = 0; a.res && a.res(true); } }
     else { moveDir.copy(d.normalize()); run = L > 4.5; if (auto.i === auto.pts.length - 1 && L < 0.8) auto.slow = Math.max(0.35, L / 0.8); else auto.slow = 1; }
-    if (auto) { auto.stuck = P.position.distanceTo(auto.last) < 0.004 ? auto.stuck + dt : 0; auto.last.copy(P.position); if (auto.stuck > 0.8) { const a = auto; auto = null; a.res && a.res(false); toast("Yo'l to'silgan — qo'lda yaqinlashing (WASD)", 'warn'); } }
+    if (auto) { auto.stuck = P.position.distanceTo(auto.last) < 0.004 ? auto.stuck + dt : 0; auto.last.copy(P.position); if (auto.stuck > 0.8) { const a = auto; auto = null; if ((a.n || 0) < 2) { routeTo(a.T, a.res); if (auto) { auto.n = (a.n || 0) + 1; P.position.addScaledVector(d, -0.12); collide(P.position); } } else { a.res && a.res(false); toast("Yo'l to'silgan — qo'lda yaqinlashing (WASD)", 'warn'); } } }
   }
   if (moveDir.lengthSq() > 0.01) { moveDir.normalize(); target = (run ? RUN_V : WALK_V) * (auto ? auto.slow || 1 : 1) * (onStep(P.position.x, P.position.z) || onStep(P.position.x + moveDir.x * 0.45, P.position.z + moveDir.z * 0.45) ? (run ? 0.36 : 0.42) : 1) * (auto || !fp ? 1 : f < -0.1 ? 0.6 : Math.abs(f) < 0.1 && Math.abs(r) > 0.1 ? 0.8 : 1); }     // orqaga va yonga odam sekinroq yuradi     // zinapoyada 0,92 m/s — har pog'onaga bittadan qadam, yugurganda 1,7 m/s — ikki pog'onadan
   // tezlanish odamniki kabi: turgan joydan yurishga ~0.2 s; tana: avto-yurishda — yo'nalishga, qo'lda — kamera oldiga (yon/orqaga yurganda ham)
@@ -664,7 +698,7 @@ function updateMove(dt) {
     p.x += mv.x * dt; p.z += mv.z * dt; collide(p); spd = Math.min(spd, Math.hypot(p.x - x0, p.z - z0) / dt + 0.35);
   }
   if (moveDir.lengthSq() > 0.01) lastDir.copy(moveDir);
-  else if (!auto) { const b = doors.stepBack(P.position); if (b) { P.position.addScaledVector(b, 1.5 * dt); collide(P.position); } }       // yopilayotgan eshikdan bir qadam chekinadi
+  else if (!auto || auto.wait) { const b = doors.stepBack(P.position); if (b) { P.position.addScaledVector(b, 1.5 * dt); collide(P.position); } }       // yopilayotgan eshikdan bir qadam chekinadi
   // zinapoyada tana pog'onalar qiyaligi bo'ylab silliq ko'tariladi, oyoqlar esa har pog'onaning o'z balandligiga tushadi (gait.js)
   const gY = groundY(P.position.x, P.position.z);
   baseY += (gY - baseY) * Math.min(1, dt * 22);
@@ -686,6 +720,7 @@ function headBob(dt) {
   const side = Math.sin(ph) * (0.014 + 0.008 * run) * bobK; camera.position.x += Math.cos(yaw) * side; camera.position.z -= Math.sin(yaw) * side; camera.position.y += -Math.abs(Math.cos(ph)) * (0.03 + 0.02 * run) * bobK + 0.015 * bobK - landK * 0.05;
 }
 function fovTo(dt) { const want = 60 + (fp && !using && !calm.matches ? 5 * Math.max(0, Math.min(1, (spd - WALK_V) / (RUN_V - WALK_V))) : 0); if (Math.abs(camera.fov - want) > 0.02) { camera.fov += (want - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix(); } }
+let eyeL = null;
 function updateCamera(dt) {
   if (camTw) {
     camTw.t = Math.min(1, camTw.t + dt / camTw.dur); const k = camTw.t < 0.5 ? 2 * camTw.t * camTw.t : 1 - Math.pow(-2 * camTw.t + 2, 2) / 2;
@@ -694,7 +729,7 @@ function updateCamera(dt) {
     return;
   }
   if (fp) {
-    const e = avatar.eyeWorld(); camera.position.copy(e); headBob(dt);
+    const e = avatar.eyeWorld(), iq = P.quaternion.clone().invert(), lo = e.clone().sub(P.position).applyQuaternion(iq); if (!eyeL || using || busy || eyeL.distanceToSquared(lo) > 0.02) eyeL = lo; else eyeL.lerp(lo, Math.min(1, dt * 14)); e.copy(eyeL).applyQuaternion(P.quaternion).add(P.position); camera.position.copy(e); headBob(dt);
     if (using || busy) { let dy = P.rotation.y + Math.PI - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); yaw += dy * Math.min(1, dt * 8); pitch += ((avatar.sit > 0.5 ? -0.32 : -0.42) - pitch) * Math.min(1, dt * 4); }
     else P.rotation.y = yaw + Math.PI;
     camT.set(e.x - Math.sin(yaw) * Math.cos(pitch), e.y + Math.sin(pitch), e.z - Math.cos(yaw) * Math.cos(pitch)); camera.lookAt(camT); avatar.model.visible = false; tpOn = false; return;
@@ -801,11 +836,12 @@ function closeComputer() {
   if (it.kind === 'pc') { busy = true; standUp(it).then(() => { busy = false; }); }
   else { avatar.reach('R', null); avatar.reach('L', null); avatar.lookAt(null); }
 }
-const GUI = { ipcfg: [ipConfigApp, 'Internet Protocol Version 4 (TCP/IPv4) Properties', 'IP'], msg: [messengerApp, 'Xabarlar', '✉'], file: [fileApp, 'Fayl almashish', '⇄'], wifi: [wifiApp, 'Wi-Fi', 'Wi'], cctv: [(box, c) => { box.append(el('div', { class: 'w-dlg' }, el('div', { class: 'w-cap' }, 'Kameralar'), el('div', { class: 'w-body' }, el('p', {}, "Dastur tarmoqdagi videoregistrator yoki serverga ulanadi: jonli tasvir, arxiv va kameralar holati."), el('button', { class: 'w-btn pri', onclick: () => cctv.open(null, c.dev) }, 'Videokuzatuvni ochish')))); }, 'Kameralar', 'CAM'] };
+const GUI = { web: [webApp, 'Internet', 'www'], ipcfg: [ipConfigApp, 'Internet Protocol Version 4 (TCP/IPv4) Properties', 'IP'], msg: [messengerApp, 'Xabarlar', '✉'], file: [fileApp, 'Fayl almashish', '⇄'], wifi: [wifiApp, 'Wi-Fi', 'Wi'], cctv: [(box, c) => { box.append(el('div', { class: 'w-dlg' }, el('div', { class: 'w-cap' }, 'Kameralar'), el('div', { class: 'w-body' }, el('p', {}, "Dastur tarmoqdagi videoregistrator yoki serverga ulanadi: jonli tasvir, arxiv va kameralar holati."), el('button', { class: 'w-btn pri', onclick: () => cctv.open(null, c.dev) }, 'Videokuzatuvni ochish')))); }, 'Kameralar', 'CAM'] };
 function guiCtx(it, app) {
   const st = ((it.appState ||= {})[app] ||= {});
   const signal = a => { const u = units.find(x => x.dev === a); if (!u) return 2; const q = u.group.getWorldPosition(V(0, 0, 0)), s = it.stand, dy = Math.abs(levelOf(q.y) - (it.level || 0)); return Math.max(1, 4 - Math.floor(Math.hypot(q.x - s.x, q.z - s.z) / 6) - dy); };      // masofa va qavat bo'yicha signal
-  return { dev: it.dev, net, state: st, signal, toast, rerender: () => renderGUI(), changed: () => { saveSoon(); mark(); it.mdirty = true; }, stopped: () => !OS.typing || OS.typing.stop };
+  const speed = () => { const l = nic(it.dev).link; if (!l || l.cable === 'wireless') return { n: '54', u: 'Mbit/s', t: 'Wi-Fi orqali' }; const z = wall.spanOf(l), k = z.m > 115 ? 9 : z.m > 100 ? 86 : 940; return { n: String(k), u: 'Mbit/s', t: `${Math.round(z.m)} m kabel, ${kindOfCable(l.cable in CABLE_COL ? l.cable : 'straight', l.cable === 'straight' || l.cable === 'cross' ? (net.extra.cats || {})[trailKey(l)] || 'cat6' : 'cat6')}` }; };
+  return { dev: it.dev, net, state: st, signal, speed, toast, rerender: () => renderGUI(), changed: () => { saveSoon(); mark(); it.mdirty = true; }, stopped: () => !OS.typing || OS.typing.stop };
 }
 function renderGUI() { const it = OS.it; if (!it || !OS.gui) return; const box = $('#osApp'), sc = box.scrollTop; box.innerHTML = ''; GUI[OS.gui][0](box, guiCtx(it, OS.gui)); box.scrollTop = sc; it.mdirty = true; }
 $('#osApp').addEventListener('keydown', e => { if (e.key.length === 1 || e.key === 'Backspace') keySound(e.key === ' '); });
@@ -847,21 +883,21 @@ function renderOS() {
   if (!OS.it || !OS.sh) return; OS.dirty = false;
   const t = $('#osTerm'), sh = OS.sh, pw = sh.password && sh.password(), inp = pw ? '' : OS.input, c = pw ? 0 : OS.cur;
   t.textContent = ''; t.append(sh.log + sh.prompt() + inp.slice(0, c), el('span', { class: 'cur' + (OS.app === 'cmd' ? ' ul' : '') }, inp[c] || ' '), inp.slice(c + 1));
-  t.scrollTop = t.scrollHeight;
+  t.scrollTop = t.scrollHeight; osLine.sync();
 }
 // klaviatura tovushi (haqiqiy mexanik klaviatura kabi qisqa «chiq»)
-let actx = null;
+let actx = null; const ax = () => { if (!actx) { sfx.init(); actx = sfx.ctx || new AudioContext(); } return actx; }, hits = new Map();      // bitta umumiy audio qurilma: ikkinchisini ochish 0.4 soniya qotirardi
 function noiseHit(dur, f0, q, gain, type = 'lowpass', t = 0) {
   try {
-    actx ||= new AudioContext(); const t0 = actx.currentTime + t, n = Math.floor(actx.sampleRate * dur), buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+    ax(); const t0 = actx.currentTime + t, n = Math.floor(actx.sampleRate * dur), hk = Math.round(dur * 100); let buf = hits.get(hk);
+    if (!buf) { buf = actx.createBuffer(1, n, actx.sampleRate); const d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); hits.set(hk, buf); }
     const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain(); s.buffer = buf; f.type = type; f.frequency.value = f0; f.Q.value = q; g.gain.value = gain;
     s.connect(f).connect(g).connect(actx.destination); s.start(t0);
   } catch { }
 }
-function tone(freq, dur, gain) { try { actx ||= new AudioContext(); const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime; o.frequency.value = freq; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(gain, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + dur + 0.02); } catch { } }
+function tone(freq, dur, gain) { try { ax(); const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime; o.frequency.value = freq; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(gain, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + dur + 0.02); } catch { } }
 function thump(freq, dur, gain, t = 0) {
-  try { actx ||= new AudioContext(); const t0 = actx.currentTime + t, o = actx.createOscillator(), g = actx.createGain(); o.frequency.setValueAtTime(freq, t0); o.frequency.exponentialRampToValueAtTime(freq * 0.5, t0 + dur); g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur); o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + dur); } catch { }
+  try { ax(); const t0 = actx.currentTime + t, o = actx.createOscillator(), g = actx.createGain(); o.frequency.setValueAtTime(freq, t0); o.frequency.exponentialRampToValueAtTime(freq * 0.5, t0 + dur); g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur); o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + dur); } catch { }
 }
 function plugSound(k) {
   if (k === 'in') { noiseHit(0.03, 2600, 3, 0.35, 'bandpass'); noiseHit(0.025, 4200, 4, 0.3, 'bandpass', 0.05); }     // ulagich kirdi + qulf «klik»
@@ -875,7 +911,7 @@ function stepSound(raised) {
 }
 function keySound(big) {
   try {
-    actx ||= new AudioContext(); const t = actx.currentTime, n = actx.sampleRate * 0.03, buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0);
+    ax(); const t = actx.currentTime, n = actx.sampleRate * 0.03, buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 6);
     const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain(); s.buffer = buf; f.type = 'bandpass'; f.frequency.value = (big ? 1400 : 2400) + Math.random() * 900; f.Q.value = 1.2; g.gain.value = big ? 0.22 : 0.14;
     s.connect(f).connect(g).connect(actx.destination); s.start(t);
@@ -889,6 +925,7 @@ addEventListener('keydown', e => {
   if (!$('#os').classList.contains('on') || $('#gwin').classList.contains('on')) return;
   if (e.key === 'Escape') { e.preventDefault(); closeComputer(); return; }
   if (!OS.sh) return;
+  if (e.target && e.target.id === 'osLine' && !e.isSim) { if (e.key === 'Enter') { e.preventDefault(); osLine.go(); } return; }        // telefon: yozish qatori
   if (OS.typing) { e.preventDefault(); return; }
   const sh = OS.sh, k = e.key;
   if (e.ctrlKey && k.toLowerCase() === 'v') return;                          // paste hodisasi
@@ -909,7 +946,22 @@ addEventListener('keydown', e => {
   else return;
   keySound(k === ' ' || k === 'Backspace'); OS.dirty = true; OS.it.mdirty = true; renderOS();
 }, true);
+// telefonda konsolga yozish: ekran klaviaturasi faqat haqiqiy maydon uchun chiqadi. Tez tugmalar: Tab, oldingi buyruq, Ctrl+Z, ?
+const osLine = (() => {
+  const inp = el('input', { id: 'osLine', type: 'text', class: 'notr', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'send', 'aria-label': 'Buyruq yozish', placeholder: 'Buyruq yozing' });
+  const push = () => { OS.input = inp.value; OS.cur = inp.value.length; OS.dirty = true; if (OS.it) OS.it.mdirty = true; renderOS(); }, pull = () => { inp.value = OS.input; };
+  const go = () => { if (OS.typing || !OS.sh || OS.sh.busy) return; push(); enter(); inp.value = ''; }, sim = (key, o = {}) => { const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...o }); document.body.dispatchEvent(e); pull(); inp.focus({ preventScroll: true }); };
+  const k = (t, l, f) => el('button', { type: 'button', class: 'notr', 'aria-label': l, onpointerdown: e => e.preventDefault(), onclick: f }, t);
+  const row = el('div', { class: 'os-line' }, el('div', { class: 'ks' }, k('Tab', 'Tab', () => sim('Tab')), k('↑', 'Oldingi buyruq', () => sim('ArrowUp')), k('↓', 'Keyingi buyruq', () => sim('ArrowDown')), k('?', '?', () => { inp.value += '?'; go(); }), k('Ctrl+Z', 'Ctrl+Z', () => sim('z', { ctrlKey: true })), k('Ctrl+C', 'Ctrl+C', () => sim('c', { ctrlKey: true }))), inp, k('↵', 'Yuborish', () => { go(); inp.focus({ preventScroll: true }); }));
+  $('#osTerm').after(row); inp.addEventListener('input', push); inp.addEventListener('focus', () => { inp.value = OS.input; });
+  // klaviatura ochilganda faqat konsol qoladi va ko'rinadigan joyga moslashadi
+  const vv = window.visualViewport, fit = () => { const on = document.activeElement === inp && (!vv || vv.height < 330 || vv.height < innerHeight - 90), os = $('#os'); os.classList.toggle('kb', on); os.style.height = on && vv ? vv.height + 'px' : ''; os.style.top = on && vv ? vv.offsetTop + 'px' : ''; const t = $('#osTerm'); t.scrollTop = t.scrollHeight; };
+  if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); } inp.addEventListener('focus', () => setTimeout(fit, 60)); inp.addEventListener('blur', () => setTimeout(fit, 60));
+  $('#osTerm').addEventListener('click', () => { if (document.body.classList.contains('touch')) inp.focus({ preventScroll: true }); });
+  return { go, inp, fit, sync: () => { inp.type = OS.sh && OS.sh.password && OS.sh.password() ? 'password' : 'text'; if (document.activeElement !== inp || OS.typing) inp.value = OS.typing ? '' : OS.input; } };
+})();
 addEventListener('paste', async e => {
+  if (e.target && e.target.id === 'osLine') return;
   if (!$('#os').classList.contains('on') || !OS.sh || $('#gwin').classList.contains('on')) return; e.preventDefault();
   const txt = (e.clipboardData.getData('text') || '').replace(/\r/g, ''); const ls = txt.split('\n');
   for (let i = 0; i < ls.length; i++) { OS.input = OS.input.slice(0, OS.cur) + ls[i] + OS.input.slice(OS.cur); OS.cur += ls[i].length; if (i < ls.length - 1) { enter(); await sleep(60); while (OS.sh.busy) await sleep(100); } }
@@ -978,6 +1030,12 @@ $('#osStop').onclick = stopTyping;
 
 // ---------------- monitorlar ----------------
 let blink = 0;
+const monState = (it, sh, text) => ({ on: isOn(it.dev), clock: new Date().toTimeString().slice(0, 5), blink: Math.floor(performance.now() / 500) % 2 === 0, win: { kind: sh && sh === it.con ? 'con' : 'cmd', title: sh ? sh.title() : '', text } });
+// HDMI: hozir ochiq ekran (shu odamniki) va tinch turgan qurilma ekrani
+const hdmi = setupHDMI({ scene, levels: bld.levels, boards, items, net, FH, P, t, toast, save: () => saveSoon(), openModal: (a, b) => openModal(a, b), closeModal: () => closeModal(), act: (f, it) => actAt(f, it), rooms: () => window.__rooms, sameRoom: (i, s) => zoneAt(i.center.x, i.center.z, s.level) === zoneAt(s.pos.x, s.pos.z + Math.cos(s.ry) * 0.4, s.level),
+  session: () => { const it = OS.it; if (!it || !$('#os').classList.contains('on')) return null; const con = it.kind === 'laptop' || OS.app === 'con', src = it.kind === 'laptop' ? '*konsol' : it.dev.name, sh = OS.sh; if (!sh) { const i0 = nic(it.dev), g = GUI[OS.gui]; return { src, con: false, state: { ...monState(it, null, ''), win: { kind: 'cmd', title: g ? g[1] : '', text: `\n  ${g ? g[1] : ''}\n\n  IP address . . . : ${i0.ip || '-'}\n  Default gateway  : ${it.dev.gateway || '-'}\n` } } }; } return { src, con, state: { ...monState(it, sh, sh.log.slice(-4000) + sh.prompt() + (sh.password && sh.password() ? '' : OS.input)), win: { kind: con ? 'con' : 'cmd', title: it.kind === 'laptop' ? `PuTTY: ${it.peer.name}` : it.kind === 'server' ? `Administrator: ${it.dev.name}` : sh.title(), text: sh.log.slice(-4000) + sh.prompt() + (sh.password && sh.password() ? '' : OS.input) } } }; },
+  screen: n => { const it = n === 'Server0' ? serverItem() : items.find(i => i.kind === 'pc' && i.dev.name === n); if (!it) return null; const sh = it.app === 'con' && it.con ? it.con : cmdOf(it); return monState(it, sh, sh.log.slice(-4000) + sh.prompt()); },
+  shoot: (s, cv) => cctv.shoot(s, cv), cams: () => cctv ? wall.cams.filter(s => isOn(s.it.dev)) : [] });
 function updateMonitors(dt) {
   blink += dt;
   const b = Math.floor(blink * 2) % 2 === 0, clock = new Date().toTimeString().slice(0, 5);
@@ -986,6 +1044,7 @@ function updateMonitors(dt) {
   for (const it of items) {
     if (it.kind !== 'pc' || ((it.level || 0) !== myL && OS.it !== it)) continue;
     const sh = it.app === 'con' && it.con ? it.con : it.cmd, active = OS.it === it, g = GUI[it.app];
+    const rf = !active && hdmi.far.get(it.dev.name); if (rf && performance.now() - rf.t < 9000) { const k = 'r' + rf.s.win.title + rf.s.win.text.length + rf.s.win.text.slice(-60); if (k !== it.mkey) { it.mkey = k; drawMonitor(it.screen.canvas, { ...rf.s, clock }); it.screen.tex.needsUpdate = true; } continue; }      // xonadagi boshqa odam shu kompyuterda ishlayapti
     const un = ((net.extra.inbox || {})[it.dev.name] || []).filter(m => !m.out && !m.read), last = un[un.length - 1];
     const notif = last ? [`✉ ${last.file ? 'Yangi fayl' : 'Yangi xabar'} — ${last.peer}`, last.file || last.text] : null;
     const key = [isOn(it.dev), sh.log.length, it.app, active ? OS.input : '', active && b, clock, nic(it.dev).ip, un.length].join('|'), dirty = it.mdirty;
@@ -1046,24 +1105,26 @@ function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 1200); }
 net.on(t => { if (t === 'topo') { for (const [l, c] of cables) if (!net.links.includes(l)) { c.dispose(); cables.delete(l); } if (H && H.A && !net.devices.includes(H.A.dev)) dropCable(true); saveSoon(); mark(); } });      // qurilma olib tashlansa uning kabeli ham ketadi
 addEventListener('beforeunload', save);
 $('#bReset').onclick = async () => { if (await askBox({ title: "Hammasi boshidan boshlansinmi?", text: "Barcha kabellar, IP sozlamalar, terminal yozuvlari va o'rnatilgan jihozlar boshlang'ich holatga qaytadi. Buni ortga qaytarib bo'lmaydi.", ok: "Boshidan boshlash", danger: true, icon: 'reset' })) { removeEventListener('beforeunload', save); resetNet(); location.reload(); } };
+$('#gfx').value = GFX; $('#gfx').onchange = e => setGFX(e.target.value);
 $('#bHelp').onclick = () => $('#help').classList.add('on');
 { const sl = $('#sens'), sv = $('#sensV'), iv = $('#invY'); sl.value = sens; sv.textContent = sens.toFixed(1); iv.checked = invY;
   sl.oninput = () => { sens = +sl.value; sv.textContent = sens.toFixed(1); localStorage.setItem('netlab.oxu.sens', sens); }; iv.onchange = () => { invY = iv.checked; localStorage.setItem('netlab.oxu.inv', invY ? '1' : '0'); }; }
 $('#helpX').onclick = $('#helpOk').onclick = () => { $('#help').classList.remove('on'); canvas.focus(); };
 
 // ---------------- asosiy sikl ----------------
-const clock = new THREE.Clock(); let unitT = 0, misT = 0, shT = 1, updateCameraLater = false;
+let tui = null; const clock = new THREE.Clock(); let unitT = 0, misT = 0, shT = 1, plT = 1, lodT = 1, avT = 0, avN = 0, updateCameraLater = false;
 // haqiqiy o'tgan vaqt hisoblanadi: sekin kompyuterda ham odam o'z tezligida yuradi (ilgari 20 kadr/s dan pastda hamma narsa sekinlashardi)
 function frame() { const dt = clock.getDelta(); fitQuality(dt); step(Math.min(0.25, dt)); requestAnimationFrame(frame); }
 // sifatni kompyuterga moslash: kadr sekinlashsa aniqlik bir pog'ona tushadi, bemalol ulgursa qaytadi (matnlar o'qiladigan darajadan pastga tushmaydi)
 // Qarash qimirlamay turganda kadr yanada zichroq chiziladi (SSAA): yozuv, port va panellar 4K dagidek tiniq ko'rinadi.
-const LV = [1, 0.86, 0.74], BEST = Math.min(COARSE ? 2 : 2.5, Math.max(BASE_PR * 1.5, COARSE ? 1.5 : 2)); let qi = 0, qAvg = 16, qT = 0, qUps = 0, still = 0, fine = false, slowFine = false; const seen = new THREE.Matrix4();
+let qWas = 0, qLock = false; const LV = [1, 0.85, 0.7, 0.58], BEST = Math.min(COARSE ? 2 : 2.5, Math.max(BASE_PR * 1.5, COARSE ? 1.5 : 2)); let qi = 0, qAvg = 16, qT = 0, qUps = 0, still = 0, fine = false, slowFine = false; const seen = new THREE.Matrix4();
 function fitQuality(dt) {
-  if (document.hidden) return;
-  { const a = camera.matrixWorld.elements, b = seen.elements; let d = 0; for (let i = 0; i < 16; i++) d = Math.max(d, Math.abs(a[i] - b[i])); seen.copy(camera.matrixWorld); still = d > 6e-4 ? 0 : still + dt; const want = still > 0.35 && !slowFine; if (want !== fine) { fine = want; setPR(); qT = 0; qAvg = 17; return; } if (fine) { if (still > 0.9) { qAvg += (dt * 1000 - qAvg) * 0.05; if (qAvg > 45) slowFine = true; } return; } }
-  if (dt > 0.2) return; qAvg += (dt * 1000 - qAvg) * 0.05; qT += dt; if (qT < 2.5) return;
-  if (qAvg > 24 && qi < LV.length - 1) qi++; else if (qAvg < 17.5 && qi > 0 && qUps < 2) { qi--; qUps++; } else return;
-  qT = 0; setPR();
+  if (document.hidden) return; const ms = Math.min(dt, 0.25) * 1000;
+  // to'xtaganda tiniqlashtirish faqat kuchli videokartada: buferni qayta yaratish kuchsizida 100–170 ms qotiradi
+  if (!LITE) { const a = camera.matrixWorld.elements, b = seen.elements; let d = 0; for (let i = 0; i < 16; i++) d = Math.max(d, Math.abs(a[i] - b[i])); seen.copy(camera.matrixWorld); still = d > 6e-4 ? 0 : still + dt; const want = still > 0.6 && !slowFine && qi === 0 && (fine || qAvg < 12); if (want !== fine) { fine = want; setPR(); qT = 0; return; } if (fine) { if (still > 0.9) { qAvg += (ms - qAvg) * 0.05; if (qAvg > 24) slowFine = true; } return; } }
+  qAvg += (ms - qAvg) * 0.08; qT += dt; if (qT < 1.6 || qLock) return; qT = 0;
+  if (qWas) { const w = qWas; qWas = 0; if (qAvg > w * 0.93) { qi--; qLock = true; setPR(); return; } }       // tiniqlikni pasaytirish foyda bermadi: orqaga qaytariladi
+  if (qAvg > 25 && qi < LV.length - 1) { qWas = qAvg; qi++; setPR(); } else if (qAvg < 13 && qi > 0 && qUps < 1) { qi--; qUps++; setPR(); }
 }
 function setPR() { const v = fine ? BEST : BASE_PR * LV[qi]; if (Math.abs(renderer.getPixelRatio() - v) > 0.01) renderer.setPixelRatio(v); }
 const REST = { R: [V(0.17, -0.2, -0.36), new THREE.Euler(0.15, 0.3, -0.45, 'YXZ')], L: [V(-0.17, -0.2, -0.36), new THREE.Euler(0.15, -0.3, 0.45, 'YXZ')] };
@@ -1084,6 +1145,7 @@ function updateHands(dt) {
   }  lab215.update();
 }
 // 1-shaxs: nishon aynan jihoz ustida bo'lmasa ham, oldida turgan va unga yuzlangan odam uni ishlata oladi
+const devsOf0 = it => it.kind === 'pc' || it.kind === 'gear' ? [it.dev] : it.devs || [];
 const avail = it => !it.on || it.on();                  // bo'sh kamera joyi yoki rozetka qutisi faqat kerak paytda tanlanadi
 const sameFloor = it => Math.abs(floorOf(it.stand.y) - floorOf(P.position.y)) < 0.5;
 function lookNear() {
@@ -1112,14 +1174,15 @@ gps = createWaypoint({ scene, net, items, bld, camera, player: () => P, held: ()
   lesson: () => { const s = LS(), L = lessonById(s.id); return L ? { id: L.id, k: s.done.length, total: L.steps.length, done: s.done.length >= L.steps.length } : null; } });
 // videokuzatuv: jonli tasvir, yozuv va arxiv (cctv.js)
 const cctv = setupCCTV({ renderer, scene, camera, zones, bld, net, wall, lab: lab215, avatar, P, t, peers: () => peers(), save: () => saveSoon(), mark: () => mark(), placed: d => units.some(u => u.dev === d), disk: d => (d.ex && d.ex.hdd) || 2,
-  hide: () => [hands.R.root, hands.L.root, heldPlug, scene.getObjectByName('gearGhost'), scene.getObjectByName('camGhost'), scene.getObjectByName('gps'), scene.getObjectByName('gpsTrail'), scene.getObjectByName('wallMarks'), fp ? lab215.held : null] });
+  hide: () => [hands.R.root, hands.L.root, heldPlug, scene.getObjectByName('gearGhost'), scene.getObjectByName('camGhost'), scene.getObjectByName('wallPen'), scene.getObjectByName('gps'), scene.getObjectByName('gpsTrail'), scene.getObjectByName('wallMarks'), fp ? lab215.held : null] });
 function updateFloors() {
   const y = P.position.y - jumpY, L = levelOf(y), fl = bld.onFlight(P.position.x, P.position.z) || (P.position.x > 9.15 && P.position.z > -3.45 && P.position.z < -1.55);       // marsh yoki o'rta maydoncha
   for (const k of [-1, 0, 1]) { const v = k === L || (fl && k * FH > y - FH && k * FH < y + FH); if (bld.levels[k].visible !== v) { bld.levels[k].visible = v; renderer.shadowMap.needsUpdate = true; } }
   if (L !== curFloor) { const first = curFloor === null; curFloor = L; const t2 = document.querySelector('.t2'); if (t2) t2.textContent = FLOOR_T2[L]; if (!first) toast(FLOOR_T2[L], 'ok', 2600); }      // telefonda sarlavha qisqa — qavat xabar bilan ko'rinadi
 }
 const TOOL_ARM = { R: { up: 0.06, fo: 0.5, in: 0.1, swing: 0.65 }, L: null };
-function step(dt) {
+function step(dt) { stepModal = modal0(); inStep = true; try { step1(dt); } finally { inStep = false; } }
+function step1(dt) {
   net.tick(dt);
   for (let r = dt; r > 1e-5; r -= 1 / 50) updateMove(Math.min(r, 1 / 50));        // mayda qadamlar: tez yugurganda ham devor ichiga kirib ketmaydi
   if (doors.update(dt, [P.position])) { for (const k in grids) delete grids[k]; renderer.shadowMap.needsUpdate = true; }
@@ -1138,7 +1201,8 @@ function step(dt) {
   else if (lab215.tool && !using) avatar.reach('R', null, 1);       // asbob mushtda: qo'l yurishda tabiiy tebranadi, tirsak biroz bukilgan (fk)
   else if (!using) avatar.reach('R', null);
   if (handL) avatar.reach('L', handL, 0.9); else if (!using && !lab215.carrying) avatar.reach('L', null);
-  avatar.update(dt); lab215.update(); wall.update(dt);
+  { const slow = fp && !using && !busy && !wall.perch && jumpY === 0; avT += dt; if (!slow || ++avN >= 3) { avatar.update(avT); avT = 0; avN = 0; } zones.hot = busy || !!using || anims.length > 0 || !fp; }        // 1-shaxsda tana ko'rinmaydi: har uchinchi kadrda hisoblanadi
+  lab215.update(); wall.update(dt);
   { const si = Math.floor(avatar.walk.phase / Math.PI); if (si !== lastStep) { if (spd > 0.35 && jumpY === 0 && !using) stepSound(onRaised()); lastStep = si; } }
   updateCameraLater = true;
   for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; a.t = Math.min(1, a.t + dt / a.dur); a.f(a.t); if (a.t >= 1) { anims.splice(i, 1); a.res(); } }
@@ -1171,23 +1235,26 @@ function step(dt) {
     }
     if (lab215.carrying && lab215.carrying.fit === 'free' && !nearDoor) { near = gear.spot; nearPoster = null; }
     if (!wall.perch && !nearDoor && !(near && near.kind === 'wall') && !(near && lab215.carrying == null && near.kind === 'pc' && !fp) && wall.any.ready) { near = wall.any; nearPoster = null; }
+    if (wall.path.on && !(nearDoor && aimed === 0 && wall.path.at == null)) { near = wall.path.item; nearPoster = null; nearDoor = null; }        // chizayotganda E faqat nuqta qo'yadi; eshik esa devorga qaralmaganda ochiladi
     if (wall.perch) { near = wall.perch.s.it; nearDoor = null; nearPoster = null; }
     $('#cross').classList.toggle('on', !!near || !!nearDoor);
     const hint = $('#hint'); hint.classList.add('fpk');
     if (lab215.carrying && near && near !== gear.spot && !lab215.isRack(near.id) && !(near.kind === 'pc' && lab215.carrying.nic) && !(near.kind === 'wall' && (near.fits(lab215.carrying) || (/^(cam|lad)$/.test(near.sub) && lab215.carrying.fit === 'cam')))) near = null;
-    const say = h => { if (hint._h !== h) { hint._h = h; hint.replaceChildren(cleanHtml(h)); } hint.classList.add('on'); };
+    const say = h => { if (hint._h !== h) { hint._h = h; hint.replaceChildren(cleanHtml(h)); } hint.classList.add('on'); tui && tui.set(h); };
     if (nearDoor && !modal()) say(`<kbd>E</kbd> ${nearDoor.to ? 'Eshikni yopish' : 'Eshikni ochish'}`);
     else if (near && !modal()) say(hintOf(near));
     else if (nearPoster && !$('#mod').classList.contains('on')) say(`<b>${nearPoster.label}</b> &nbsp; <kbd>E</kbd> Yaqindan ko'rish va o'qish`);
     else if (hoverItem && !fp) say(`Bosing — ${hintOf(hoverItem)}`);
-    else hint.classList.remove('on');
+    else { hint.classList.remove('on'); tui && tui.set(''); }
   }
   if ((unitT += dt) > 0.4) { unitT = 0; for (const u of units) u.refresh(); }
   if ((misT += dt) > 0.6) { misT = 0; mark(); $('#osClk').innerHTML = new Date().toTimeString().slice(0, 5) + '<br>' + new Date().toLocaleDateString('uz-UZ'); }
   if (OS.dirty) renderOS();
   updateMonitors(dt); gear.update(dt, curFloor); if (DW.wins.size && (winT += dt) > 0.8) { winT = 0; DW.refreshWins(); }
-  shT += dt; if (zones.update(camera, P.position) || (shT > (fp ? 0.5 : 0.08) && (spd > 0.05 || busy || !fp))) { shT = 0; renderer.shadowMap.needsUpdate = true; }        // soya faqat biror narsa qimirlaganda qayta chiziladi
-  mp && mp(dt); if (!map3.isOpen) cctv.tick(dt);
+  if ((plT += dt) > 0.2) { plT = 0; for (const c of cables.values()) for (const e of c.ends) e.visible = e.position.distanceToSquared(camera.position) < 81; }        // bir santimetrli ulagich 9 metrdan ko'rinmaydi
+  if ((lodT += dt) > 0.25) { lodT = 0; pcLod(camera.position, LITE ? 1.9 : 3); }
+  shT += dt; if (zones.update(camera, P.position) || (shT > (fp ? (LITE ? 3 : 0.5) : LITE ? 0.16 : 0.08) && (spd > 0.05 || busy || !fp))) { shT = 0; renderer.shadowMap.needsUpdate = true; }        // soya faqat biror narsa qimirlaganda qayta chiziladi
+  mp && mp(dt); inet.update(dt); if (!map3.isOpen) { hdmi.update(dt, curFloor); cctv.tick(dt); }
   if (!map3.isOpen && !document.querySelector('.cm-ov, .bd-ov')) renderer.render(scene, camera);        // xarita ochiq paytda videokarta faqat xarita uchun ishlaydi
 }
 // ---- qurilma oynasi: Fizik (modullar), Konfiguratsiya, CLI, Desktop, GUI, dasturlash — 2D laboratoriyadagi bilan bir xil (js/net/windows.js) ----
@@ -1204,36 +1271,29 @@ gear = setupGear({ scene, world, zones, net, items, units, lab: lab215, camera, 
   sound: k => k === 'place' ? (thump(130, 0.1, 0.3), noiseHit(0.05, 900, 1, 0.16)) : plugSound(k) });
 occ.measure();
 if (!net.extra.lesson) { LESSONS[0].setup(net); LS(); }
-for (const l of net.links) drawLink(l); wall.count();
+for (const l of net.links) drawLink(l); wall.count(); hdmi.sync();
 if (!calm.matches) { camera.fov = 78; camera.updateProjectionMatrix(); }       // kirishda ko'rinish kengdan silliq yaqinlashadi
 camera.position.set(-0.5, 2.2, 4.2); camT.copy(P.position).add(V(0, 1.45, 0));
 mark(); holdUI();
-$('#load').style.transition = 'opacity .5s'; $('#load').style.opacity = '0'; setTimeout(() => $('#load').remove(), 520);
+loadBar(0.9); loadTxt('Tasvir tayyorlanmoqda…');
 if (!localStorage.getItem('netlab.oxu.help') && !isTouch()) { $('#help').classList.add('on'); localStorage.setItem('netlab.oxu.help', '1'); }
 setupHudFit();
 // ---- telefon: ekrandagi boshqaruv (yurish, sakrash, ishlatish) va ixcham dars paneli ----
 if (isTouch()) {
-  const padc = mountPad(document.body, { actions: [['Ishlatish', 'E', true], ['Sakrash', 'Space'], ['Qaytarish', 'Q'], ['Konsol', 'C'], ['Ma\'lumot', 'B']] });      // yurish — joystikda, strelka tugmalari yo'q
-  padc.el.classList.add('oxu-pad'); padc.el.style.zIndex = '20'; padc.show(true);
-  document.body.classList.add('touch');
-  $('#misX').click();          // dars paneli yopiq: «Mashg'ulot» tugmasi bilan ochiladi
-  const sync = () => padc.el.style.display = $('#mis').style.display === 'none' && !$('#mod').classList.contains('on') && !$('#os').classList.contains('on') ? '' : 'none';
-  new MutationObserver(sync).observe($('#mis'), { attributes: true, attributeFilter: ['style'] });
-  new MutationObserver(sync).observe($('#mod'), { attributes: true, attributeFilter: ['class'] });
-  new MutationObserver(sync).observe($('#os'), { attributes: true, attributeFilter: ['class'] });
-  sync();
+  document.body.classList.add('touch'); $('#misX').click();          // dars paneli yopiq: yuqoridagi yozuv bosilganda ochiladi
+  tui = createTouchUI({ enabled: () => !using && !busy && !modal() && !ppOpen && !$('#os').classList.contains('on') && $('#mis').style.display === 'none' && !document.body.classList.contains('bgr-on') });
 }
 // ---- xona: do'st bilan bitta tarmoq laboratoriyasida (ikkala avatar xonada ko'rinadi, kabellar umumiy) ----
 mountAuth();
 {
-  const remote = new RemotePlayers(scene, nick => loadHuman({ tint: tintOf(nick) }), { ik: true, terrain: bld }); let lastSig = '', sendPose = null;   // bu modelning yelka terisi qattiq: yelkani deyarli qo'zg'atmay, faqat tirsakdan buklaymiz; let lastSig = '', sendPose = null;
+  const remote = new RemotePlayers(scene, nick => loadHuman({ tint: tintOf(nick), thinCell: LITE ? 0.017 : 0.011 }), { ik: true, terrain: bld, view: q => { const L = levelOf(q.y + 0.05), k = zoneAt(q.x, q.z, L); if (k === 'S' ? !bld.stairG.visible : !zones.on(L, k)) return 0; return q.distanceToSquared(camera.position) > 30 ? 3 : 1; } }); let lastSig = '', sendPose = null;   // bu modelning yelka terisi qattiq: yelkani deyarli qo'zg'atmay, faqat tirsakdan buklaymiz; let lastSig = '', sendPose = null;
   const netState = () => ({ net: net.toJSON(), extra: net.extra }), sigOf = () => { const { boards: _b, task: _t, ...x } = net.extra; return JSON.stringify({ net: net.toJSON(), x }); };        // doska yozuvlari alohida xabar bilan yuradi
   const linkKey = l => [`${l.a.dev.name}|${l.a.name}`, `${l.b.dev.name}|${l.b.name}`].sort().join('~');
   function applyNet(st) {
     if (!st || !st.net) return;
     if (H) dropCable(true);
     if (wall.perch) wall.climbDown();
-    lab215.sync((st.extra || {}).build); net.extra.wall = (st.extra || {}).wall || net.extra.wall; wall.load();          // do'st o'rnatgan shkaf jihozlari — kabellardan oldin
+    lab215.sync((st.extra || {}).build); net.extra.wall = (st.extra || {}).wall || net.extra.wall; wall.load(); setTimeout(() => hdmi.sync(), 0);          // do'st o'rnatgan shkaf jihozlari — kabellardan oldin
     for (const o of st.net.devices) { const d = net.byName(o.name); if (!d || d.type !== 'pc') continue; const w = (nic(d) || {}).kind === 'wireless', W = /^W/.test(o.hostNic || ''); if (w !== W) { for (const l of [nic(d).link].filter(Boolean)) { const c = cables.get(l); if (c) { c.dispose(); cables.delete(l); } } installModule(d, W ? o.hostNic : 'PT-HOST-NM-1CFE', true); if (!W) delete d.hostNic; } }      // do'st kompyuterga Wi-Fi adapter qo'ygan yoki yechgan
     for (const o of st.net.devices) { const d = net.byName(o.name); if (!d || !Array.isArray(o.mods) && !(d.mods || []).length) continue; const a = o.mods || []; if (JSON.stringify(a) !== JSON.stringify(d.mods || [])) { const pw = d.power; d.power = false; while ((d.mods || []).length && !removeModule(d)); for (const m of a.slice(0, 16)) installModule(d, m, true); d.power = pw; } }      // do'st qo'ygan modullar
     syncNics();
@@ -1248,7 +1308,7 @@ mountAuth();
   }
   const rooms = initRooms({
     lab: 'oxu', title: 'VR tarmoq laboratoriyasi', getState: netState, applyState: applyNet, onCtl: () => boards.refresh(), slim: st => { const { boards: _b, ...x } = st.extra || {}; return { ...st, extra: x }; },
-    onEvent: (ev, p, from) => { if (ev === 'pose') remote.set(from, p); else if (boards.event(ev, p, from)) return; else if (ev === 'door') { const D = doors.list.find(d => d.id === p.id); if (D && [-1, 0, 1].includes(p.to)) { doorQuiet = true; doors.set(D, p.to); doorQuiet = false; net.extra.doors = doors.state(); } } },
+    onEvent: (ev, p, from) => { if (ev === 'pose') remote.set(from, p); else if (ev === 'scr') hdmi.event(p, from); else if (boards.event(ev, p, from)) return; else if (ev === 'door') { const D = doors.list.find(d => d.id === p.id); if (D && [-1, 0, 1].includes(p.to)) { doorQuiet = true; doors.set(D, p.to); doorQuiet = false; net.extra.doors = doors.state(); } } },
     onPeers: list => { remote.prune(list.map(m => m.nick)); boards.refresh(); }, onLeave: () => { remote.clear(); boards.left(); },
     onJoin: () => { let h = 0; for (const ch of rooms.owner === auth.user.nick ? '' : auth.user.nick) h = (h * 31 + ch.charCodeAt(0)) >>> 0; if (h) { P.position.x += ((h % 5) - 2) * 0.4; P.position.z += (((h / 5 | 0) % 3) - 1) * 0.4; collide(P.position); } }
   });
@@ -1267,6 +1327,9 @@ mountAuth();
   peers = () => [...remote.map.values()].filter(r => r.holder.visible).map(r => ({ nick: r.nick, x: r.pos.x, y: r.pos.y, z: r.pos.z, ry: r.ry, sp: (r.sp || 0) * 2.4, sit: r.tgt.sit }));
   mp = dt => { remote.update(dt); sendPose(performance.now()); };
 }
-requestAnimationFrame(frame);
+// birinchi kadr holati hisoblanadi (chizilmaydi), videokarta hamma narsani oladi, shundan keyingina oyna ochiladi
+{ const rr = renderer.render; renderer.render = () => {}; try { step(0.016); } finally { renderer.render = rr; } try { await Promise.race([baked, new Promise(r => setTimeout(r, 5000))]); await warmUp(renderer, scene, camera, k => loadBar(0.9 + 0.1 * k), () => zones.showAll(levelOf(P.position.y + 0.05))); } catch (e) { console.warn('[lab] warm', e); } clock.getDelta(); }
+performance.mark('oxu: tayyor'); $('#load').style.transition = 'opacity .5s'; $('#load').style.opacity = '0'; setTimeout(() => $('#load').remove(), 520);
+requestAnimationFrame(frame); zones.prune(); warmRest(renderer, scene, camera, () => spd < 0.05);
 syncNics();
-window.__oxu = { gear, DW, openWin, portsDialog, consoleChooser, anchorOf, live, boards, lessons, cctv, wall, cableManager, get climbing() { return climbing; }, get handR() { return handR; }, dropCable, unplug, get quality() { return { pr: renderer.getPixelRatio(), BASE_PR, BEST, qi, qAvg, still, fine, slowFine }; }, gps, map3, LESSONS, occ, get camD() { return camD; }, setDist(d) { dist = d; }, openWeb, radar, bonus, doors, zones, world, useDoor, get nearDoor() { return nearDoor; }, get spd() { return spd; }, view(y, p) { yaw = y; pitch = p; }, tp(x, y, z) { P.position.set(x, y, z); baseY = y; jumpY = 0; vy = 0; }, bld, findPath, routeTo, get floor() { return curFloor; }, lab215, startLesson, openPoster, openPorts, interact, makeCable, cableChooser, get near() { return near; }, hands, step, renderer, scene, net, items, units, P, avatar, OS, useComputer, closeComputer, takeCable, plugPort, plugWithHands, setApp, walkTo, goTo, get busy() { return busy; }, get using() { return using; }, cables, camera, get H() { return H; } };
+window.__oxu = { inet, hdmi, gear, DW, openWin, portsDialog, consoleChooser, anchorOf, live, boards, lessons, cctv, wall, cableManager, get climbing() { return climbing; }, get handR() { return handR; }, dropCable, unplug, get quality() { return { pr: renderer.getPixelRatio(), BASE_PR, BEST, qi, qAvg, still, fine, slowFine }; }, gps, map3, LESSONS, occ, get camD() { return camD; }, setDist(d) { dist = d; }, openWeb, radar, bonus, doors, zones, world, useDoor, get nearDoor() { return nearDoor; }, get spd() { return spd; }, view(y, p) { yaw = y; pitch = p; }, tp(x, y, z) { P.position.set(x, y, z); baseY = y; jumpY = 0; vy = 0; }, bld, findPath, routeTo, get floor() { return curFloor; }, lab215, startLesson, openPoster, openPorts, interact, makeCable, cableChooser, get near() { return near; }, hands, step, renderer, scene, net, items, units, P, avatar, OS, useComputer, closeComputer, takeCable, plugPort, plugWithHands, setApp, walkTo, goTo, get busy() { return busy; }, get using() { return using; }, cables, camera, get H() { return H; } };

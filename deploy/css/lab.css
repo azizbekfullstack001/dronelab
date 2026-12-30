@@ -307,3 +307,15 @@ body.touch .stage:has(.sheet-dock:not(.min)) .vpad { display: none !important; }
 @media (min-width: 861px) and (max-width: 1180px) { .capp .topbar .auth-chip .nm { display: none; } }
 #cAcc { position: fixed; z-index: 30; top: calc(var(--capp-top, 56px) + 10px); display: flex; align-items: center; gap: 8px; } #cAcc:empty { display: none; }
 .circ .view-seg { min-width: 0; flex: none; } .circ .view-seg button { white-space: nowrap; }
+
+/* panel ochiq paytda joystik va harakat tugmalari uning ustida turmaydi */
+@media (max-width: 860px), (pointer: coarse) and (max-width: 1100px) { .stage:has(.sheet-dock:not(.min) .panel) .vpad { display: none !important; } }
+@media (max-width: 860px) and (orientation: portrait) { body:has(.sheet-dock:not(.min) .panel) .tj { display: none; } }
+/* yotiq telefon: panel yon tomonda, to'liq balandlikda ochiladi; yig'ilganda pastda kichik tugma bo'lib turadi va sahnani toraytirmaydi */
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 1100px) {
+  body .vapp { grid-template-rows: 40px 1fr; }
+  .sheet-dock:not(.min) { left: auto; right: 0; top: 0; bottom: 0; width: min(420px, 54%); max-height: none; border-top: 0; border-left: 1.5px solid var(--ink); box-shadow: -8px 0 24px rgba(15, 30, 46, .16); } .sheet-dock:not(.min) .sheet-tg { height: 40px; } .sheet-dock:not(.min) .sheet-tg::before { display: none; } .sheet-dock:not(.min) .sheet-tg::after { content: "Panelni yopish"; top: 13px; }
+  .sheet-dock.min { left: 50%; right: auto; width: 176px; margin-left: -88px; max-height: 38px; border: 1.5px solid var(--ink); border-bottom: 0; border-radius: 12px 12px 0 0; box-shadow: none; } .sheet-dock.min .sheet-tg { height: 38px; text-align: center; } .sheet-dock.min .sheet-tg::after { left: 0; right: 0; top: 14px; text-align: center; }
+  body:has(#nl-badge-frame) .sheet-dock:not(.min) { padding-bottom: 60px; }
+  .vpad { bottom: 12px; } body:has(#nl-badge-frame) .vpad { bottom: 62px; } body:has(.vapp) .tj { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+}
