@@ -1,5 +1,6 @@
 // Qurilma oynalari: server xizmatlari (FTP, TFTP, SYSLOG, NTP, AAA, DNS, DHCP…), WLC, LAP, Meraki, Cloud-PT, MCU / Thing,
 // televizor, analog telefon, kompyuter firewalli, MIB Browser. main.js umumiy yordamchilarni (kit) beradi.
+import { attach } from '../common/codehl.js';
 import { el, toast } from '../common/ui.js';
 import { nic, isOn, validIp, validMask, shortIf, portKind } from './engine.js';
 import { request, OIDS, newFiles } from './services.js';
@@ -97,7 +98,7 @@ export function devUI(kit) {
     ta.onkeydown = e => { if (e.key === 'Tab') { e.preventDefault(); const i = ta.selectionStart, sp = P.lang === 'py' ? '    ' : '  '; ta.setRangeText(sp, i, ta.selectionEnd, 'end'); P.code = ta.value; } else if (e.key === 'Enter') { const i = ta.selectionStart, ln = ta.value.slice(0, i).split('\n').pop(), ind = ln.match(/^\s*/)[0] + (/[:{]\s*$/.test(ln) ? (P.lang === 'py' ? '    ' : '  ') : ''); e.preventDefault(); ta.setRangeText('\n' + ind, i, ta.selectionEnd, 'end'); P.code = ta.value; } };
     const pins = [...d.ifaces.values()].filter(p => portKind(p) === 'iot' && p.link).map(p => `${p.name} → ${(p.link.a === p ? p.link.b : p.link.a).dev.name}`);
     b.append(el('div', { class: 'gs-btns dv-w' }, selT([['js', 'JavaScript'], ['py', 'Python']], P.lang, v => { const demo = !P.code.trim() || Object.values(DEMO).includes(P.code); P.lang = v; if (demo) P.code = DEMO[v]; renderWin(w); }), btn('Run', () => { d.progRun(); renderWin(w); }), btn('Stop', () => { d.progStop(); renderWin(w); }, 'btn ghost sm'), el('span', { class: 'small muted' }, pins.length ? 'Pinlar: ' + pins.join(', ') : d.type === 'mcu' ? "Komponent ulanmagan: Components → Thing, kabel: IoT Custom Cable" : '')), ta, out, note('pinMode, digitalWrite, digitalRead, analogWrite, analogRead, delay(ms), print / Serial.println'));
-    out.scrollTop = out.scrollHeight;
+    out.scrollTop = out.scrollHeight; attach(ta, () => P.lang === 'py' ? 'py' : 'js');
   }
 
   // ---------------- kompyuter: firewall va MIB Browser ----------------
@@ -134,6 +135,7 @@ export function devUI(kit) {
 export const DEV_CSS = `
 .gd { max-width: 760px; } .gd-w { margin: 0 0 4px; font-size: 14.5px; line-height: 1.5; } .gd h4 { margin: 14px 0 4px; font-size: 14px; } .gd-l { margin: 0; padding-left: 20px; line-height: 1.55; font-size: 13.5px; } .gd-c { border: 1px solid #c3ccd8; border-radius: 8px; margin: 8px 0; overflow: hidden; } .gd-h { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 7px 10px; background: #eef2f8; } .gd-c pre { margin: 0; padding: 10px 12px; font: 12.5px/1.5 Consolas, monospace; overflow: auto; background: #fff; color: #14181d; }
 .dv-w { flex-wrap: wrap; align-items: center; } .dv-w input[type=text], .dv-w select { min-width: 90px; max-width: 170px; } .dv-t { width: 100%; margin: 6px 0; } .dv-t td, .dv-t th { text-align: left; padding: 4px 6px; vertical-align: middle; } .dv-sc { max-height: 260px; overflow: auto; }
+.hlw:has(> .dv-code) { margin: 8px 0; border-radius: 6px; background: #1e1e1e; } .hlw > .dv-code.hl-ta { margin: 0; border: 0; }
 .dv-code { width: 100%; height: 230px; margin: 8px 0; padding: 10px; font: 13px/1.5 Consolas, monospace; tab-size: 4; border: 1px solid #94a3b8; border-radius: 6px; background: #fff; color: #14181d; resize: vertical; white-space: pre; overflow: auto; box-sizing: border-box; } .dv-out { height: 96px; overflow: auto; margin: 0; padding: 8px 10px; background: #0f1412; color: #c7f9cc; font: 12px/1.45 Consolas, monospace; border-radius: 6px; white-space: pre-wrap; }
 .dv-tv { width: min(380px, 100%); aspect-ratio: 16/9; margin: 8px auto; background: #0b0e12; border: 10px solid #23272e; border-radius: 8px; display: grid; place-items: center; color: #8b95a1; overflow: hidden; } .dv-bars { display: flex; width: 100%; height: 100%; } .dv-bars i { flex: 1; }
 .dv-thing { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px; } .dv-led { width: 64px; height: 64px; border-radius: 50%; background: color-mix(in srgb, #ffd43b calc(var(--v) * 100%), #4b5563); box-shadow: 0 0 calc(var(--v) * 44px) #ffd43b; border: 3px solid #374151; } .dv-led.red { background: color-mix(in srgb, #ff3b30 calc(var(--v) * 100%), #4b5563); box-shadow: 0 0 calc(var(--v) * 44px) #ff3b30; }

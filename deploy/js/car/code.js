@@ -1,4 +1,5 @@
 // Avto laboratoriyasi: 6-bosqich — Arduino kodi muharriri
+import { attach } from '../common/codehl.js';
 import { el, toast, $ } from '../common/ui.js';
 import { sfx } from '../common/audio.js';
 import { lint, transpile, explainError, Board, Runner } from './arduino.js';
@@ -130,7 +131,7 @@ constrain(x, min, max)    chegaralash`),
       if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); this.compile(); }
     });
     this.side = el('div', { style: 'padding:14px;overflow:auto;border-left:1px solid var(--line);background:var(--bg2)' });
-    this.wrap = el('div', { class: 'code-wrap', style: 'position:absolute;inset:0' }, el('div', { class: 'editor' }, this.gutter, this.ta), this.side);
+    this.wrap = el('div', { class: 'code-wrap', style: 'position:absolute;inset:0' }, el('div', { class: 'editor' }, this.gutter, this.ta), this.side); attach(this.ta);
     this.ctx.stage.append(this.wrap);
     this.renderGutter();
     this.renderSide();
