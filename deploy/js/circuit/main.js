@@ -5,6 +5,11 @@ import { sfx } from '../common/audio.js';
 import { lint, explainError, Board, Runner } from '../car/arduino.js';
 import { PARTS, CATS, fmtOhm, ART_DEFS } from './parts.js';
 import { Editor, WIRE_COLORS } from './editor.js';
+import { numField, slider, SLIDE } from './fields.js';
+import { attach } from '../common/codehl.js';
+import { infoOf } from './info-i18n.js';
+import { tx, txLive } from './msg-i18n.js';
+import { t as tr } from '../common/i18n.js';
 import { CircuitSim } from './sim.js';
 import { EXAMPLES } from './examples.js';
 import { initSprites, warmup } from './sprites.js';
@@ -13,14 +18,14 @@ import { parseSI, fmtSI } from './units.js';
 import { mountAuth } from '../common/auth.js';
 import { initRooms, colorOf } from '../common/rooms.js';
 
-const KEY = 'circuitlab.project';
+const KEY = 'circuitlab.project' + (new URLSearchParams(location.search).has('test') ? '.test' : ''); // ?test — sinovlar foydalanuvchi sxemasiga tegmaydi
 let rooms = null;
 const svg = $('#svg'), board = $('#board');
 let project = loadProject();
 const sim = new CircuitSim({
   onSerial: (s, warn) => serialOut(s, warn),
-  onAlert: a => { safetyAlert({ title: a.title, body: a.body, fix: a.fix, onFix: a.part ? () => { ed.select({ kind: 'part', id: a.part }); } : null, fixLabel: "Qismni ko'rsat" }); if (a.stop) stopSim(); },
-  onError: msg => { serialOut('✖ Dastur xatosi: ' + msg + '\n', true); toast('Dastur xato bilan to\'xtadi: ' + msg, 'err', 6000); stopSim(); openCode(true); }
+  onAlert: a => { safetyAlert({ title: tx(a.title), body: tx(a.body), fix: tx(a.fix), onFix: a.part ? () => { ed.select({ kind: 'part', id: a.part }); } : null, fixLabel: "Qismni ko'rsat" }); if (a.stop) stopSim(); },
+  onError: msg => { msg = tx(msg); serialOut('✖ ' + tx('Dastur xatosi:') + ' ' + msg + '\n', true); toast(tx('Dastur xato bilan to\'xtadi:') + ' ' + msg, 'err', 6000); stopSim(); openCode(true); }
 });
 
 function loadProject() {
@@ -33,7 +38,7 @@ function save() { project.circuit = ed.c; localStorage.setItem(KEY, JSON.stringi
 // ---------- muharrir ----------
 let v3 = null, mode3d = false, autoRot = true, rebuildT = 0;
 const ed = new Editor(svg, {
-  onChange: live => { save(); rooms && rooms.notify(); if (!live) { refreshInspector(); if (mode3d) { clearTimeout(rebuildT); rebuildT = setTimeout(() => v3 && v3.build(ed.c), 150); } } updateToolbar(); },
+  onChange: live => { save(); rooms && rooms.notify(); if (!live) { if (!ownEdit) refreshInspector(); if (mode3d) { clearTimeout(rebuildT); rebuildT = setTimeout(() => v3 && v3.build(ed.c), 150); } } updateToolbar(); },
   onSelect: () => refreshInspector(),
   onHover: h => hover(h),
   onPartPress: (id, down, wx, wy) => partPress(id, down, wx, wy),
@@ -52,7 +57,7 @@ ed.load(project.circuit);
 requestAnimationFrame(() => ed.fit());
 // telefonda maydon o'lchami keyin aniqlanadi: foydalanuvchi tegmaguncha sxemani ekranga sig'dirib turamiz
 { let touched = false; svg.addEventListener('pointerdown', () => { touched = true; }, { once: true }); new ResizeObserver(() => { if (!touched) ed.fit(); }).observe(svg); }
-document.addEventListener('circ-mode', e => { ed.mode = e.detail; if (e.detail !== 'wire') ed.cancelWire(); hint(e.detail === 'wire' ? 'Sim ulash rejimi: bir pinni bosing, keyin ikkinchisini bosing (yoki barmoqni sudrang). Ikki barmoq — kattalashtirish.' : ''); });
+document.addEventListener('circ-mode', e => { ed.mode = e.detail; if (e.detail !== 'wire') ed.cancelWire(); hint(e.detail === 'wire' ? tx('Sim ulash rejimi: bir pinni bosing, keyin ikkinchisini bosing (yoki barmoqni sudrang). Ikki barmoq — kattalashtirish.') : ''); });
 
 // ---------- komponentlar paneli ----------
 // eskizlar uchun gradientlar: «glow» filtri ham kerak
@@ -86,7 +91,7 @@ function buildPalette() {
   pal.append(el('div', { class: 'pal-head' }, el('b', {}, 'Komponentlar'), el('span', { class: 'muted small' }, `${Object.keys(PARTS).length} ta`)), q, list);
 }
 function startPaletteDrag(e, type, item) {
-  if (sim.running) { toast("Simulyatsiya paytida sxemani o'zgartirib bo'lmaydi — avval ■ To'xtating.", 'warn'); return; }
+  if (sim.running) { toast(tx("Simulyatsiya paytida sxemani o'zgartirib bo'lmaydi — avval ■ To'xtating."), 'warn'); return; }
   e.preventDefault();
   const ghost = el('div', { class: 'pal-ghost', html: thumb(type) }); document.body.append(ghost);
   const sx = e.clientX, sy = e.clientY; let moved = false;
@@ -99,7 +104,7 @@ function startPaletteDrag(e, type, item) {
     else if (!moved) { [wx, wy] = ed.toWorld({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }); }
     else return;
     ed.addPart(type, wx, wy); sfx.place();
-    hint(`«${PARTS[type].name}» qo'shildi. Oyoqlarini breadboard teshiklariga qo'ying yoki pindan pinga sim torting.`);
+    hint(tx(`«${tr(PARTS[type].name)}» qo'shildi. Oyoqlarini breadboard teshiklariga qo'ying yoki pindan pinga sim torting.`));
   };
   document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
   mv(e);
@@ -107,6 +112,8 @@ function startPaletteDrag(e, type, item) {
 
 // ---------- inspektor ----------
 let liveTimer = 0;
+// parametr panelning o'zidan o'zgarganda panel qayta chizilmaydi: surgich va yozish joyi qo'ldan chiqib ketmasin
+var ownEdit = false; const own = f => { ownEdit = true; try { f(); } finally { ownEdit = false; } };
 function refreshInspector() {
   const I = $('#inspector'); I.innerHTML = '';
   const add = I.append.bind(I); I.append = (...k) => add(...k.filter(x => x != null));
@@ -125,7 +132,7 @@ function refreshInspector() {
   }
   if (s.kind === 'wire') {
     const w = ed.c.wires.find(x => x.id === s.id); if (!w) return;
-    const nm = e => `${partName(e.p)} · ${pinLabel(e.p, e.n)}`;
+    const nm = e => `${tr(partName(e.p))} · ${tr(pinLabel(e.p, e.n))}`;
     I.append(el('h3', {}, '〰 Sim'), el('p', { class: 'small' }, nm(w.a), el('br'), '↓', el('br'), nm(w.b)),
       el('h4', {}, 'Rangi'), el('div', { class: 'swatches' }, ...WIRE_COLORS.map(c => el('button', { class: 'sw' + (c === w.color ? ' on' : ''), style: `background:${c}`, onclick: () => { ed.setWireColor(w.id, c); refreshInspector(); } }))),
       el('p', { class: 'muted small' }, "Odatda: qizil — plyus (5V), qora — GND, boshqa ranglar — signallar. Ikki marta bosib egilish nuqtasi qo'shing, nuqtani sudrang yoki ikki marta bosib o'chiring."),
@@ -134,35 +141,23 @@ function refreshInspector() {
   }
   const p = ed.part(s.id); if (!p) return;
   const d = PARTS[p.type];
-  I.append(el('div', { class: 'insp-thumb', html: thumb(p.type) }), el('h3', {}, d.name), el('p', { class: 'small insp-info', html: d.info }));
+  I.append(el('div', { class: 'insp-thumb', html: thumb(p.type) }), el('h3', {}, d.name), el('p', { class: 'small insp-info notr', html: infoOf(p.type, d.info) }));
   for (const [k, pd] of Object.entries(d.props || {})) {
     if (pd.type === 'select') {
       const sel = el('select', {}, ...pd.options.map(([v, t]) => el('option', { value: v, ...(String(p.props[k]) === String(v) ? { selected: '' } : {}) }, t)));
       sel.disabled = sim.running && !pd.live && k !== 'on' && k !== 'mode';
       sel.onchange = () => { const raw = sel.value; const v = isNaN(+raw) ? raw : +raw; ed.setProp(p.id, k, v); sfx.click(); };
       I.append(el('label', { class: 'field' }, el('span', {}, pd.label), sel));
-    } else if (pd.type === 'num') {
-      const inp = el('input', { type: 'text', class: 'numin', value: fmtSI(p.props[k], pd.unit || ''), spellcheck: 'false', autocomplete: 'off', title: "Qiymatni yozing: 4.7k, 100u, 2.2M, 1e3 …" });
-      const apply = () => {
-        let v = parseSI(inp.value);
-        if (!isFinite(v)) { inp.classList.add('bad'); toast("Qiymat tushunarsiz. Masalan: 4.7k, 220, 100u, 2.2M", 'warn'); return; }
-        inp.classList.remove('bad'); v = Math.max(pd.min ?? -Infinity, Math.min(pd.max ?? Infinity, v)); if (pd.int) v = Math.round(v);
-        ed.setProp(p.id, k, v, sim.running); if (sim.running) ed.hooks.onChange(); inp.value = fmtSI(v, pd.unit || ''); sfx.click();
-      };
-      inp.onchange = apply; inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); }; inp.onfocus = () => inp.select();
-      const chips = pd.presets ? el('div', { class: 'chips' }, ...pd.presets.map(v => el('button', { class: 'chip', type: 'button', onclick: () => { inp.value = fmtSI(v, pd.unit || ''); apply(); } }, fmtSI(v, pd.unit || '').replace(' ', '')))) : null;
-      I.append(el('label', { class: 'field' }, el('span', {}, pd.label + (pd.min != null ? ` (${fmtSI(pd.min, pd.unit || '')} … ${fmtSI(pd.max, pd.unit || '')})` : '')), inp), chips);
     } else {
-      const val = el('b', {}, pd.fmt ? pd.fmt(p.props[k]) : p.props[k]);
-      const unit = String(pd.fmt ? pd.fmt(pd.max) : '').replace(/^[-+0-9.,]+\s*/, '');
-      const r = el('input', { type: 'range', min: pd.min, max: pd.max, step: pd.step, value: p.props[k] });
-      const nb = el('input', { type: 'number', class: 'numbox', min: pd.min, max: pd.max, step: pd.step, value: p.props[k], inputmode: 'decimal', title: `Aniq qiymatni yozing (${pd.min} … ${pd.max} ${unit})` });
-      r.oninput = () => { ed.setProp(p.id, k, +r.value, true); val.textContent = pd.fmt ? pd.fmt(+r.value) : r.value; nb.value = r.value; };
-      r.onchange = () => ed.hooks.onChange();
-      nb.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') nb.blur(); }; nb.onfocus = () => nb.select();
-      nb.onchange = () => { let v = parseFloat(String(nb.value).replace(',', '.')); if (!isFinite(v)) { nb.value = r.value; return; } const c = Math.max(pd.min, Math.min(pd.max, v)); if (c !== v) toast(`${pd.label}: ${pd.min} dan ${pd.max} gacha${unit ? ' ' + unit : ''} kiritiladi, ${c} qo'yildi`, 'info', 2600); v = c; r.value = v; ed.setProp(p.id, k, v, true); val.textContent = pd.fmt ? pd.fmt(v) : v; nb.value = v; ed.hooks.onChange(); };
-      I.append(el('label', { class: 'field' + (pd.live && sim.running ? ' live' : '') }, el('span', {}, pd.label, val), el('div', { class: 'rng' }, r, nb, unit ? el('i', { class: 'un' }, unit) : null)),
-        el('div', { class: 'hint' }, `${pd.min} … ${pd.max}${unit ? ' ' + unit : ''}` + (pd.hint ? ' · ' + pd.hint : '')));
+      // surgichli va surgichsiz raqamlar (fields.js): qaysi biri ekanini SLIDE jadvali va qismning o'zi belgilaydi
+      const range = pd.type === 'range', sl = range ? ['lin', pd.step] : (SLIDE[p.type] || {})[k], show = v => pd.fmt ? pd.fmt(v) : fmtSI(v, pd.unit || '');
+      // foiz bo'lib ko'rinadigan 0–1 qiymatlar foizda yoziladi
+      const pct = range && pd.max === 1 && /%/.test(show(1)) ? 100 : 1, unit = range ? String(show(pd.max)).replace(/^[-+0-9.,]+\s*/, '') : pd.unit || '', val = sl ? el('b', {}, show(p.props[k])) : null;
+      const set = v => { own(() => ed.setProp(p.id, k, v, range || sim.running)); if (val) val.textContent = show(v); }, end = () => { if (range || sim.running) own(() => ed.hooks.onChange()); };
+      let S = null; const F = numField({ value: +(p.props[k] * pct).toPrecision(10), min: pd.min == null ? -Infinity : pd.min * pct, max: pd.max == null ? Infinity : pd.max * pct, step: sl && sl[0] === 'lin' ? sl[1] * pct : 0, int: !!pd.int, unit, label: pd.label, small: !!sl, live: sl && range ? v => { set(v / pct); S.set(v / pct); } : null, commit: v => { set(v / pct); S && S.set(v / pct); end(); sfx.click(); } });
+      if (sl) S = slider({ value: p.props[k], min: pd.min, max: pd.max, step: sl[1], log: sl[0] === 'log', label: pd.label, onmove: v => { if (range || sim.running) set(v); else val.textContent = show(v); F.set(+(v * pct).toPrecision(10)); }, onend: v => { set(v); end(); } });
+      const chips = pd.presets ? el('div', { class: 'chips' }, ...pd.presets.map(v => el('button', { class: 'chip notr', type: 'button', onclick: () => F.done(v) }, fmtSI(v, pd.unit || '').replace(' ', '')))) : null, lim = pd.min != null ? `${fmtSI(pd.min * pct, range ? '' : unit)} … ${fmtSI(pd.max * pct, unit)}`.replace(/\s+/g, ' ') : '';
+      I.append(el('div', { class: 'field' + (pd.live && sim.running ? ' live' : ''), role: 'group', 'aria-label': pd.label }, el('span', {}, pd.label, val), sl ? el('div', { class: 'prange' }, S.r, F.box) : F.box, F.msg), chips || '', lim || pd.hint ? el('div', { class: 'hint' }, el('span', {}, lim), lim && pd.hint ? ' · ' : null, pd.hint ? el('span', {}, pd.hint) : null) : '');
     }
   }
   if (d.interact === 'press') I.append(el('div', { class: 'info-box' }, sim.running ? '👆 Tugmani sxemada sichqoncha bilan bosib turing.' : '▶ Simulyatsiya paytida tugmani bosib turing.'));
@@ -184,7 +179,7 @@ function updateLive() {
   if (!sim.running) { box.innerHTML = d.live ? '<span class="muted">O\'lchovlar simulyatsiya paytida ko\'rinadi.</span>' : ''; return; }
   if (!sim.st[p.id]) { box.innerHTML = '<span class="muted">Bu qism simulyatsiya boshlangandan keyin qo\'shilgan.</span>'; return; }
   const A = sim.api(p);
-  box.replaceChildren(d.live ? cleanHtml('📟 ' + d.live(A, p, sim.st[p.id]), { cls: true }) : '');
+  box.replaceChildren(d.live ? cleanHtml('📟 ' + txLive(d.live(A, p, sim.st[p.id])), { cls: true }) : '');
 }
 const partName = id => { const p = ed.part(id); return p ? PARTS[p.type].name : id; };
 const pinLabel = (id, n) => { const p = ed.part(id); if (!p) return n; const q = PARTS[p.type].pinList(p).find(x => x.n === n); return q ? (q.label || q.n) : n; };
@@ -192,13 +187,13 @@ const pinLabel = (id, n) => { const p = ed.part(id); if (!p) return n; const q =
 // ---------- hover: pin nomi va kuchlanish ----------
 const tip = el('div', { class: 'tip' }); document.body.append(tip);
 function hover(h) {
-  if (!h || !h.pin) { tip.style.display = 'none'; if (h && h.wire && sim.running) { const w = ed.c.wires.find(x => x.id === h.wire); if (w) showTip(h, `Sim · ${fmtV(w.a.p + ':' + w.a.n)}`); } else if (!h) hint(''); return; }
-  let txt = `<b>${partName(h.pin.p)}</b> · ${pinLabel(h.pin.p, h.pin.n)}`;
+  if (!h || !h.pin) { tip.style.display = 'none'; if (h && h.wire && sim.running) { const w = ed.c.wires.find(x => x.id === h.wire); if (w) showTip(h, `${tx('Sim')} · ${fmtV(w.a.p + ':' + w.a.n)}`); } else if (!h) hint(''); return; }
+  let txt = `<b>${tr(partName(h.pin.p))}</b> · ${tr(pinLabel(h.pin.p, h.pin.n))}`;
   if (sim.running) txt += ` · <span style="color:var(--c-ok)">${fmtV(h.key)}</span>`;
-  else if (!ed.wiring) txt += ' <span class="muted">— bosib sim torting</span>';
+  else if (!ed.wiring) txt += ' <span class="muted">' + tx('— bosib sim torting') + '</span>';
   showTip(h, txt);
 }
-function fmtV(key) { const n = sim.nl ? sim.nl.netOf(key) : -1; if (n < 0) return '—'; const v = n === 0 ? 0 : sim.avgV[n]; return isFinite(v) && sim.solver.used.has(n) || n === 0 ? v.toFixed(2) + ' V' : 'ulanmagan'; }
+function fmtV(key) { const n = sim.nl ? sim.nl.netOf(key) : -1; if (n < 0) return '—'; const v = n === 0 ? 0 : sim.avgV[n]; return isFinite(v) && sim.solver.used.has(n) || n === 0 ? v.toFixed(2) + ' V' : tx('ulanmagan'); }
 function showTip(h, html) { tip.replaceChildren(cleanHtml(html, { cls: true })); tip.style.display = 'block'; tip.style.left = h.x + 14 + 'px'; tip.style.top = h.y + 14 + 'px'; }
 const hint = t => { $('#status').innerHTML = t || (sim.running ? '▶ Simulyatsiya ishlayapti · pin ustiga olib boring — kuchlanishni ko\'rasiz' : "Komponentni sudrab tashlang · pindan pinga sim torting · <kbd>R</kbd> burish · <kbd>Del</kbd> o'chirish"); };
 
@@ -251,19 +246,19 @@ function partDrag(id, wx, wy, e) {
   } else if (hand.mode === 'enc') {
     const a = Math.atan2(ly + 62, lx - 20); let d2 = a - hand.a0; while (d2 > Math.PI) d2 -= 2 * Math.PI; while (d2 < -Math.PI) d2 += 2 * Math.PI; hand.a0 = a; hand.acc += d2 * 180 / Math.PI;
     while (Math.abs(hand.acc) >= 18) { const sgn = Math.sign(hand.acc); hand.acc -= sgn * 18; sim.st[id].pressed = false; ed.setProp(id, 'pos', Math.max(-999, Math.min(999, p.props.pos + sgn)), true); }
-    txt = `Qadam: ${p.props.pos}`;
+    txt = txLive(`Qadam: ${p.props.pos}`);
   } else if (hand.mode === 'level') {
     const { pd } = hand, span = pd.max - pd.min;
     let v = hand.v0 + (hand.y0 - wy) * span / 140;
     v = Math.max(pd.min, Math.min(pd.max, Math.round(v / pd.step) * pd.step));
-    ed.setProp(id, hand.key, +v.toFixed(3), true); txt = `${pd.label}: ${pd.fmt ? pd.fmt(v) : v}`;
+    ed.setProp(id, hand.key, +v.toFixed(3), true); txt = `${tr(pd.label)}: ${tr(String(pd.fmt ? pd.fmt(v) : v))}`;
   }
   if (e && txt) showTip({ x: e.clientX, y: e.clientY }, '✋ ' + txt);
 }
 
 // ---------- kod oynasi ----------
 const ta = $('#code'), gutter = $('#gutter'), errBox = $('#errs'), serialBox = $('#serial');
-ta.value = project.code || '';
+ta.value = project.code || ''; const hl = attach(ta);
 function renderGutter(errLines = []) {
   const n = ta.value.split('\n').length;
   gutter.innerHTML = Array.from({ length: n }, (_, i) => errLines.includes(i + 1) ? `<span class="err">${i + 1}</span>` : i + 1).join('\n');
@@ -275,7 +270,7 @@ function compile(silent) {
   if (ok) { try { new Runner(new Board({ onSerial() {}, trigPin: () => -1, pulseIn: () => ({ value: 0, wait: 0 }) })).load(src); } catch (e) { errs.push({ line: 0, msg: explainError(e) }); ok = false; } }
   errBox.innerHTML = '';
   if (ok) errBox.append(el('div', { style: 'color:var(--c-ok)' }, `✔ Kompilyatsiya muvaffaqiyatli · ${src.split('\n').length} qator`));
-  errs.forEach(e => errBox.append(el('div', { style: `color:${e.warn ? 'var(--c-warn)' : 'var(--c-err)'};cursor:pointer`, onclick: () => gotoLine(e.line) }, `${e.warn ? '⚠' : '✖'} ${e.line ? e.line + '-qator: ' : ''}${e.msg}`)));
+  errs.forEach(e => errBox.append(el('div', { style: `color:${e.warn ? 'var(--c-warn)' : 'var(--c-err)'};cursor:pointer`, onclick: () => gotoLine(e.line) }, `${e.warn ? '⚠' : '✖'} ${e.line ? tx(e.line + '-qator:') + ' ' : ''}${tx(e.msg)}`)));
   renderGutter(errs.map(e => e.line));
   if (!silent) ok ? sfx.success() : sfx.error();
   return ok;
@@ -288,11 +283,11 @@ ta.addEventListener('keydown', e => {
   if (e.key === 'Enter') { const s = ta.selectionStart, line = ta.value.slice(0, s).split('\n').pop(); const ind = line.match(/^\s*/)[0] + (/\{\s*$/.test(line) ? '  ' : ''); e.preventDefault(); ta.setRangeText('\n' + ind, s, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); }
   if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); compile(); }
 });
-function openCode(force) { const c = $('#codepane'); const open = force === true ? true : !c.classList.contains('open'); c.classList.toggle('open', open); $('#btnCode').classList.toggle('on', open); if (open) { renderGutter(); compile(true); } }
+function openCode(force) { const c = $('#codepane'); const open = force === true ? true : !c.classList.contains('open'); c.classList.toggle('open', open); $('#btnCode').classList.toggle('on', open); if (open) { renderGutter(); compile(true); hl.draw(); } }
 let serialText = '';
 function serialOut(s, warn) {
   serialText += s; if (serialText.length > 20000) serialText = serialText.slice(-15000);
-  if (warn) { const d = el('div', { class: 'ser-warn' }, s.trim()); serialBox.append(d); }
+  if (warn) { const d = el('div', { class: 'ser-warn' }, tx(s.trim())); serialBox.append(d); }
   else { let last = serialBox.lastChild; if (!last || last.className) { last = el('div'); serialBox.append(last); } last.textContent += s; if (last.textContent.length > 4000) { last.textContent = last.textContent.slice(-3000); } }
   while (serialBox.childNodes.length > 60) serialBox.firstChild.remove();
   if ($('#autoscroll').checked) serialBox.scrollTop = serialBox.scrollHeight;
@@ -301,18 +296,18 @@ function serialOut(s, warn) {
 // ---------- simulyatsiya ----------
 function startSim() {
   const uno = ed.c.parts.some(p => p.type === 'uno' || p.type === 'nano');
-  if (uno && !compile(true)) { openCode(true); toast('Kodda xato bor — avval tuzating (qizil qatorlar).', 'err', 4500); return; }
-  if (!ed.c.parts.length) { toast('Sxema bo\'sh. Komponent qo\'shing yoki misol oching.', 'warn'); return; }
+  if (uno && !compile(true)) { openCode(true); toast(tx('Kodda xato bor — avval tuzating (qizil qatorlar).'), 'err', 4500); return; }
+  if (!ed.c.parts.length) { toast(tx('Sxema bo\'sh. Komponent qo\'shing yoki misol oching.'), 'warn'); return; }
   serialBox.innerHTML = ''; serialText = '';
   ed.cancelWire();
   const r = sim.start(JSON.parse(JSON.stringify(ed.c)), ta.value);
-  if (r.error) { toast('Dastur yuklanmadi: ' + r.error, 'err', 6000); openCode(true); return; }
-  (r.warnings || []).forEach(w => toast(w, 'warn'));
+  if (r.error) { toast(tx('Dastur yuklanmadi:') + ' ' + tx(r.error), 'err', 6000); openCode(true); return; }
+  (r.warnings || []).forEach(w => toast(tx(w), 'warn'));
   // simulyatsiya qismlarning «tirik» nusxasida ishlaydi — slayderlar ikkalasini ham yangilaydi
   sim.circuit.parts.forEach(sp => { const p = ed.part(sp.id); if (p) sp.props = p.props; });
   ed.locked = true; ed.select(null); document.body.classList.add('running');
   sfx.arm(); updateToolbar(); hint();
-  if (uno) toast('⬆ Kod Arduinoga yuklandi — simulyatsiya boshlandi', 'ok', 2200);
+  if (uno) toast(tx('⬆ Kod Arduinoga yuklandi — simulyatsiya boshlandi'), 'ok', 2200);
   clearTimeout(coinT); coinT = setTimeout(coinSim, 6000);
 }
 function stopSim() {
@@ -355,7 +350,7 @@ function loadExample(ex) {
   save(); renderGutter(); compile(true); updateToolbar();
   requestAnimationFrame(() => ed.fit());
   if (mode3d && v3) { v3.viewSet = false; v3.build(ed.c); }
-  toast(`«${ex.title}» ochildi. Endi ▶ Simulyatsiyani bosing.`, 'ok');
+  toast(tx(`«${tr(ex.title)}» ochildi. Endi ▶ Simulyatsiyani bosing.`), 'ok');
   if (prevCode !== ex.code) project.prevCode = prevCode;
 }
 
@@ -372,8 +367,8 @@ function importJSON() {
       const bad = p.circuit.parts.find(q => !PARTS[q.type]); if (bad) throw new Error("noma'lum qism: " + bad.type);
       if (sim.running) stopSim();
       const prev = ed.snapshot(); ed.load(p.circuit, true); ed.undoStack.push(prev);
-      project = { name: p.name || 'Sxema', circuit: ed.c, code: p.code || '' }; ta.value = project.code; $('#projName').textContent = project.name; save(); requestAnimationFrame(() => ed.fit()); toast('Sxema yuklandi', 'ok');
-    } catch (e) { toast('Faylni o\'qib bo\'lmadi: ' + e.message, 'err'); }
+      project = { name: p.name || 'Sxema', circuit: ed.c, code: p.code || '' }; ta.value = project.code; $('#projName').textContent = project.name; save(); renderGutter(); compile(true); requestAnimationFrame(() => ed.fit()); toast(tx('Sxema yuklandi'), 'ok');
+    } catch (e) { toast(tx('Faylni o\'qib bo\'lmadi:') + ' ' + tx(e.message), 'err'); }
   };
   inp.click();
 }
@@ -389,7 +384,7 @@ $('#btnUndo').onclick = () => { ed.undo() && sfx.click(); updateToolbar(); };
 $('#btnRedo').onclick = () => { ed.redo() && sfx.click(); updateToolbar(); };
 $('#btnRot').onclick = () => ed.rotateSel();
 $('#btnDel').onclick = () => ed.deleteSel();
-$('#btnClear').onclick = () => { if (sim.running) return; ed.clear(); toast("Sxema tozalandi. Qaytarish: Ctrl+Z", 'info'); };
+$('#btnClear').onclick = () => { if (sim.running) return; ed.clear(); toast(tx("Sxema tozalandi. Qaytarish: Ctrl+Z"), 'info'); };
 $('#btnExport').onclick = exportJSON;
 $('#btnImport').onclick = importJSON;
 $('#zIn').onclick = () => ed.zoom(1.25); $('#zOut').onclick = () => ed.zoom(0.8); $('#zFit').onclick = () => ed.fit();
@@ -399,7 +394,7 @@ $('#btnCodeClose').onclick = () => openCode(false);
 document.addEventListener('keydown', e => {
   if (e.code === 'Space' && !e.target.closest('input, textarea, select')) { ed.spaceDown = true; }
   if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.key === 'Enter')) { e.preventDefault(); sim.running ? stopSim() : startSim(); return; }
-  if (sim.running && !e.target.closest('input, textarea, select') && ['Delete', 'Backspace', 'r', 'R'].includes(e.key)) { toast("Simulyatsiya ishlayapti — o'zgartirish uchun avval ■ To'xtating.", 'warn'); return; }
+  if (sim.running && !e.target.closest('input, textarea, select') && ['Delete', 'Backspace', 'r', 'R'].includes(e.key)) { toast(tx("Simulyatsiya ishlayapti — o'zgartirish uchun avval ■ To'xtating."), 'warn'); return; }
   if (ed.key(e)) { e.preventDefault(); updateToolbar(); }
 });
 document.addEventListener('keyup', e => { if (e.code === 'Space') ed.spaceDown = false; });
@@ -467,5 +462,6 @@ rooms = initRooms({
   onLeave: () => { for (const c of remote.values()) c.el.remove(); remote.clear(); }
 });
 window.__rooms = rooms;
+document.addEventListener('langchange', () => { refreshInspector(); compile(true); }); // qism tavsifi butun matn bo'lib almashadi (info-i18n.js)
 svg.addEventListener('pointermove', e => { if (!rooms.inRoom) return; const now = performance.now(); if (now - lastCur < 70) return; lastCur = now; const [x, y] = ed.toWorld(e); rooms.send('cur', { x, y }); });
 ta.addEventListener('input', () => rooms.notify());

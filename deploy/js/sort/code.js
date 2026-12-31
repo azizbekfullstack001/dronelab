@@ -1,4 +1,5 @@
 // Saralash laboratoriyasi: 6-bosqich — kodni 0 dan yozish (animatsiyali dars) + erkin muharrir
+import { attach } from '../common/codehl.js';
 import { el, toast, $ } from '../common/ui.js';
 import { sfx } from '../common/audio.js';
 import { lint, explainError, Board, Runner } from '../car/arduino.js';
@@ -217,7 +218,7 @@ Serial.println(x)           monitorga`),
     });
     this.lessonEl = el('div', { class: 'lesson-col' });
     this.side = el('div', { class: 'side-col' });
-    this.wrap = el('div', { class: 'lesson-wrap' }, this.lessonEl, el('div', { class: 'editor' }, this.gutter, this.ta), this.side);
+    this.wrap = el('div', { class: 'lesson-wrap' }, this.lessonEl, el('div', { class: 'editor' }, this.gutter, this.ta), this.side); attach(this.ta);
     this.ctx.stage.append(this.wrap);
     this.renderSide();
     this.renderLesson();

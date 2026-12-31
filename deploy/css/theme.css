@@ -35,3 +35,5 @@ html.dark:not(.owndark) :is(#mod, #help) .dlg { background: #dde4eb; } html.dark
 .load-guard.own { position: fixed; z-index: 90; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); translate: -50% 0; margin: 0; padding: 20px; box-sizing: border-box; background: #fff; color: #14202c; border-radius: 16px; box-shadow: 0 18px 50px rgba(10, 20, 40, .35); } html.dark .load-guard.own { background: #1a2029; color: #eef2f6; }
 #load.stopped .pb, #load.stopped #loadTxt, #load.stopped h2 + div { display: none; }
 @keyframes lg-in { from { opacity: 0; transform: translateY(8px); } } @media (prefers-reduced-motion: reduce) { .load-guard { animation: none; } }
+/* kod muharriri tungi rejimda ham to'q fonda: ranglar VS Code dagidek qoladi */
+html.dark:not(.owndark) :is(.codepane, .live-box, .dv-w ~ .hlw, .code-wrap .editor, .lesson-wrap .editor) { filter: invert(1) hue-rotate(180deg); }

@@ -120,7 +120,7 @@ export const MORE_PARTS = {
     stamp(S, p) { S.V('P', 'N', p.props.v, p.props.rint, 'b'); }, live: A => `Tok: ${mA(-A.i('b'))} · U = ${fV(A.v('P') - A.v('N'))}`
   },
   psu: {
-    name: 'Laboratoriya manbai (sozlanuvchi)', cat: 'Quvvat', box: [-26, -96, 66, 0], info: "Sozlanuvchi kuchlanish manbai: kuchlanish va tok chegarasini qo'lda yozing. Tok chegaradan oshsa, kuchlanish avtomatik pasayadi (CC rejimi) — qisqa tutashuvdan himoya.",
+    name: 'Laboratoriya manbai (sozlanuvchi)', cat: 'Quvvat', box: [-26, -96, 66, 0], info: "Sozlanuvchi kuchlanish manbai: kuchlanish va tok chegarasini surgich bilan yoki raqam yozib belgilang. Tok chegaradan oshsa, kuchlanish avtomatik pasayadi (CC rejimi) — qisqa tutashuvdan himoya.",
     pins: [{ n: 'P', x: 0, y: 0, label: '+ (qizil)' }, { n: 'N', x: 40, y: 0, label: '− (qora)', gnd: 2 }], props: { v: num('Chiqish kuchlanishi', 5, 'V', { min: 0, max: 60 }), ilim: num('Tok chegarasi', 1, 'A', { min: 0.001, max: 20 }) },
     body: () => P('M0,0 L0,-16', 'none', '#dc2626', 2.4) + P('M40,0 L40,-16', 'none', '#111', 2.4) + sh(R(-26, -96, 92, 78, '#3b4552', 5)) + R(-18, -88, 76, 28, '#0f1c14', 3) + C(0, -42, 6, '#dc2626') + C(40, -42, 6, '#111') + C(20, -42, 8, '#9aa1a9') + T(20, -26, 5, 'DC POWER', '#cbd5e1', mid),
     dyn: (p, st) => T(52, -70, 14, (st.out ?? p.props.v).toFixed(2) + ' V', '#4ade80', 'text-anchor="end" font-family="Consolas,monospace" font-weight="700"') + (st.cc ? T(52, -63, 5, 'CC', '#f87171', 'text-anchor="end"') : ''),
@@ -139,7 +139,7 @@ export const MORE_PARTS = {
     stamp(S, p) { S.V('P', 'N', p.props.vmax * (0.15 + 0.85 * p.props.lux / 100) * (p.props.lux > 0 ? 1 : 0), 20, 'b'); }, live: A => `U = ${fV(A.v('P') - A.v('N'))} · I = ${mA(-A.i('b'))}`
   },
   fgen: {
-    name: 'Funksiya generatori', cat: 'Asboblar', box: [-24, -76, 54, 0], info: "O'zgaruvchan signal beradi: sinus, to'g'ri burchak, uchburchak, arra. Chastota, amplituda va siljishni qo'lda yozing. Ossilograf bilan birga ishlating.",
+    name: 'Funksiya generatori', cat: 'Asboblar', box: [-24, -76, 54, 0], info: "O'zgaruvchan signal beradi: sinus, to'g'ri burchak, uchburchak, arra. Chastota, amplituda va siljishni surgich bilan yoki raqam yozib belgilang. Ossilograf bilan birga ishlating.",
     pins: [{ n: 'OUT', x: 0, y: 0, label: 'Chiqish' }, { n: 'GND', x: 20, y: 0, label: 'GND', gnd: 2 }],
     props: { w: { label: 'Shakl', type: 'select', def: 'sin', options: [['sin', 'Sinus'], ['sq', "To'g'ri burchak"], ['tri', 'Uchburchak'], ['saw', 'Arra']] }, f: num('Chastota', 2, 'Hz', { min: 0.01, max: 100 }), amp: num('Amplituda', 2.5, 'V', { min: 0, max: 30 }), off: num('Siljish (offset)', 2.5, 'V', { min: -30, max: 30 }) },
     body: () => Ln(0, 0, 0, -8) + Ln(20, 0, 20, -8) + sh(R(-24, -76, 70, 68, '#2c3e50', 4)) + R(-18, -70, 58, 26, '#0b1a12', 2) + P('M-14,-57 q6,-14 12,0 t12,0 t12,0 t12,0', 'none', '#4ade80', 1.6) + C(-6, -30, 5, '#cbd5e1') + C(14, -30, 5, '#cbd5e1') + C(34, -30, 5, '#cbd5e1'),
@@ -150,7 +150,7 @@ export const MORE_PARTS = {
     live: A => `U = ${fV(A.v('OUT') - A.v('GND'))}`
   },
   scope: {
-    name: 'Ossilograf (2 kanal)', cat: 'Asboblar', box: [-34, -112, 74, 0], info: "Kuchlanishning vaqt bo'yicha grafigini chizadi. CH1 (sariq) va CH2 (ko'k) ni o'lchanadigan nuqtalarga, GND ni sxema GND siga ulang. Vaqt va kuchlanish masshtabini qo'lda yozing.",
+    name: 'Ossilograf (2 kanal)', cat: 'Asboblar', box: [-34, -112, 74, 0], info: "Kuchlanishning vaqt bo'yicha grafigini chizadi. CH1 (sariq) va CH2 (ko'k) ni o'lchanadigan nuqtalarga, GND ni sxema GND siga ulang. Vaqt va kuchlanish masshtabini surgich bilan yoki raqam yozib belgilang.",
     pins: [{ n: 'CH1', x: 0, y: 0, label: 'CH1 (sariq)' }, { n: 'CH2', x: 20, y: 0, label: 'CH2 (ko\'k)' }, { n: 'GND', x: 40, y: 0, label: 'GND' }],
     props: { tdiv: num('Vaqt/katak', 0.1, 's', { min: 0.001, max: 10 }), vdiv: num('Kuchlanish/katak', 1, 'V', { min: 0.01, max: 50 }) },
     body: () => lg([0, 20, 40]) + sh(R(-34, -112, 74, 104, '#2a2f36', 5)) + R(-28, -106, 62, 56, '#04120a', 3) + R(-28, -106, 62, 56, 'url(#g-gloss)', 3),
@@ -229,7 +229,7 @@ export const MORE_PARTS = {
     after(A, p, st) { st.pw = powered(A, 'VCC', 'GND', 3); }, live: A => `X = ${fV(A.v('X'))} · Y = ${fV(A.v('Y'))} · Z = ${fV(A.v('Z'))}`
   },
   pulse: {
-    name: 'Puls sensori (yurak urishi)', cat: 'Sensorlar', box: [-4, -40, 24, 0], info: "Barmoqdagi qon oqimini yorug'lik bilan o'lchaydi: yurak urganda signal to'lqini paydo bo'ladi. Urish chastotasini (BPM) qo'lda yozing. Chiqish analog pinga ulanadi.",
+    name: 'Puls sensori (yurak urishi)', cat: 'Sensorlar', box: [-4, -40, 24, 0], info: "Barmoqdagi qon oqimini yorug'lik bilan o'lchaydi: yurak urganda signal to'lqini paydo bo'ladi. Urish chastotasini (BPM) surgich bilan yoki raqam yozib belgilang. Chiqish analog pinga ulanadi.",
     pins: [{ n: 'S', x: 0, y: 0, label: 'Signal' }, { n: 'VCC', x: 10, y: 0, label: '+' }, { n: 'GND', x: 20, y: 0, label: '−' }], props: { bpm: num('Urish chastotasi', 72, 'BPM', { min: 30, max: 220 }) },
     body: () => lg([0, 10, 20]) + sh(C(10, -22, 15, '#2b7a4b')) + C(10, -22, 8, '#f87171', 'opacity=".9"') + P('M2,-22 l4,0 l2,-6 l4,12 l2,-6 l4,0', 'none', '#fff', 1.2),
     stamp(S, p, st) { S.R('VCC', 'GND', 1500, 'pw'); const ph = (S.t * p.props.bpm / 60) % 1, w = Math.exp(-Math.pow((ph - 0.12) / 0.05, 2)) * 1 + Math.exp(-Math.pow((ph - 0.32) / 0.07, 2)) * 0.35; S.V('S', 'GND', st.pw ? 1.6 + 1.4 * w : 0, 500, 's'); },

@@ -114,7 +114,7 @@ function ledBurnAlert(A, p, i, von) {
   const need = Math.ceil((5 - von) / 0.015 / 10) * 10;
   A.alert({
     key: 'burn' + p.id, part: p.id, title: `💥 LED kuyib ketdi: tok ${(i * 1000).toFixed(0)} mA`,
-    body: `LED orqali ${(i * 1000).toFixed(0)} mA tok o'tdi, uning chegarasi esa ≈ 20 mA. Rezistor tokni cheklamagan (yoki juda kichik).<br>Om qonuni: <b>R = (U − U<sub>LED</sub>) / I = (5 − ${von.toFixed(1)}) / 0.015 ≈ ${need} Ω</b>.`,
+    body: `LED orqali ${(i * 1000).toFixed(0)} mA tok o'tdi, uning chegarasi esa ≈ 20 mA. Rezistor tokni cheklamagan (yoki juda kichik).<br>Om qonuni: <b>R = (U − U<sub class="notr">LED</sub>) / I = (5 − ${von.toFixed(1)}) / 0.015 ≈ ${need} Ω</b>.`,
     fix: `LED bilan ketma-ket 220 Ω (yoki ${need} Ω atrofida) rezistor qo'ying. Simulyatsiyani qayta ishga tushirsangiz, LED tiklanadi.`
   });
 }
@@ -231,7 +231,7 @@ export const PARTS = {
   pot: {
     name: 'Potensiometr 10 kΩ', cat: 'Kirish', box: [-6, -32, 26, 0], interact: 'pot', info: "O'zgaruvchan rezistor. Chetki oyoqlar 5V va GND ga, o'rtadagi (surgich) Arduino analog piniga ulanadi — kuchlanish bo'luvchi. <code>analogRead()</code> 0…1023 qaytaradi. Simulyatsiyada sichqoncha g'ildiragi yoki o'ng paneldagi slayder bilan buraladi.",
     pins: [{ n: 'P1', x: 0, y: 0, label: '1-uch' }, { n: 'W', x: 10, y: 0, label: 'Surgich (o\'rta)' }, { n: 'P2', x: 20, y: 0, label: '2-uch' }],
-    props: { r: { label: 'Qarshilik', type: 'num', def: 10000, unit: 'Ω', min: 10, max: 1e7, presets: [1000, 5000, 10000, 50000, 100000] }, pos: { label: 'Burilish', type: 'range', hint: "0 — chap chekka, 1 — o'ng chekka; o'rtada chiqish kuchlanishi yarmiga teng.", min: 0, max: 1, step: 0.01, def: 0.5, live: true, fmt: v => Math.round(v * 100) + ' %' } },
+    props: { r: { label: 'Qarshilik', type: 'num', def: 10000, unit: 'Ω', min: 10, max: 1e7, presets: [1000, 5000, 10000, 50000, 100000] }, pos: { label: 'Burilish', type: 'range', hint: "0 % — chap chekka, 100 % — o'ng chekka; o'rtada chiqish kuchlanishi yarmiga teng.", min: 0, max: 1, step: 0.01, def: 0.5, live: true, fmt: v => Math.round(v * 100) + ' %' } },
     body: () => legs([[0, -5], [10, -5], [20, -5]]) + R(-6, -30, 32, 26, '#1e4fa8', 3) + C(10, -17, 10.5, '#e5e7eb', 'stroke="#9ca3af"'),
     dyn(p) { const a = (-135 + 270 * p.props.pos) * Math.PI / 180; return Ln(10, -17, 10 + Math.sin(a) * 8, -17 - Math.cos(a) * 8, '#111', 2.2); },
     stamp(S, p) { const r = p.props.r, k = p.props.pos; S.R('P1', 'W', Math.max(1, r * k), 'a'); S.R('W', 'P2', Math.max(1, r * (1 - k)), 'b'); },

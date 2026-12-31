@@ -176,7 +176,7 @@ body:has(#nl-badge-frame) .pt-pal .pal-items::after { content: ""; flex: 0 0 200
 /* pastki bosqichlar qatori (dron, avto, saralash, yong'in): oxirgi 200px belgi uchun bo'sh, tugmalar undan chapda turadi */
 @media (min-width: 861px) and (min-height: 521px), (min-width: 1101px) { body:has(#nl-badge-frame) .app .stepper { border: 0; border-right: 200px solid transparent; padding-top: 1.5px; background: linear-gradient(var(--ink) 1.5px, #fff 0) border-box; } }
 @media (min-width: 861px) and (max-width: 1340px) { body:has(#nl-badge-frame) .app .stepper .tab { min-width: 0; padding-right: 12px; } body:has(#nl-badge-frame) .app .stepper .tab > span:last-child { gap: 7px; } }
-@media (min-width: 861px) and (min-height: 521px) { body:has(#nl-badge-frame) :is(.bld-ov, .asm-ov, .cv-ov) { padding-bottom: 68px; } }
+@media (min-width: 861px) and (min-height: 521px) { body:has(#nl-badge-frame) :is(.bld-ov, .asm-ov, .cv-ov) { padding-bottom: 68px; } body:has(#nl-badge-frame) .inspector { padding-bottom: 72px; } }
 @media (max-width: 860px), (max-height: 520px) { body:has(#nl-badge-frame) .cm-ov .cm-c { bottom: 66px; } }
 @media (min-width: 861px) { body:has(#nl-badge-frame) #os .os-task { padding-right: 200px; } }
 @media (max-width: 860px) {  body:has(#nl-badge-frame) #mod .dlg .body { padding-bottom: 70px; } }

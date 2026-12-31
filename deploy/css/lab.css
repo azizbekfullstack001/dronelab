@@ -319,3 +319,15 @@ body.touch .stage:has(.sheet-dock:not(.min)) .vpad { display: none !important; }
   body:has(#nl-badge-frame) .sheet-dock:not(.min) { padding-bottom: 60px; }
   .vpad { bottom: 12px; } body:has(#nl-badge-frame) .vpad { bottom: 62px; } body:has(.vapp) .tj { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
 }
+/* telefonda kod oynasi butun ekranni oladi; yotiq holatda kod chapda, Serial monitor o'ngda */
+@media (max-width: 860px), (max-width: 1000px) and (max-height: 520px) {
+  .codepane { position: fixed; inset: 0; width: auto !important; max-width: none; border: 0; z-index: 200; transform: translateY(102%); visibility: hidden; transition: transform var(--t-slow) var(--ease-out-circ), visibility 0s var(--t-slow); grid-template-rows: auto minmax(0, 1fr) auto auto minmax(90px, 22%); }
+  .codepane.open { transform: none; visibility: visible; transition: transform var(--t-slow) var(--ease-out-circ), visibility 0s; }
+  .cp-head > .muted { display: none; } .cp-head #btnCodeClose { min-width: 44px; min-height: 40px; }
+}
+@media (max-width: 1000px) and (max-height: 520px) {
+  .codepane { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 250px; }
+  .codepane > :nth-child(1) { grid-area: 1 / 1; } .codepane > :nth-child(2) { grid-area: 2 / 1; } .codepane > :nth-child(3) { grid-area: 3 / 1; max-height: 46px; padding: 4px 12px; }
+  .codepane label { display: none; } .insp-thumb { display: none; } .inspector { display: flex; flex-direction: column; } .inspector > * { flex: none; } .inspector > .insp-info { order: 9; margin-top: 14px; }
+  .codepane > :nth-child(4) { grid-area: 1 / 2; border-left: 1px solid #2c3531; padding: 8px; } .codepane > :nth-child(5) { grid-area: 2 / 2 / 4 / 3; border-left: 1px solid #2c3531; }
+}

@@ -164,7 +164,7 @@ const STEPPER = {
 // ---------- DHT harorat/namlik ----------
 const DHT = {
   name: 'Harorat va namlik DHT11/DHT22', cat: 'Sensorlar', box: [-8, -70, 38, 0],
-  info: "Havo harorati va namligini raqamli o'lchaydi. Pinlar: VCC (5V), DATA (Arduino pini), NC (ishlatilmaydi), GND. Kod: <code>DHT dht(2, DHT22); dht.begin(); float t = dht.readTemperature(); float h = dht.readHumidity();</code> Harorat va namlikni qo'lda yozing.",
+  info: "Havo harorati va namligini raqamli o'lchaydi. Pinlar: VCC (5V), DATA (Arduino pini), NC (ishlatilmaydi), GND. Kod: <code>DHT dht(2, DHT22); dht.begin(); float t = dht.readTemperature(); float h = dht.readHumidity();</code> Harorat va namlikni surgich bilan yoki raqam yozib belgilang.",
   pins: [['VCC', 'VCC'], ['DATA', 'DATA'], ['NC', 'NC (ishlatilmaydi)'], ['GND', 'GND']].map(([n, label], i) => ({ n, x: i * 10, y: 0, label })),
   props: { kind: { label: 'Turi', type: 'select', def: 22, options: [[11, 'DHT11 (±2 °C)'], [22, 'DHT22 (±0.5 °C)']] }, temp: num('Harorat', 24.5, '°C', { min: -40, max: 80 }), hum: num('Namlik', 45, '%', { min: 0, max: 100 }) },
   body: p => [0, 10, 20, 30].map(x => Ln(x, 0, x, -8, '#8d949c', 2)).join('') + sh(R(-8, -68, 46, 60, p.props.kind === 11 ? '#2d7fd1' : '#e8e8e8', 3)) + R(-8, -68, 46, 60, 'url(#g-gloss)', 3) + [0, 1, 2, 3, 4, 5].map(i => R(-3, -60 + i * 4.5, 36, 2, 'rgba(0,0,0,.25)', 1)).join('') + T(15, -22, 6, p.props.kind === 11 ? 'DHT11' : 'DHT22', p.props.kind === 11 ? '#e6f1ff' : '#555', `${mid} font-weight="700"`),
@@ -207,7 +207,7 @@ const OLED = {
 function neoPart(ring) {
   return {
     name: ring ? 'NeoPixel halqa (WS2812B)' : 'NeoPixel chiziq (WS2812B)', cat: 'Chiqish', box: ring ? [-14, -64, 74, 0] : [-8, -26, 160, 0],
-    info: "Har bir LED rangi va yorqinligi alohida boshqariladigan «aqlli» yorug'lik. 3 ta sim: <b>5V</b>, <b>DIN</b> (Arduino pini), <b>GND</b>. Kod: <code>Adafruit_NeoPixel strip(8, 6, NEO_GRB + NEO_KHZ800); strip.begin(); strip.setPixelColor(0, strip.Color(255, 0, 0)); strip.show();</code> Har bir LED ≈ 60 mA (to'liq oq). Soni qo'lda yoziladi.",
+    info: "Har bir LED rangi va yorqinligi alohida boshqariladigan «aqlli» yorug'lik. 3 ta sim: <b>5V</b>, <b>DIN</b> (Arduino pini), <b>GND</b>. Kod: <code>Adafruit_NeoPixel strip(8, 6, NEO_GRB + NEO_KHZ800); strip.begin(); strip.setPixelColor(0, strip.Color(255, 0, 0)); strip.show();</code> Har bir LED ≈ 60 mA (to'liq oq). Soni surgich bilan yoki raqam yozib belgilanadi.",
     pins: [{ n: 'VCC', x: 0, y: 0, label: '5V' }, { n: 'DIN', x: 10, y: 0, label: 'DIN (ma\'lumot)' }, { n: 'GND', x: 20, y: 0, label: 'GND' }],
     props: { n: num('LED soni', ring ? 12 : 8, '', { min: 1, max: ring ? 24 : 16, int: true }) },
     body: p => { const n = Math.round(p.props.n); let s = [0, 10, 20].map(x => Ln(x, 0, x, -6, '#8d949c', 2)).join(''); if (ring) return s + sh(C(23, -36, 32, '#111')) + C(23, -36, 18, '#02060a') + Array.from({ length: n }, (_, i) => { const a = i / n * 6.283 - 1.57; return R(23 + Math.cos(a) * 25 - 4, -36 + Math.sin(a) * 25 - 4, 8, 8, '#f3f3ee', 1.5); }).join(''); return s + sh(R(-8, -22, n * 14 + 6, 16, '#111', 2)) + Array.from({ length: n }, (_, i) => R(-4 + i * 14, -19, 10, 10, '#f3f3ee', 1.5)).join(''); },
