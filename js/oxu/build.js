@@ -299,7 +299,7 @@ export function setupServerLab(ctx) {
   const img = (src, cls) => { const i = el('img', { class: cls || '', alt: '' }); i.src = src; return i; };
 
   // ---- qo'l: asbob yoki qurilma ----
-  st.belt ||= [];
+  st.belt = [...new Set(Array.isArray(st.belt) ? st.belt : [])].filter(toolById); if (st.tool && !st.belt.includes(st.tool)) st.tool = null;   // saqlangan holatda notanish asbob bo'lsa, xona ochilmay qolmasin
   // asboblar sumkada turadi: ish boshlanganda kerakligi o'zi qo'lga chiqadi, ish tugagach yana sumkaga qaytadi. pin — talaba o'zi tanlab ushlab turgan asbob
   let tool = null, pin = false, beltOpen = false, usedAt = 0, carry = null, bag = null, handObj = null; st.tool = null;
   const working = () => ov.classList.contains('on') || !!asm || !!document.querySelector('.cm-ov, .cr3-ov, .asm-ov, .cv-ov, .pp-ov');
@@ -369,7 +369,7 @@ export function setupServerLab(ctx) {
   const dropOwn = () => { for (const k of Object.keys(st.own)) if (![...st.slots, ...st.inv].some(x => x.pid === k)) delete st.own[k]; };
   function openBench() {
     if (document.pointerLockElement) document.exitPointerLock(); close();
-    asm = openAssemble({ b: st.bench, stock: st.parts, save: () => { save(); }, closed: () => { asm = null; syncBench(); },
+    asm = openAssemble({ b: st.bench, stock: st.parts, lesson: () => (net.extra.lesson || {}).id === 'L8', save: () => { save(); }, closed: () => { asm = null; syncBench(); },
       own: () => st.inv.filter(i => i !== carry && prod(i.pid).own).map(i => ({ id: i.id, name: prod(i.pid).name, spec: prod(i.pid).spec })),
       open: id => { const i = st.inv.find(x => x.id === id); if (!i || !isEmpty(st.bench)) return; Object.assign(st.bench, clean(prod(i.pid).own)); st.inv = st.inv.filter(x => x !== i); dropOwn(); syncBoxes(); save(); },
       take: () => { const pid = 'own' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), p = ownProduct(pid, JSON.parse(JSON.stringify(st.bench))); if (!p) return; st.own[pid] = p.own; const i = { id: ++st.seq, pid, open: true }; st.inv.push(i); Object.assign(st.bench, newBuild()); syncBoxes(); save(); if (carry) toast("Server do'kon stoliga qo'yildi: qo'lingiz band", 'info', 3200); else takeBox(i); } });
@@ -585,7 +585,7 @@ export function setupServerLab(ctx) {
     st.parts = asm ? st.parts : readStock(b.parts); if (!asm) { const nb = clean(b.bench), diff = JSON.stringify(nb) !== JSON.stringify(st.bench); Object.assign(st.bench, nb); if (diff) syncBench(); }
     Object.assign(st, { trunk: +b.trunk || 0, nics: b.nics || st.nics || [], free: freeHook ? freeHook.sync(b.free) : b.free || [], inv: (b.inv || []).filter(i => prod(i.pid)), seq: Math.max(st.seq || 0, b.seq || 0) }); for (const s of st.slots) mountSlot(s, false); if (carry && !moving) { const i = st.inv.find(x => x.id === carry.id); if (i) carry = i; else { carry = null; setHand(true); } } if (bag) { bag = st.inv.find(x => x.id === bag.id) || null; drawBelt(); } syncBoxes(); if (ov.classList.contains('on') && again) again();
   }
-  const giveTool = id => { if (!st.belt.includes(id)) st.belt.push(id); if (!carry) { tool = st.tool = id; pin = false; usedAt = performance.now(); setHand(); } else drawBelt(); };
+  const giveTool = id => { if (!toolById(id)) return; if (!st.belt.includes(id)) st.belt.push(id); if (!carry) { tool = st.tool = id; pin = false; usedAt = performance.now(); setHand(); } else drawBelt(); };
   const api = { ui: { show, head, close, el, img, money, toolSwitch, need, setAgain: f => { again = f; }, get open() { return ov.classList.contains('on'); } }, setWallCost: f => { wallCost = f; },
     // devor montaji: qo'ldagi quti sarflanadi yoki yechilgan jihoz stolga qaytadi
     consume(pid) { const i = carry && (!pid || carry.pid === pid) ? carry : pid && st.inv.find(x => x.pid === pid); if (!i) return false; st.inv = st.inv.filter(x => x !== i); if (i === carry) { carry = null; setHand(); } syncBoxes(); save(); return true; },
