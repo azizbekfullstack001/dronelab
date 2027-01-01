@@ -7,6 +7,8 @@ mountAuth();
 import './coins.js';
 import { mountPrefs } from './prefs.js';
 mountPrefs();
+import { mountWinter } from './winter.js';
+mountWinter();
 import { mountBurger } from './burger.js';
 import { mountLandscape } from './landscape.js';
 mountBurger();

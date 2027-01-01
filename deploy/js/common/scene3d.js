@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { placeArcha } from './archa.js';
 import { OrbitControls } from '../../vendor/three/addons/OrbitControls.js';
 
 export function makeRenderer(canvas) {
@@ -55,6 +56,8 @@ export function workbenchScene({ size = 0.6, color = 0x2f7d5b, bg = 0xeef1ee } =
   const floor = new THREE.GridHelper(size * 12, 60, 0xc9d1cc, 0xdde3df);
   floor.position.y = -size * 0.021;
   scene.add(floor);
+  // bayramda: stol chetidagi kichkina archa
+  const archa = placeArcha(scene, { h: size * 0.62, x: -size * 1.24, y: -size * 0.02, z: -size * 0.66, ry: 0.4 }); let was = 0; scene.onBeforeRender = () => { const n = performance.now(); archa(Math.min(0.1, (n - was) / 1000)); was = n; };
   return { scene, sun };
 }
 

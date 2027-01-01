@@ -1,5 +1,6 @@
 // Yong'in laboratoriyasi: 6-bosqich — xonada sinov: robot olovni topadi va suv sepib o'chiradi. Statistika ekranda.
 import * as THREE from 'three';
+import { placeArcha } from '../common/archa.js';
 import { orbit, label } from '../common/scene3d.js';
 import { el, toast, safetyAlert, $ } from '../common/ui.js';
 import { sfx } from '../common/audio.js';
@@ -67,6 +68,7 @@ export class RunMode {
       m.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
       scene.add(m);
     }
+    this.archa = placeArcha(scene, { h: .7, x: -ROOM.X - .42, z: -ROOM.Z + .1, ry: .6 });
     // robot
     this.robot = makeRobot(); placeRobot(this.robot, 'all'); this.robot.userData.wires.visible = true; scene.add(this.robot);
     // sensor nurlari
@@ -275,6 +277,7 @@ export class RunMode {
   }
 
   update(dt) {
+    this.archa && this.archa(dt);
     const S = this.sim;
     if (this.manual) { const k = this.keys, v = 0.3; let l = 0, r = 0; if (k.w) { l += v; r += v; } if (k.s) { l -= v; r -= v; } if (k.a) { l -= v * 0.7; r += v * 0.7; } if (k.d) { l += v * 0.7; r -= v * 0.7; } S.manual = [l, r]; }
     if (this.running && !this.err) {

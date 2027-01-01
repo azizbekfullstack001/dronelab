@@ -1,5 +1,6 @@
 // Avto laboratoriyasi: 7-bosqich — sinov maydoni (kod real vaqtda bajariladi)
 import * as THREE from 'three';
+import { placeArcha } from '../common/archa.js';
 import { orbit } from '../common/scene3d.js';
 import { el, toast, safetyAlert, $, clamp } from '../common/ui.js';
 import { sfx } from '../common/audio.js';
@@ -93,7 +94,7 @@ export class DriveMode {
     this.beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
     scene.add(this.beam);
     this.hitDot = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 12), new THREE.MeshBasicMaterial({ color: 0x16a34a })); scene.add(this.hitDot);
-    this.scene = scene;
+    this.scene = scene; this.archa = placeArcha(scene, { h: .62, x: -HALF - .34, z: -HALF - .3, ry: .6 });
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.01, 50);
     this.camera.position.set(1.6, 2.4, 2.6);
     try { this.arena = JSON.parse(localStorage.getItem('carlab.arena')) || DEFAULT_ARENA.map(o => ({ ...o })); } catch { this.arena = DEFAULT_ARENA.map(o => ({ ...o })); }
@@ -413,6 +414,7 @@ export class DriveMode {
     $('#hint').textContent = '';
   }
   update(dt) {
+    this.archa && this.archa(dt);
     if (!this.cs) return;
     const simDt = dt * this.speed;
     const n = Math.max(1, Math.ceil(simDt / 0.002));

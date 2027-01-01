@@ -195,7 +195,7 @@ body:has(#nl-badge-frame) .pt-pal .pal-items::after { content: ""; flex: 0 0 200
 .bgr :is(.auth-chip, .room-btn, .prefs) { position: static; margin: 0; box-shadow: none; }
 .bgr .auth-chip { order: -8; height: auto; min-height: 66px; margin: -48px 54px 10px 0; padding: 8px 14px 8px 8px; gap: 13px; border: 0; border-radius: 16px; background: none; color: #fff; font: 700 17px/1.2 Archivo, system-ui, sans-serif; text-align: left; } .bgr .auth-chip .av { width: 48px; height: 48px; border-radius: 14px; background: var(--s-acc); color: #fff; font-size: 21px; } .bgr .auth-chip .nm { display: inline; overflow: hidden; text-overflow: ellipsis; } .bgr .auth-chip .cn { display: inline-flex; border-color: rgba(255, 255, 255, .25); }
 html.dark:not(.owndark) .bgr :is(.auth-chip .av, .auth-chip .coin) { filter: none; }
-.bgr .prefs { order: -7; display: grid; grid-template-columns: 1fr 52px; gap: 8px; height: auto; margin-bottom: 10px; } .bgr .pf-lang { height: 48px; padding: 4px; border: 0; border-radius: 13px; background: #0b1229; } .bgr .pf-lang button { flex: 1; color: #a9b6dc; border-radius: 10px; font-size: 15px; } .bgr .pf-lang button.on { background: #eef2fc; color: #131c3b; } .bgr .pf-theme { width: 52px; height: 48px; border: 0; border-radius: 13px; background: #0b1229; color: #ffd36b; }
+.bgr .prefs { order: -7; display: grid; grid-template-columns: 1fr 52px; grid-auto-flow: column; grid-auto-columns: 52px; gap: 8px; height: auto; margin-bottom: 10px; } .bgr .pf-lang { height: 48px; padding: 4px; border: 0; border-radius: 13px; background: #0b1229; } .bgr .pf-lang button { flex: 1; color: #a9b6dc; border-radius: 10px; font-size: 15px; } .bgr .pf-lang button.on { background: #eef2fc; color: #131c3b; } .bgr .pf-theme { width: 52px; height: 48px; border: 0; border-radius: 13px; background: #0b1229; color: #ffd36b; }
 .bgr .room-btn { order: -6; justify-content: flex-start; height: auto; min-height: 50px; padding: 0 14px; gap: 14px; border: 0; border-radius: 12px; background: #22305c; color: #fff; font: 650 16px Archivo, system-ui, sans-serif; } .bgr .room-btn .tx { display: inline; } .bgr .room-btn .ic, .bgr .room-btn svg { width: 20px; height: 20px; color: #91b4ff; }
 .bgr :is(.tb, .btn, a) { display: flex; align-items: center; justify-content: flex-start; gap: 14px; width: 100%; min-height: 50px; box-sizing: border-box; margin: 0; padding: 0 14px; border: 0; border-radius: 12px; background: none; box-shadow: none; color: #eef2fc; font: 600 16px/1.25 Archivo, system-ui, sans-serif; text-align: left; text-decoration: none; cursor: pointer; } .bgr :is(.tb, .btn, a):is(:hover, :active) { background: #22305c; color: #fff; } .bgr :is(a.on, a[aria-current=page]) { background: #22305c; } .bgr :is(.tb, a) span { display: inline !important; } .bgr .tb .ic { color: #91b4ff; } .bgr a::after { display: none !important; }
 .bgr :is(button, a):focus-visible { outline: 3px solid #86a7ff; outline-offset: -3px; } .bgr .bgr-fs { order: -5; } .bgr :is(#nav, #pnav) { position: static; display: grid; gap: 2px; width: auto; padding: 0; margin: 0; background: none; box-shadow: none; opacity: 1; visibility: visible; transform: none; overflow: visible; } .bgr #muteSlot { order: 9; padding: 0 6px; }
@@ -203,3 +203,17 @@ html.dark:not(.owndark) .bgr :is(.auth-chip .av, .auth-chip .coin) { filter: non
 .bgr .nav a, .bgr .nav a.on, .bgr #pnav a { color: #eef2fc; font-size: 16px; padding: 0 14px; border: 0; } .bgr-b.play { position: absolute; right: 10px; top: 50%; translate: 0 -50%; margin: 0; } .bgr-m .ptop { position: relative; min-height: 58px; } .capp .bgr-b { order: 1; margin-left: 0; }
 .bgr a.logo { gap: 0; order: -4; } .bgr a.logo b { color: inherit; font-weight: inherit; } .bgr #muteSlot { padding: 0; } .bgr #muteSlot button { display: flex; align-items: center; gap: 14px; width: 100%; height: auto; min-height: 50px; padding: 0 14px; border: 0; border-radius: 12px; background: none; color: #eef2fc; font: 600 16px/1.25 Archivo, system-ui, sans-serif; cursor: pointer; } .bgr #muteSlot button::after { content: attr(aria-label); } .bgr #muteSlot svg { width: 20px; height: 20px; color: #91b4ff; }
 @media (prefers-reduced-motion: reduce) { .bgr, .bgr-p { animation: none; } }
+
+/* ---------- qish bezagi (js/common/winter.js) ---------- */
+.qish { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 38; pointer-events: none; }
+.qish.lab { z-index: 34; }
+.pf-qish { opacity: .55; } .pf-qish.on { opacity: 1; } .pf-qish.on svg { color: #2f7de1; } html.dark:not(.owndark) .pf-qish.on svg { color: #1f5fb4; } html.dark.owndark .pf-qish.on svg { color: #8fc0ff; }
+.qcap { position: absolute; left: 0; z-index: 2; overflow: visible; pointer-events: none; transform-origin: 50% calc(100% - 6px); animation: qcap 26s steps(52) both; }
+.qcap.full { animation: none; } .qcap path { fill: #fff; stroke: #c4d5e8; stroke-width: 1; }
+html.dark .qcap path { fill: #eef5fd; stroke: #9db6d1; }
+@keyframes qcap { from { transform: scaleY(0); opacity: 0; } 8% { opacity: 1; } to { transform: scaleY(1); opacity: 1; } }
+@media print { .qish, .qcap, .qarcha { display: none; } }
+
+/* sarlavhadagi yozuvlar sig'masa qisqaradi, sahifani kengaytirmaydi */
+.app > .topbar { min-width: 0; }
+@media (max-width: 1620px) { .qishki .topbar #hint { display: none; } }
