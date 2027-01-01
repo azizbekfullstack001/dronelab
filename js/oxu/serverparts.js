@@ -205,6 +205,37 @@ export function issues(b) {
 export const cpuTemp = b => { const S = summary(b); return S.cpu ? Math.round(31 + S.cpu.w * 0.17 + (FANS - S.fans) * 4 + (S.u === 1 ? 5 : 0)) : 0; };
 // bosqich tugaganmi (belgi uchun): kartalar ixtiyoriy
 export const stepDone = (b, k) => { const S = summary(b); switch (k) { case 'ch': return !!b.ch; case 'mb': return !!b.mb; case 'cpu': return S.sockets > 0; case 'cool': return S.sockets > 0 && b.cpu.every((x, i) => !x || (b.cool[i] && b.paste[i])); case 'ram': return S.ram > 0; case 'disk': return S.drives > 0 && !!b.raid; case 'card': return !!b.mb && has(b, 'card'); case 'fan': return S.fans > 0; case 'psu': return S.enough; case 'cab': return CABLES.every(c => b.cab[c.k]); case 'test': return !!b.ok; } return false; };
+
+// ---------------- mashg'ulot ----------------
+// «Serverni 0 dan yig'ish» qadamining mayda ishlari: aynan shu yig'mada nima yetishmaydi. s — qaysi bosqichda bajariladi, bad — noto'g'ri tanlangan narsa.
+// Chap panel ham, yig'ish oynasi ham shu ro'yxatni ko'rsatadi. Hamma qator bajarilsa, qadam o'tadi (tekshiruv: tools/tests/net-assemble.mjs)
+export function lessonRows(q, b) {
+  const S = summary(b), m = part(b.mb), c = part(b.ch), D = disksOf(b), fit = (k, f = () => true) => PARTS.find(p => p.k === k && !why(b, p) && f(p)), name = p => p ? p.name : '', row = (s, ok, u, e, r, n) => ({ s, ok: !!ok, t: T(u, e, r), ...(n ? { n } : {}) }), bad = (s, u, e, r) => ({ s, ok: false, bad: 1, t: T(u, e, r) });
+  if (q === 0) return [
+    row('ch', c, 'Korpusni tanlang: 1U yoki 2U', 'Choose a chassis: 1U or 2U', 'Выберите корпус: 1U или 2U', T("2U ga katta disk va ko'proq karta sig'adi", '2U takes large drives and more cards', 'В 2U входят большие диски и больше карт')),
+    row('mb', m, "Ona platani o'rnating", 'Install the motherboard', 'Установите материнскую плату', T('Protsessor soketi va xotira turi shunga qarab tanlanadi', 'The processor socket and memory type depend on it', 'От неё зависят сокет процессора и тип памяти'))];
+  if (q === 1) {
+    const cpu = S.sockets > 0, dry = b.cpu.some((x, i) => x && b.cool[i] && !b.paste[i]), P = b.cpu.every((x, i) => !x || b.paste[i]), K = b.cpu.every((x, i) => !x || b.cool[i]), a = fit('cpu'), h = fit('cool');
+    return [row('cpu', cpu, `Protsessorni o'rnating, masalan ${name(a)}`, `Install a processor, for example ${name(a)}`, `Установите процессор, например ${name(a)}`, m ? T(`Plata soketi: ${m.sock}`, `Board socket: ${m.sock}`, `Сокет платы: ${m.sock}`) : ''),
+      ...(dry ? [bad('cool', "Sovutgich pastasiz qo'yilgan: uni yeching, pasta surting, keyin qaytaring", 'The heatsink has no paste under it: take it off, apply paste, put it back', 'Радиатор стоит без пасты: снимите его, нанесите пасту и верните')] : []),
+      row('cool', cpu && P, 'Termopasta surting', 'Apply thermal paste', 'Нанесите термопасту'), row('cool', cpu && K, `Sovutgichni o'rnating: ${name(h)}`, `Fit the heatsink: ${name(h)}`, `Установите радиатор: ${name(h)}`)];
+  }
+  if (q === 2) return [row('ram', S.ram >= 32, `Xotira qo'ying: kamida 32 GB, hozir ${S.ram} GB`, `Add memory: at least 32 GB, now ${S.ram} GB`, `Добавьте память: минимум 32 ГБ, сейчас ${S.ram} ГБ`, m ? T(`Bu plataga ${m.ram} mos keladi`, `This board takes ${m.ram}`, `Этой плате подходит ${m.ram}`) : '')];
+  if (q === 3) {
+    const two = D.length >= 2, same = new Set(D.map(d => d.bus + d.kind)).size < 2, ctl = !S.ctrl && (D.some(d => d.bus === 'SAS') || (m && D.length > m.sata)), able = ['1', '5', '6', '10'].filter(l => !raidWhy(b, l));
+    return [row('disk', two, `Kamida 2 ta bir xil disk qo'ying, hozir ${D.length} ta`, `Fit at least 2 equal drives, now ${D.length}`, `Поставьте минимум 2 одинаковых диска, сейчас ${D.length}`),
+      ...(two && !same ? [bad('disk', "Disklar har xil turda: faqat bir turini qoldiring", 'The drives are of different types: keep only one type', 'Диски разных типов: оставьте один тип')] : []),
+      ...(ctl ? [bad('card', "Bu disklar uchun «Kartalar» bosqichidan RAID kontroller qo'ying", 'These drives need a RAID controller from the Cards stage', 'Для этих дисков нужен RAID-контроллер из раздела «Карты»')] : []),
+      row('disk', S.lose > 0 && !ctl, able.length ? `RAID darajasini tanlang: ${able.join(' yoki ')}` : 'RAID 1, 5, 6 yoki 10 ni tanlang', able.length ? `Choose a RAID level: ${able.join(' or ')}` : 'Choose RAID 1, 5, 6 or 10', able.length ? `Выберите уровень RAID: ${able.join(' или ')}` : 'Выберите RAID 1, 5, 6 или 10', S.raid === 'jbod' || S.raid === '0' ? T("Hozirgi daraja disk buzilishidan himoya qilmaydi", 'The current level does not survive a failed drive', 'Текущий уровень не защищает от отказа диска') : '')];
+  }
+  if (q === 4) {
+    const weak = S.psuN > 1 && !S.redundant, left = CABLES.filter(x => !b.cab[x.k]);
+    return [row('fan', S.fans === FANS, `${FANS} ta ventilyator qo'ying, hozir ${S.fans} ta`, `Fit ${FANS} fans, now ${S.fans}`, `Поставьте ${FANS} вентилятора, сейчас ${S.fans}`), row('psu', S.psuN === PSUS, `${PSUS} ta quvvat bloki qo'ying, hozir ${S.psuN} ta`, `Fit ${PSUS} power supplies, now ${S.psuN}`, `Поставьте ${PSUS} блока питания, сейчас ${S.psuN}`),
+      ...(weak ? [bad('psu', `Server ${S.load} W oladi, bitta blok esa ${S.psuW} W beradi: ikkalasini 800 W ga almashtiring`, `The server draws ${S.load} W but one unit gives ${S.psuW} W: replace both with 800 W`, `Серверу нужно ${S.load} Вт, а один блок даёт ${S.psuW} Вт: замените оба на 800 Вт`)] : []),
+      row('cab', !left.length, `Kabellarni ulang: ${CABLES.length - left.length}/${CABLES.length}`, `Connect the cables: ${CABLES.length - left.length}/${CABLES.length}`, `Подключите кабели: ${CABLES.length - left.length}/${CABLES.length}`, left.length && left.length < CABLES.length ? left[0].n() : '')];
+  }
+  const E = issues(b).find(x => x.err); return [...(E ? [{ s: E.k, ok: false, bad: 1, t: E.t }] : []), row('test', b.ok, '«Yoqish» bosqichida serverni yoqing', 'Power the server on at the Power on stage', 'Включите сервер на этапе «Запуск»')];
+}
 
 // Uskuna haqidagi satrlar: do'kon kartasi, shkaf ro'yxati va serverning buyruq satri (systeminfo) uchun
 export const titleOf = b => T(`Yig'ma server, ${summary(b).u}U`, `Self-built server, ${summary(b).u}U`, `Собранный сервер, ${summary(b).u}U`);

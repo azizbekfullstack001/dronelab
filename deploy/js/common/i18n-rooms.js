@@ -630,6 +630,8 @@ Yig'ishni davom ettirish|Continue the build|Продолжить сборку
 Server qismlari|Server parts|Детали серверов
 Parametrlari|Specifications|Параметры
 Serverni yig'ing|Build the server|Соберите сервер
+Serverni shkafdan oling|Take the server out of the rack|Снимите сервер со шкафа
+Asboblarni oling|Take the tools|Возьмите инструменты
 Serverni shkafga mahkamlang|Fasten the server in the rack|Закрепите сервер в шкафу
 Stoldan serverni oling|Take the server from the desk|Возьмите сервер со стола
 Server do'kon stoliga qo'yildi: qo'lingiz band|The server is on the shop desk: your hands are full|Сервер на столе магазина: у вас заняты руки

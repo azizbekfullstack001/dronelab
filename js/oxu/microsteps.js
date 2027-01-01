@@ -1,9 +1,10 @@
 // Mashg'ulot qadamining ichidagi mayda ishlar: «hozir aynan nima qilaman». Holat har safar xonaning haqiqiy ahvolidan olinadi,
 // shuning uchun belgi o'zi qo'yiladi. Tangalar va qadamlar soniga ta'sir qilmaydi (ular lessons.js da).
 import { nic, isOn } from '../net/engine.js';
-import { ROUTE, slots, inv, wl, hasIp, wired, myCamW, poeSw, cabSw, POE, SWS, RTRS, SRVS, mine, rtrPort, poePorts, outPort, outJack, ladAt, ladHand, needTools, outOwned } from './waypoint.js';
+import { ROUTE, slots, inv, wl, hasIp, wired, myCamW, poeSw, cabSw, POE, SWS, RTRS, SRVS, mine, rtrPort, poePorts, outPort, outJack, ladAt, ladHand, needTools, rackTools, outOwned } from './waypoint.js';
 import { wireState, clearNow, T } from './cabling.js';
 import { best } from './devinfo.js';
+import { lessonRows, clean, isEmpty } from './serverparts.js';
 
 const KB = k => ` <kbd>${k}</kbd>`, TAKE = { straight: "To'g'ri (ko'k) kabelni oling", cross: "Kesishgan (to'q sariq) kabelni oling", console: 'Konsol (havorang) kabelni oling' };
 // Kabel qadamlari: turi qurilmalarning o'zidan aniqlanadi; noto'g'ri kabel yoki port bo'lsa, avval uni uzish aytiladi. n — «nega shunday» izohi
@@ -38,7 +39,20 @@ const pickRow = (id, cat, what) => { const p = best(id, cat); return T(`${what[0
 // 7-mashg'ulot: router, kommutator va server — har biri alohida qator
 const TRIO = [['RTR', RTRS, 'router', 'router', ['Router', 'Router', 'Маршрутизатор']], ['SW', SWS, 'switch', 'switch', ['Kommutator', 'Switch', 'Коммутатор']], ['SRV', SRVS, 'server', 'server', ['Server', 'Server', 'Сервер']]];
 const srvName = n => (mine(n, 'SRV') || { name: 'SRV1' }).name, rtName = n => (mine(n, 'RTR') || { name: 'RTR1' }).name, swName = n => (mine(n, 'SW') || { name: 'SW3' }).name;
+// L8 (serverni yig'ish): stoldagi yig'ma; stol bo'sh bo'lsa, oxirgi yig'ilgan server. Tayyor serverda kamchilik qolgan bo'lsa, avval uni stolga qaytarish aytiladi
+const srvRows = q => (n, H, c) => {
+  const B = n.extra.build || {}, bench = clean(B.bench), id = Object.keys(B.own || {}).at(-1), own = isEmpty(bench) && id ? clean(B.own[id]) : null, R = lessonRows(q, own || bench), tail = R.map(x => ({ t: x.t, n: x.n, ok: x.ok, ...(x.bad ? { bad: 1 } : {}) }));
+  if (!own) return [{ t: T("Server yig'ish stoliga qarab bosing", 'Look at the server bench and press', 'Посмотрите на стол сборки и нажмите') + KB('E'), ok: c.page === 'bench' || R.some(x => x.ok) }, ...tail];
+  if (R.every(x => x.ok)) return tail;
+  const s = slots(n).find(x => x.pid === id), held = !!c.carrying && c.carrying.id === id;
+  return [s ? { t: T(`Shkafga qarab <kbd>B</kbd> ni bosing va ${s.name} ni olib tashlang`, `Look at the rack, press <kbd>B</kbd> and remove ${s.name}`, `Посмотрите на шкаф, нажмите <kbd>B</kbd> и снимите ${s.name}`), ok: false, bad: 1 } : held ? { t: T("Serverni do'kon stoliga qaytaring", 'Put the server back on the shop table', 'Верните сервер на стол магазина') + KB('Q'), ok: false, bad: 1 } : { t: T("Yig'ish stolida «Stolga qo'yish» ni bosing: serverni to'g'rilash kerak", 'At the bench press “Put on the bench”: the server needs a fix', 'На столе сборки нажмите «На стол»: сервер нужно исправить') + KB('E'), ok: false, bad: 1 }, ...tail];
+};
 const MAP = {
+  L8: { ...Object.fromEntries([0, 1, 2, 3, 4, 5].map(q => [q, srvRows(q)])), 6: (n, H, c) => { const OWN = /^own/, s = slots(n).find(x => OWN.test(x.pid || '') && x.secured) || slots(n).find(x => OWN.test(x.pid || '')), got = !!s || carries(c, OWN); return [
+    { t: has(n, OWN) && !got ? T("Serverni do'kon stolidan oling", 'Take the server from the shop table', 'Возьмите сервер со стола магазина') + KB('E') : T("Yig'ish stolida «Serverni olish» ni bosing", 'Press “Take the server” at the bench', 'На столе сборки нажмите «Взять сервер»'), ok: got },
+    { t: T("42U shkafga qarab bo'sh joyga qo'ying", 'Look at the 42U rack and put it in a free place', 'Посмотрите на шкаф 42U и поставьте в свободное место') + KB('E'), ok: !!s },
+    { t: T('Asboblar qutisidan asboblarni oling', 'Take the tools from the toolbox', 'Возьмите инструменты из ящика') + KB('E'), ok: !rackTools(n) || !!(s && s.secured) },
+    { t: T('Shkafga qarab <kbd>E</kbd> ni, keyin «Mahkamlash» ni bosing', 'Look at the rack, press <kbd>E</kbd>, then “Fasten”', 'Посмотрите на шкаф, нажмите <kbd>E</kbd>, затем «Закрепить»'), n: T('Gayka, qisqich va 4 ta vint bilan mahkamlanadi', 'It is secured with cage nuts, the clamp and 4 screws', 'Крепится гайками, зажимом и 4 винтами'), ok: !!(s && s.secured) }]; } },
   L1: { 1: (n, H) => GEN.cable(n, H, { a: 'PC1', b: 'PC2' }).slice(0, -1), 2: (n, H) => GEN.cable(n, H, { a: 'PC1', b: 'PC2' }) },
   L7: {
     0: (n, H, c) => TRIO.map(([pre, re, cat, , nm]) => ({ t: T(`${nm[0]} sotib oling, masalan ${best('L7', cat)}`, `Buy a ${nm[1].toLowerCase()}, for example ${best('L7', cat)}`, `Купите: ${nm[2].toLowerCase()}, например ${best('L7', cat)}`), ok: has(n, re) || carries(c, re) || slots(n, pre).length > 0 })),
