@@ -12,9 +12,10 @@ function viewMat() {
   if (view) return view;
   const t = texLoad('img/building/poi-kalon.webp'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
   return view = new THREE.ShaderMaterial({
-    uniforms: { map: { value: t }, mid: { value: W }, far: { value: FAR }, gy: { value: -FH - 0.35 } },
+    uniforms: { map: { value: t }, mid: { value: W }, far: { value: FAR }, gy: { value: -FH - 0.35 }, sn: { value: 0 }, tm: { value: 0 } },
     vertexShader: 'varying vec3 vP; varying vec3 vN; varying vec2 vU; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xyz; vN = normalize(mat3(modelMatrix) * normal); vU = uv; gl_Position = projectionMatrix * viewMatrix * p; }',
-    fragmentShader: `uniform sampler2D map; uniform vec3 mid; uniform float far; uniform float gy; varying vec3 vP; varying vec3 vN; varying vec2 vU;
+    fragmentShader: `uniform sampler2D map; uniform vec3 mid; uniform float far; uniform float gy, sn, tm; varying vec3 vP; varying vec3 vN; varying vec2 vU;
+      float flakes(vec2 p, float k, float sp) { p *= k; p.y += tm * sp * k; p.x += sin(tm * 0.35 + floor(p.y) * 1.7) * 0.22 + tm * 0.12 * k; vec2 id = floor(p), f = fract(p) - 0.5; float r = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453), q = fract(r * 57.31), s = 0.032 + 0.05 * fract(r * 17.7); f -= (vec2(r, q) - 0.5) * 0.7; float aa = fwidth(p.x) * 0.8 + 0.01; return step(0.45, fract(r * 91.7)) * (1.0 - smoothstep(s - aa, s + aa, length(f))); }
       void main() {
         vec3 o = -normalize(vN), r = normalize(cross(o, vec3(0.0, 1.0, 0.0))), d = normalize(vP - cameraPosition); float c = max(dot(d, o), 0.04);
         vec3 q = vP + d * (far / c); float x = dot(q - mid, r), a = clamp(atan(x, far) / 1.5, -1.0, 1.0), h = atan(q.y - cameraPosition.y * 0.93, length(vec2(x, far)));
@@ -28,6 +29,11 @@ function viewMat() {
           float joint = max(1.0 - smoothstep(0.03, 0.05 + aa.x, min(w.x, 1.0 - w.x)), 1.0 - smoothstep(0.05, 0.09 + aa.y, min(w.y, 1.0 - w.y))), near = 1.0 - smoothstep(0.25, 0.8, max(aa.x, aa.y)), n = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
           float big = 0.5 + 0.5 * sin(g.x * 0.7 + sin(g.y * 0.5) * 1.7) * sin(g.y * 0.6 + 1.3); vec3 brick = base * (0.92 + 0.12 * big) * mix(1.0, (0.88 + 0.24 * n) * (1.0 - 0.38 * joint), near);
           col = mix(col, brick, low);
+        }
+        // qish: tomlar va yer oqaradi, osmon bulutli, uch qatlam qor
+        if (sn > 0.0) {
+          float lum = dot(col, vec3(0.3, 0.59, 0.11)), sky = smoothstep(-0.015, 0.05, h), lie = (1.0 - sky) * (0.3 + 0.55 * smoothstep(0.1, 0.4, lum)); vec3 w = mix(col, vec3(0.78, 0.84, 0.92) * (0.62 + 0.55 * min(lum * 1.7, 1.0)), lie); w = mix(w, vec3(0.6, 0.67, 0.76), sky * 0.72); w = mix(w, vec3(0.7, 0.76, 0.84), 0.16);
+          vec2 e2 = vec2(dot(d, r), d.y) / c; float fl = flakes(e2, 5.0, 0.16) + 0.8 * flakes(e2 + 3.1, 10.0, 0.11) + 0.6 * flakes(e2 + 7.7, 19.0, 0.075); col = mix(col, w + vec3(0.85) * min(fl, 1.0), sn);
         }
         float f = pow(1.0 - c, 4.0) * 0.32; col = mix(col, vec3(0.78, 0.82, 0.88), f);                                  // oyna qiya qaralganda xonani aks ettiradi
         vec2 e = min(vU, 1.0 - vU); col *= 0.86 + 0.14 * smoothstep(0.0, 0.06, min(e.x, e.y));                            // rom soyasi
@@ -55,3 +61,5 @@ export function buildWindow(parent, x, y, z, ry, w = 1.8, h = 1.5) {
   box(w + 0.02, 0.075, 0.075, m.pvc, 0, h / 2 - 0.03, 0.09); box(w - 0.03, 0.15, 0.003, m.cloth, 0, h / 2 - 0.14, 0.085); box(w - 0.03, 0.018, 0.012, m.pvc, 0, h / 2 - 0.22, 0.085);
   return bakeStatic(g);
 }
+// qish bezagi (qish.js): sn — qor bor-yo'qligi, t — vaqt
+export const windowSnow = (sn, t) => { if (view) { view.uniforms.sn.value = sn; view.uniforms.tm.value = t; } };

@@ -97,5 +97,7 @@ Tungi rejim|Night mode|Ночной режим
 Kunduzgi rejim|Day mode|Дневной режим
 Kirish|Sign in|Войти
 Chiqish|Sign out|Выйти
+Qish bezagini o'chirish|Turn off winter decorations|Выключить зимнее оформление
+Qish bezagini yoqish|Turn on winter decorations|Включить зимнее оформление
 `;
 export const RXS = [];

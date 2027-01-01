@@ -438,6 +438,7 @@ export class FlyMode {
     $('#hint').textContent = '';
   }
   update(dt) {
+    this.env && this.env.winter && this.env.winter(dt);
     if (!this.env || this.loading || !this.drone) return;
     this.readInput(dt);
     const steps = Math.max(1, Math.ceil(dt / 0.002)), h = dt / steps;

@@ -3,6 +3,7 @@
 // Kabel qo'lda bo'lmasa: band portni bosib kabelni sug'urib olish mumkin.
 import { deviceArt } from '../net/devart.js';
 import { portKind, shortIf } from '../net/engine.js';
+import { T } from './cabling.js';
 
 const el = (t, a = {}, ...k) => { const e = document.createElement(t); for (const [x, v] of Object.entries(a)) { if (v == null || v === false) continue; if (x.startsWith('on')) e[x] = v; else if (x === 'html') e.innerHTML = v; else e.setAttribute(x, v); } for (const c of k.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c)); return e; };
 const NS = 'http://www.w3.org/2000/svg';
@@ -39,7 +40,7 @@ export function openPortPanel(o) {
   const root = el('div', { id: 'pp', class: 'pp-ov' }), body = el('div', { class: 'pp-body' });
   const hint = el('div', { class: 'pp-hint' }, o.held && !latch ? `1) Ulagichni portga olib boring  2) ${how[0]}  3) bosib turing: ${how[1]}  |  Esc: bekor` : o.held ? "1) Ulagichni portga olib boring  2) qulf pastda bo'lsin (R)  3) bosib turib itaring — «klik»  |  Esc: bekor" : "Band portni bosib turing — qulf bosiladi va kabel sug'uriladi (uchi qo'lingizda qoladi)  |  Esc: yopish");
   root.append(el('div', { class: 'pp-top' }, el('b', {}, o.title), el('span', { class: 'pp-sp' }), el('button', { class: 'pp-x', title: 'Yopish (Esc)', onclick: () => close() }, '✕')), body, hint);
-  const spots = [];
+  const spots = [], isBad = p => !o.held && !!o.bad && o.bad(p); let first = null;
   for (const d of o.devs) {
     const svg = deviceArt(d, o.net); svg.removeAttribute('width'); svg.style.width = '100%'; svg.style.height = 'auto';
     const wrap = el('div', { class: 'pp-dev' }, svg), card = el('div', { class: 'pp-card' }, el('div', { class: 'pp-dh' }, d.name, el('small', {}, ' · ' + d.model)), wrap);
@@ -50,9 +51,10 @@ export function openPortPanel(o) {
     for (const r of [...rects, ...rest.map(p => ({ p, name: p.name }))]) {
       const p = r.p || P(r); if (!p) continue;
       const why = o.held ? o.ok(p) : '', used = !!p.link;
-      const s = el('div', { class: 'pp-spot' + (used ? ' used' : '') + (o.held && !why && !used ? ' can' : ''), style: `left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%` });
+      const s = el('div', { class: 'pp-spot' + (used ? ' used' : '') + (o.held && !why && !used ? ' can' : '') + (isBad(p) ? ' wrong' : ''), style: `left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%` });
       s.dataset.label = `${d.name} · ${shortIf(p.name)}`;
       s.title = used ? `${p.name} — band (bosing: sug'urish)` : `${p.name}${portKind(p) === 'console' ? ' (konsol)' : ''}`;
+      if (isBad(p)) { first ||= card; const q = p.link.a === p ? p.link.b : p.link.a; card.prepend(el('p', { class: 'pp-bad notr' }, T(`${shortIf(p.name)} portidagi kabelni uzing (ikkinchi uchi: ${q.dev.name}). Qizil portni bosib turing.`, `Unplug the cable in port ${shortIf(p.name)} (its other end: ${q.dev.name}). Press and hold the red port.`, `Отключите кабель в порту ${shortIf(p.name)} (другой конец: ${q.dev.name}). Удерживайте красный порт.`), el('button', { type: 'button', onclick: () => { o.sound && o.sound('out'); o.onUnplug(p.link, p); close(true); } }, T('Kabelni uzish', 'Unplug', 'Отключить')))); }
       if (!o.held && used) s.onpointerdown = e => holdUnplug(e, s, p);
       if (r.p) { s.removeAttribute('style'); row.append(el('div', { class: 'pp-ro' }, s, el('span', {}, p.name))); } else wrap.append(s); spots.push({ s, p, why });
     }
@@ -130,7 +132,7 @@ export function openPortPanel(o) {
   addEventListener('keydown', key, true);
   const keyUp = e => { if (e.code === 'Space' && state === 'push') { e.preventDefault(); stopPush(); } }; addEventListener('keyup', keyUp, true);
   function close(silent) { removeEventListener('keydown', key, true); removeEventListener('keyup', keyUp, true); root.classList.remove('on'); setTimeout(() => root.remove(), 220); if (!silent) o.onClose && o.onClose(); }
-  document.body.append(root); requestAnimationFrame(() => root.classList.add('on'));
+  document.body.append(root); if (first) first.scrollIntoView({ block: 'start' }); requestAnimationFrame(() => root.classList.add('on'));
   return { close };
 }
 export function closePortPanel() { const r = document.getElementById('pp'); if (r) r.remove(); }

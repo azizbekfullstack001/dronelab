@@ -1,5 +1,7 @@
 // VR laboratoriya: fizika xonasi — pol, devorlar, derazalar, shkaflar. doska, onlayn ekran. Ish joylari (sxema stoli, ta'mirlash burchagi) alohida quriladi.
 import * as THREE from 'three';
+import { snow, onWinter, calm } from '../common/season.js';
+import { placeArcha } from '../common/archa.js';
 
 const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, ...o });
 const box = (g, w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
@@ -67,6 +69,16 @@ export function buildRoom(scene) {
   flat(5.6, 0.7, nameMat, -W / 2 + 0.056, 2.66, 0, Math.PI / 2); flat(0.62 * 0.77, 0.62, logoMat, -W / 2 + 0.056, 2.66, -3.4, Math.PI / 2); flat(0.62 * 0.77, 0.62, logoMat, -W / 2 + 0.056, 2.66, 3.4, Math.PI / 2);
   // o'ng devor: derazalar orasidagi bo'sh joylarda katta logotip
   for (const z of [-1.2, 1.2]) flat(0.78 * 0.77, 0.78, logoMat, W / 2 - 0.056, 1.75, z, -Math.PI / 2);
+  // qish: derazalar ortida qor yog'adi, burchakda archa
+  const sm = new THREE.ShaderMaterial({ uniforms: { t: { value: 0 } }, vertexShader: 'varying vec3 p; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); p = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `varying vec3 p; uniform float t;
+      float fl(vec2 q, float k, float s) { q *= k; q.y += t * s * k; q.x += sin(t * 0.4 + floor(q.y) * 1.7) * 0.2; vec2 id = floor(q), f = fract(q) - 0.5; float r = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453); f -= (vec2(r, fract(r * 57.31)) - 0.5) * 0.7; return step(0.4, fract(r * 91.7)) * (1.0 - smoothstep(0.05, 0.12, length(f))); }
+      void main() { vec3 d = normalize(p - cameraPosition); vec2 q = d.zy / max(abs(d.x), 0.06); float hill = 0.02 + 0.05 * sin(q.x * 2.1) + 0.025 * sin(q.x * 5.3 + 1.0); vec3 c = mix(vec3(0.86, 0.9, 0.95), vec3(0.62, 0.72, 0.84), smoothstep(0.0, 0.7, q.y)); c = mix(c, mix(vec3(0.95, 0.97, 1.0), vec3(0.8, 0.87, 0.95), smoothstep(0.0, 0.5, hill - q.y)), 1.0 - smoothstep(hill - 0.004, hill + 0.004, q.y));
+        c += vec3(0.4) * min(1.0, fl(q, 5.0, 0.16) + 0.8 * fl(q + 3.1, 10.0, 0.11) + 0.6 * fl(q + 7.7, 19.0, 0.08)); gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }` });
+  const views = [-2.4, 0, 2.4].map(z => { const o = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.5), sm); o.position.set(W / 2 - 0.072, 1.75, z); o.rotation.y = -Math.PI / 2; g.add(o); return o; }), show = () => { for (const o of views) o.visible = snow(); }; show(); onWinter(show);
+  const archa = placeArcha(scene, { h: 2.0, x: W / 2 - 0.8, z: D / 2 - 0.72, ry: 0.8 }); let was = 0; scene.onBeforeRender = () => { const n = performance.now(), dt = Math.min(0.1, (n - was) / 1000); was = n; archa(dt); if (!calm()) sm.uniforms.t.value += dt; };
   // yorug'lik
   scene.add(new THREE.HemisphereLight(0xffffff, 0xc8cfc6, 1.0));
   const sun = new THREE.DirectionalLight(0xfff6e8, 2.0); sun.position.set(4, 7, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);

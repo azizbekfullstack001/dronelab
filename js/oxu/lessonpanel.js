@@ -1,7 +1,9 @@
 // Mashg'ulot paneli: hozirgi qadam, uning ichidagi mayda ishlar, joyiga olib borish; barcha mashg'ulotlar ro'yxati; tasdiq oynasi.
 import { el, toast } from '../common/ui.js';
 import { LANG } from '../common/i18n.js';
-import { LESSONS, MODULES, lessonById, moduleOf, numberOf } from './lessons.js';
+import { LESSONS, MODULES, lessonById, moduleOf, numberOf, cmdOf } from './lessons.js';
+import { about, buys, pickOf, fitness, groupOf } from './devinfo.js';
+import { T } from './cabling.js';
 import { micro, chain, netChain } from './microsteps.js';
 import { ic, svg } from './icons.js';
 import { lessonArt, stepIcon, ABOUT } from './lessonart.js';
@@ -33,8 +35,16 @@ export function createLessonPanel(ctx) {
 
   // ---- qadam ichidagi mayda ishlar ----
   const list = (L, k) => micro(L.id, k, ctx.net, ctx.held(), ctx.live());
-  function microRows(m) { const cur = m.findIndex(x => !x.ok); return m.map((x, j) => el('li', { class: x.ok ? 'ok' : j === cur ? 'cur' : '' }, el('span', { class: 'mk', html: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.2"/><path pathLength="1" d="m6.2 10.3 2.6 2.6 5-5.4"/></svg>' }), el('span', { html: keys(x.t) }))); }
-  function patch(ul, m) { const cur = m.findIndex(x => !x.ok), li = [...ul.children]; if (li.length !== m.length || ul.dataset.t !== m.map(x => x.t).join('|')) { ul.replaceChildren(...microRows(m)); ul.dataset.t = m.map(x => x.t).join('|'); return; } m.forEach((x, j) => { li[j].className = x.ok ? 'ok' : j === cur ? 'cur' : ''; }); }
+  function microRows(m) { const cur = m.findIndex(x => !x.ok); return m.map((x, j) => el('li', { class: (x.ok ? 'ok' : j === cur ? 'cur' : '') + (x.bad ? ' bad' : '') }, el('span', { class: 'mk', html: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.2"/><path pathLength="1" d="m6.2 10.3 2.6 2.6 5-5.4"/></svg>' }), el('span', {}, el('span', { html: keys(x.t) }), x.n ? el('small', { class: 'notr' }, x.n) : null))); }
+  function patch(ul, m) { const cur = m.findIndex(x => !x.ok), li = [...ul.children]; if (li.length !== m.length || ul.dataset.t !== m.map(x => x.t + (x.n || '')).join('|')) { ul.replaceChildren(...microRows(m)); ul.dataset.t = m.map(x => x.t + (x.n || '')).join('|'); return; } m.forEach((x, j) => { li[j].className = (x.ok ? 'ok' : j === cur ? 'cur' : '') + (x.bad ? ' bad' : ''); }); }
+  // qaysi qurilmani olish kerak: surati, nima qilishi va nega aynan shu model
+  // karta faqat hali olinmagan qurilma uchun chiqadi: ro'yxatdagi «masalan …» qatori bajarilguncha
+  const needCats = (L, k, m) => buys(L.id, k).filter(c => { const q = pickOf(L.id, c); return !!q && m.some(x => !x.ok && x.t.includes(q.name)); });
+  function pickCards(L, k, m) {
+    return needCats(L, k, m).map(c => { const q = pickOf(L.id, c), p = ctx.prod(q.id), a = about(p), more = ctx.catalog().filter(x => x.cat === c && x.id !== q.id && (fitness(L.id, x) || {}).rank === 1);
+      return el('div', { class: 'pk notr' }, el('div', { class: 'pk-h' }, el('span', { class: 'pk-i' }, el('img', { src: ctx.pic(q.id), alt: '' })), el('div', {}, el('small', {}, T('Tavsiya etilgan model', 'Recommended model', 'Рекомендуемая модель')), el('b', {}, p.name))), el('p', {}, a.what), el('p', {}, el('b', {}, T('Nega aynan shu: ', 'Why this one: ', 'Почему именно эта: ')), q.why + '.'),
+        more.length ? el('details', {}, el('summary', {}, T(`Boshqa mos modellar: ${more.length} ta`, `Other suitable models: ${more.length}`, `Другие подходящие модели: ${more.length}`)), el('span', {}, more.map(x => x.name).join(', '))) : null); });
+  }
   const hasChain = id => id === 'L10' || id === 'L11';
   function chainRow() { const c = ctx.state().id === 'L11' ? netChain(ctx.net) : chain(ctx.net, ctx.live().rec); return el('div', { class: 'ch' + (c.length > 7 ? ' tight' : ''), role: 'img', 'aria-label': 'Kameradan servergacha aloqa' }, ...c.map(x => x.i ? el('span', { class: 'ch-n' + (x.ok ? ' ok' : '') }, el('i', { html: svg(x.i, 20) }), el('b', {}, x.n)) : el('span', { class: 'ch-l' + (x.link ? ' ok' : '') }))); }
 
@@ -44,6 +54,7 @@ export function createLessonPanel(ctx) {
     const out = []; where = liveBox = null;
     if (hasChain(L.id)) out.push(chainRow());
     out.push(el('details', { class: 'ls-intro', open: k === 0 ? '' : null }, el('summary', {}, ic('book', 18), el('span', {}, 'Nazariya'), ic('down', 16)), el('div', { html: keys(L.intro) })));
+    out.push(el('button', { type: 'button', class: 'ls-dev notr', onclick: () => devices() }, ic('switch', 18), el('span', {}, T('Qaysi qurilma nima uchun kerak?', 'What is each device for?', 'Какое устройство для чего нужно?')), ic('right', 15)));
     const ol = el('ol', { class: 'sts' });
     if (k > 0 && !over) ol.append(el('li', { class: 'fold' }, el('button', { type: 'button', 'aria-expanded': String(showDone), onclick: () => { showDone = !showDone; draw(); } }, el('span', {}, `${k} ta qadam bajarildi`), ic(showDone ? 'down' : 'right', 15))));
     L.steps.forEach((x, j) => {
@@ -51,11 +62,12 @@ export function createLessonPanel(ctx) {
       const li = el('li', { class: (j < k ? 'ok' : cur ? 'cur' : 'next') + (cur && moved ? ' in' : ''), 'aria-current': cur ? 'step' : null }, el('span', { class: 'no', html: j < k ? svg('check', 15) : String(j + 1) }), el('div', { class: 'tt', html: keys(x.t) }));
       if (cur) {
         const m = list(L, k); mic = JSON.stringify(m);
-        if (m.length) { liveBox = el('ul', { class: 'mc' }, ...microRows(m)); liveBox.dataset.t = m.map(q => q.t).join('|'); li.append(liveBox); }
+        const cards = pickCards(L, k, m); if (cards.length === 1) li.append(cards[0]);
+        if (m.length) { liveBox = el('ul', { class: 'mc' }, ...microRows(m)); liveBox.dataset.t = m.map(q => q.t + (q.n || '')).join('|'); li.append(liveBox); } if (cards.length > 1) li.append(...cards);
         const tx = el('span', { class: 'notr' }), go = el('button', { type: 'button', class: 'ab pri sm', onclick: () => { if (ctx.touch()) close(); ctx.lead(); } }, ic('walk', 17), el('span', {}, 'Olib borish')), sw = el('button', { type: 'button', class: 'sw', role: 'switch', 'aria-checked': String(ctx.gps().on), onclick: () => { const g = ctx.gps(); g.on = !g.on; try { localStorage.setItem('oxu.gps', g.on ? '1' : '0'); } catch { } sw.setAttribute('aria-checked', String(g.on)); } }, el('i'), el('span', {}, "Yo'l chizig'i"));
         const wb = el('div', { class: 'wh' }, el('div', { class: 'wh-t' }, ic('pin', 18), tx), el('div', { class: 'wh-b' }, go, sw)); where = { wb, tx, go, sw }; li.append(wb);
         if (x.ex) li.append(m.length ? el('details', { class: 'ls-more' }, el('summary', {}, el('span', {}, 'Batafsil tushuntirish'), ic('down', 15)), el('div', { class: 'ls-ex', html: keys(x.ex) })) : el('div', { class: 'ls-ex', html: keys(x.ex) }));
-        if (x.cmd) li.append(el('button', { type: 'button', class: 'ls-hint', 'aria-expanded': String(hint), onclick: () => { hint = !hint; draw(); } }, ic('terminal', 17), el('span', {}, hint ? 'Buyruqlarni yashirish' : "Aniq buyruqlarni ko'rsatish")), hint ? el('pre', { class: 'ls-cmd' }, x.cmd.map(c => c || '↵ (Enter)').join('\n')) : '');
+        if (x.cmd) li.append(el('button', { type: 'button', class: 'ls-hint', 'aria-expanded': String(hint), onclick: () => { hint = !hint; draw(); } }, ic('terminal', 17), el('span', {}, hint ? 'Buyruqlarni yashirish' : "Aniq buyruqlarni ko'rsatish")), hint ? el('pre', { class: 'ls-cmd' }, cmdOf(x, ctx.net).map(c => c || '↵ (Enter)').join('\n')) : '');
       }
       ol.append(li);
     });
@@ -65,18 +77,29 @@ export function createLessonPanel(ctx) {
   }
   // qayerda: xona nomi va masofa
   function spot() {
-    if (!where) return; const g = ctx.gps(); if (!g) return; const t = g.resolve(); where.wb.hidden = !t; if (!t) return; const nr = ctx.near(t), txt = g.place(t.it.stand); if (where.tx.textContent !== txt) where.tx.textContent = txt; where.wb.classList.toggle('here', nr); where.go.disabled = nr; const on = String(g.on); if (where.sw.getAttribute('aria-checked') !== on) where.sw.setAttribute('aria-checked', on); const b = where.go.lastChild, w = nr ? 'Siz shu yerdasiz' : 'Olib borish'; if (where.w !== w) { where.w = w; b.textContent = w; }
+    if (!where) return; const g = ctx.gps(); if (!g) return; const t = g.resolve(); where.wb.hidden = !t; if (!t) return; const nr = ctx.near(t), txt = g.place(t.it.stand); if (where.tx.textContent !== txt) where.tx.textContent = txt; where.wb.classList.toggle('here', nr); const see = nr && ctx.facing(t); where.go.disabled = see; const on = String(g.on); if (where.sw.getAttribute('aria-checked') !== on) where.sw.setAttribute('aria-checked', on); const b = where.go.lastChild, w = see ? 'Siz shu yerdasiz' : nr ? 'Shunga qarash' : 'Olib borish'; if (where.w !== w) { where.w = w; b.textContent = w; }
   }
   // har 0,6 soniyada: o'zgarmagan bo'lsa hech narsa qayta chizilmaydi
   function update(force) {
     const st = ctx.state(), L = lessonById(st.id), k = st.done.length, s = [st.id, k, LANG].join('|'); if (k >= L.steps.length) finish(L.id);
     if (force || s !== sig) { if (s !== sig) hint = showDone = false; sig = s; return draw(); }
     if ($('#mis').style.display === 'none') return; spot();
-    if (k < L.steps.length) { const m = list(L, k), j = JSON.stringify(m); if (j !== mic) { mic = j; if (liveBox) patch(liveBox, m); else if (m.length) return draw(); } }
+    if (k < L.steps.length) { const m = list(L, k), j = JSON.stringify(m); if (j !== mic) { mic = j; if (liveBox && box.querySelectorAll('.pk').length === needCats(L, k, m).length) patch(liveBox, m); else if (m.length || liveBox) return draw(); } }
     if (hasChain(L.id)) { const old = box.querySelector('.ch'), nw = chainRow(); if (old && old.innerHTML !== nw.innerHTML) [...nw.children].forEach((c, i) => { const o = old.children[i]; if (!o) return; if (o.className !== c.className) o.className = c.className; if (o.querySelector('b') && o.querySelector('b').textContent !== c.querySelector('b').textContent) o.querySelector('b').textContent = c.querySelector('b').textContent; }); }
   }
   const close = () => { $('#mis').style.display = 'none'; $('#misOpen').classList.add('on'); }, open = () => { $('#mis').style.display = ''; $('#misOpen').classList.remove('on'); update(true); const c = box.querySelector('li.cur'); if (c && c.offsetTop + Math.min(c.offsetHeight, 240) > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, c.offsetTop - box.offsetTop - 8); };
   $('#misX').onclick = close; $('#misOpen').onclick = open; $('#misAll').onclick = () => catalog();
+
+  // ---- qurilmalar qo'llanmasi: har bir tur bir marta, do'kondagi birinchi modelining surati bilan ----
+  const GUIDE = [[['Tarmoqni quradigan qurilmalar', 'Devices that build the network', 'Устройства, из которых строят сеть'], ['router', 'l2', 'l3', 'minipoe', 'mini', 'wrouter', 'ap', 'wlc', 'fw', 'hub']], [['Server, kamera va kabel', 'Servers, cameras and cabling', 'Серверы, камеры и кабели'], ['server', 'camera', 'nvr', 'outlet', 'patch', 'injector', 'extender', 'converter', 'ups', 'pdu']], [['Maxsus va o\'quv qurilmalari', 'Special and training devices', 'Специальные и учебные устройства'], ['industrial', 'rugged', 'modular', 'lap', 'meraki', 'ipphone', 'modem', 'cloud', 'repeater', 'sniffer']]];
+  const TYPE = { router: ['Router', 'Router', 'Маршрутизатор'], l2: ['Kommutator (switch), L2', 'Switch, L2', 'Коммутатор, L2'], l3: ['L3 kommutator, PoE bilan', 'L3 switch with PoE', 'Коммутатор L3 с PoE'], minipoe: ['Kichik PoE kommutator', 'Small PoE switch', 'Небольшой PoE-коммутатор'], mini: ['Kichik kommutator', 'Small switch', 'Небольшой коммутатор'], wrouter: ['Wi-Fi router', 'Wi-Fi router', 'Wi-Fi роутер'], ap: ['Wi-Fi nuqtasi', 'Access point', 'Точка доступа Wi-Fi'], wlc: ['Wi-Fi kontrolleri', 'Wireless controller', 'Контроллер Wi-Fi'], fw: ['Xavfsizlik devori', 'Firewall', 'Межсетевой экран'], hub: ['Hub', 'Hub', 'Концентратор (hub)'], server: ['Server', 'Server', 'Сервер'], camera: ['IP kamera', 'IP camera', 'IP-камера'], nvr: ['Videoregistrator (NVR)', 'Video recorder (NVR)', 'Видеорегистратор (NVR)'], outlet: ['Devor rozetkasi', 'Wall outlet', 'Сетевая розетка'], patch: ['Patch-panel', 'Patch panel', 'Патч-панель'], injector: ['PoE injektor', 'PoE injector', 'PoE-инжектор'], extender: ['PoE uzaytirgich', 'PoE extender', 'PoE-удлинитель'], converter: ['Mediakonverter', 'Media converter', 'Медиаконвертер'], ups: ['UPS', 'UPS', 'ИБП'], pdu: ['PDU', 'PDU', 'PDU'], industrial: ['Sanoat kommutatori', 'Industrial switch', 'Промышленный коммутатор'], rugged: ['Mustahkam router', 'Rugged router', 'Защищённый маршрутизатор'], modular: ['Modulli qurilma', 'Modular device', 'Модульное устройство'], lap: ['Yengil Wi-Fi nuqtasi', 'Lightweight access point', 'Лёгкая точка доступа'], meraki: ['Meraki nuqtasi', 'Meraki access point', 'Точка Meraki'], ipphone: ['IP telefon', 'IP phone', 'IP-телефон'], modem: ['Modem', 'Modem', 'Модем'], cloud: ['Provayder tarmog\'i', 'Provider network', 'Сеть провайдера'], repeater: ['Repeater', 'Repeater', 'Повторитель'], sniffer: ['Sniffer', 'Sniffer', 'Сниффер'] };
+  const CAB = [['straight', ["To'g'ri kabel (ko'k)", 'Straight cable (blue)', 'Прямой кабель (синий)'], ["Har xil turdagi qurilmalar orasida: kompyuter yoki server ↔ kommutator, kommutator ↔ router.", 'Between devices of different types: computer or server ↔ switch, switch ↔ router.', 'Между устройствами разных типов: компьютер или сервер ↔ коммутатор, коммутатор ↔ маршрутизатор.']], ['cross', ["Kesishgan kabel (to'q sariq)", 'Crossover cable (orange)', 'Перекрёстный кабель (оранжевый)'], ["Bir xil turdagi qurilmalar orasida: kompyuter ↔ kompyuter, kommutator ↔ kommutator, router ↔ kompyuter. Auto-MDIX bor qurilmada to'g'ri kabel ham ishlaydi.", 'Between devices of the same type: computer ↔ computer, switch ↔ switch, router ↔ computer. With Auto-MDIX a straight cable works too.', 'Между устройствами одного типа: компьютер ↔ компьютер, коммутатор ↔ коммутатор, маршрутизатор ↔ компьютер. С Auto-MDIX подойдёт и прямой.']], ['console', ['Konsol kabeli (havorang)', 'Console cable (light blue)', 'Консольный кабель (голубой)'], ["Kommutator yoki routerni sozlash uchun: kompyuterning RS 232 porti ↔ qurilmaning Console porti. Internet yoki fayl o'tkazmaydi.", "For configuring a switch or router: computer RS 232 ↔ device Console port. It does not carry internet or files.", 'Для настройки коммутатора или маршрутизатора: RS 232 компьютера ↔ порт Console. Интернет и файлы не передаёт.']]];
+  function devices() {
+    const first = g => ctx.catalog().find(p => groupOf(p) === g), card = g => { const p = first(g); if (!p) return null; const a = about(p); return el('article', { class: 'dg-c' }, el('span', { class: 'dg-i' }, el('img', { src: ctx.pic(p.id), alt: '', loading: 'lazy' })), el('div', {}, el('h4', {}, T(...TYPE[g])), el('small', {}, p.name), el('p', {}, a.what), el('p', {}, a.use))); };
+    const root = el('div', { class: 'dg notr' }, el('p', { class: 'dg-t' }, T("Har bir qurilma nima qilishi va qaysi kabel bilan ulanishi. Do'konda ham har bir modelning ostida shu tushuntirish bor.", 'What each device does and which cable it takes. The shop shows the same explanation under every model.', 'Что делает каждое устройство и каким кабелем подключается. В магазине такое же пояснение есть под каждой моделью.')),
+      el('h3', {}, T('Uch xil kabel', 'Three kinds of cable', 'Три вида кабеля')), el('div', { class: 'dg-k' }, ...CAB.map(([k, t, d]) => el('div', { class: 'dg-w ' + k }, el('b', {}, T(...t)), el('p', {}, T(...d))))), ...GUIDE.flatMap(([h, L]) => [el('h3', {}, T(...h)), el('div', { class: 'dg-g' }, ...L.map(card).filter(Boolean))]));
+    ctx.openModal(T('Qaysi qurilma nima uchun kerak', 'What each device is for', 'Какое устройство для чего нужно'), [root]); $('#mod .dlg').classList.add('wide');
+  }
 
   // ---- barcha mashg'ulotlar: chapda bo'limlar, o'ngda tanlangani haqida ----
   function catalog(id) {
@@ -108,5 +131,5 @@ export function createLessonPanel(ctx) {
     render(); ctx.openModal("Amaliy mashg'ulotlar", [root]); $('#mod .dlg').classList.add('wide', 'cat'); root.classList.add('first'); setTimeout(() => root.classList.remove('first'), 700); const on = root.querySelector('.ct-i.on'); if (on && !first) on.scrollIntoView({ block: 'nearest' });
   }
   document.addEventListener('langchange', () => update(true));
-  return { update, draw: () => update(true), catalog, open, close, isFin, nextOf, plain };
+  return { update, draw: () => update(true), catalog, devices, open, close, isFin, nextOf, plain };
 }

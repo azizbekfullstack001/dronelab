@@ -4,6 +4,7 @@ import { nic, port, applyConfig, installModule, isOn, poeFeed, passPeer } from '
 import { IOS, blank } from '../net/ios.js';
 import { WAN, R2CMDS, isWan } from './wan.js';
 import { clean as cleanBuild, summary, FANS } from './serverparts.js';
+import { SWS, RTRS, SRVS, mine, rtrPort } from './waypoint.js';
 
 const C = s => `<code>${s}</code>`;
 // ---- tarmoq holatini tayyorlash ----
@@ -37,9 +38,11 @@ const bdev = (n, pre) => built(n, pre).map(x => n.byName(x.name)).filter(Boolean
 const bLinked = (n, preA, preB) => n.links.some(l => { if (!n.cableOk(l)) return false; const a = l.a.dev.name, b = l.b.dev.name; return (a.startsWith(preA) && b.startsWith(preB) && built(n, preA).some(x => x.name === a) && built(n, preB).some(x => x.name === b)) || (a.startsWith(preB) && b.startsWith(preA) && built(n, preB).some(x => x.name === a) && built(n, preA).some(x => x.name === b)); });
 // yig'ish stolidagi yoki allaqachon yig'ib bo'lingan serverlardan biri shartga mosmi
 const anySrv = (n, ok) => { const b = n.extra.build || {}; return [b.bench, ...Object.values(b.own || {})].some(x => { const q = cleanBuild(x); return !!q.ch && ok(q, summary(q)); }); };
-const ownedPre = (n, pre) => ((n.extra.build || {}).inv || []).some(i => (i.pid || '').length && ({ RTR: /^r\d/, SW: /^s\d/, SRV: /^(srv|own)/ })[pre].test(i.pid)) || built(n, pre).length > 0;
+const ownedPre = (n, pre) => ((n.extra.build || {}).inv || []).some(i => (i.pid || '').length && ({ RTR: RTRS, SW: SWS, SRV: SRVS })[pre].test(i.pid)) || built(n, pre).length > 0;
 
 const linked = (net, a, pa, b, pb) => { const p = port(D(net, a), pa), l = p && p.link; if (!l || !net.cableOk(l)) return false; const q = l.a === p ? l.b : l.a; return q.dev.name === b && q.name === pb; };
+// port muhim emas: ikki qurilma ishlaydigan kabel bilan ulanganmi
+const joined = (net, a, b) => net.links.some(l => net.cableOk(l) && l.cable !== 'console' && ((l.a.dev.name === a && l.b.dev.name === b) || (l.a.dev.name === b && l.b.dev.name === a)));
 const ipIs = (net, n, a) => nic(D(net, n)).ip === a && nic(D(net, n)).mask === '255.255.255.0';
 const pinged = (net, k) => !!(net.extra.pings || {})[k];
 const cab = (n, id) => built(n).filter(x => x.r === id && x.secured).map(x => x.name);     // devor shkafiga o'rnatilgan jihozlar
@@ -52,6 +55,11 @@ const acc = (net, sw, ports, v) => ports.every(n => { const i = D(net, sw).iface
 const trunk = (net, sw, n) => D(net, sw).ifaces.get(n).mode === 'trunk';
 const lap = (net, sw) => !!(net.extra.lap || {})[sw];
 const typed = (net, sw, re) => { const c = D(net, sw).cli; return !!c && (c.hist || []).some(h => re.test(h)); };
+
+// routerning kommutatorga ulangan porti: buyruqlar shu nom bilan ko'rsatiladi
+const rtrIf = n => { const r = mine(n, 'RTR'), s = mine(n, 'SW'), p = r && rtrPort(n, r.name, s && s.name); return p ? p.name : 'GigabitEthernet0/0/0'; };
+// qadam buyruqlari: ba'zilari o'rnatilgan qurilmaga qarab tuziladi
+export const cmdOf = (x, net) => typeof x.cmd === 'function' ? x.cmd(net) : x.cmd;
 
 export const LESSONS = [
   {
@@ -72,9 +80,9 @@ export const LESSONS = [
     intro: `Ikkidan ortiq kompyuter <b>kommutator (switch)</b> orqali ulanadi — «yulduz» topologiya. Kompyuter ↔ switch — <b>har xil turdagi</b> qurilmalar, shuning uchun <b>to'g'ri (straight-through)</b> kabel. Switch har bir portga kelgan kadrning MAC manzilini eslab qoladi va keyingi kadrlarni faqat kerakli portga yuboradi.`,
     setup: clean,
     steps: [
-      { t: `PC1 → SW1 ${C('FastEthernet0/1')} (to'g'ri — ko'k kabel)`, ex: "SW1 — xonaning orqa devori yonidagi stol ustida (yozuvi bor). Kabelni PC1 orqasidan olib boring.", ck: n => linked(n, 'PC1', 'FastEthernet0', 'SW1', 'FastEthernet0/1') },
-      { t: `PC2 → SW1 ${C('FastEthernet0/2')}`, ex: "Har bir kompyuter alohida kabel bilan switchning alohida portiga ulanadi.", ck: n => linked(n, 'PC2', 'FastEthernet0', 'SW1', 'FastEthernet0/2') },
-      { t: `PC3 → ${C('Fa0/3')} va PC4 → ${C('Fa0/4')}`, ex: "Switch porti ulanganda chiroq avval sariq (STP tekshiruvi), keyin yashil bo'ladi.", ck: n => linked(n, 'PC3', 'FastEthernet0', 'SW1', 'FastEthernet0/3') && linked(n, 'PC4', 'FastEthernet0', 'SW1', 'FastEthernet0/4') },
+      { t: `PC1 → SW1 ${C('FastEthernet0/1')} (to'g'ri — ko'k kabel)`, ex: "SW1 — xonaning orqa devori yonidagi stol ustida (yozuvi bor). Kabelni PC1 orqasidan olib boring. Boshqa bo'sh portga ulasangiz ham ishlaydi.", ck: n => joined(n, 'PC1', 'SW1') },
+      { t: `PC2 → SW1 ${C('FastEthernet0/2')}`, ex: "Har bir kompyuter alohida kabel bilan switchning alohida portiga ulanadi.", ck: n => joined(n, 'PC2', 'SW1') },
+      { t: `PC3 → ${C('Fa0/3')} va PC4 → ${C('Fa0/4')}`, ex: "Switch porti ulanganda chiroq avval sariq (STP tekshiruvi), keyin yashil bo'ladi.", ck: n => joined(n, 'PC3', 'SW1') && joined(n, 'PC4', 'SW1') },
       { t: `IP manzillar: PC1 ${C('.11')}, PC2 ${C('.12')}, PC3 ${C('.13')}, PC4 ${C('.14')} (192.168.10.x, maska 255.255.255.0)`, ex: "Har bir kompyuterga o'tirib, IP Configuration yoki <code>netsh</code> bilan bering. Manzillar takrorlanmasligi kerak.", ck: n => ['PC1', 'PC2', 'PC3', 'PC4'].every((p, k) => ipIs(n, p, `192.168.10.${11 + k}`)) },
       { t: `PC1 dan ${C('ping 192.168.10.14')} (PC4)`, ex: "Signal PC1 → SW1 → PC4 yo'lidan o'tadi: switch kadrni faqat PC4 portiga uzatadi.", cmd: ['ping 192.168.10.14'], ck: n => pinged(n, 'PC1>192.168.10.14') },
       { t: `PC4 dan ${C('ping 192.168.10.12')} (PC2) va ${C('arp -a')}`, ex: "<code>arp -a</code> — kompyuter qaysi IP qaysi MAC manzilga tegishli ekanini eslab qolganini ko'rsatadi.", cmd: ['ping 192.168.10.12', 'arp -a'], ck: n => pinged(n, 'PC4>192.168.10.12') }
@@ -112,8 +120,8 @@ export const LESSONS = [
     intro: `Ikki xonani bog'laymiz: 214-xona kommutatori <b>SW1</b> server xonasidagi <b>SW2</b> ga ulanadi. Switch ↔ switch — bir xil turdagi qurilmalar, shuning uchun <b>kesishgan</b> kabel. Server SW2 ga to'g'ri kabel bilan ulanadi.`,
     setup: net => { lan(net); wire(net, 'Admin-PC', 'FastEthernet0', 'SW2', 'FastEthernet0/3', 'straight'); },
     steps: [
-      { t: `Kesishgan kabel: SW1 ${C('GigabitEthernet0/1')} → 215-xonaga tortib → SW2 ${C('GigabitEthernet0/2')}`, ex: "SW1 stoliga qarab <kbd>E</kbd>, Gig0/1 ga ulang. So'ng yo'lak orqali server xonasiga yuring. Xohlasangiz yo'lda <kbd>L</kbd> bilan kabel yo'lini devorga chizing; chizmasangiz, kabel shift ostidan o'zi tortiladi. Shkafga qarab <kbd>E</kbd> → SW2 Gig0/2.", ck: n => linked(n, 'SW1', 'GigabitEthernet0/1', 'SW2', 'GigabitEthernet0/2') },
-      { t: `Server xonasidagi qutidan to'g'ri kabel: Server0 ${C('FastEthernet0')} ↔ SW2 ${C('FastEthernet0/2')}`, ex: "Shkafdagi port panelida yuqorida SW2, pastda Server0 ko'rinadi.", ck: n => linked(n, 'Server0', 'FastEthernet0', 'SW2', 'FastEthernet0/2') },
+      { t: `Kesishgan kabel: SW1 ${C('GigabitEthernet0/1')} → 215-xonaga tortib → SW2 ${C('GigabitEthernet0/2')}`, ex: "SW1 stoliga qarab <kbd>E</kbd>, Gig0/1 ga ulang. So'ng yo'lak orqali server xonasiga yuring. Xohlasangiz yo'lda <kbd>L</kbd> bilan kabel yo'lini devorga chizing; chizmasangiz, kabel shift ostidan o'zi tortiladi. Shkafga qarab <kbd>E</kbd> → SW2 Gig0/2. Boshqa bo'sh port ham bo'ladi.", ck: n => joined(n, 'SW1', 'SW2') },
+      { t: `Server xonasidagi qutidan to'g'ri kabel: Server0 ${C('FastEthernet0')} ↔ SW2 ${C('FastEthernet0/2')}`, ex: "Shkafdagi port panelida yuqorida SW2, pastda Server0 ko'rinadi.", ck: n => joined(n, 'Server0', 'SW2') },
       { t: `Server0 ga IP: ${C('192.168.10.10')} / 255.255.255.0`, ex: "Shkafga qarab <kbd>C</kbd> — server konsoli (KVM) ochiladi.", cmd: ['netsh interface ip set address "Ethernet" static 192.168.10.10 255.255.255.0'], ck: n => ipIs(n, 'Server0', '192.168.10.10') },
       { t: `PC1 dan serverga ${C('ping 192.168.10.10')}`, ex: "Endi signal ikki xonadan o'tadi: PC1 → SW1 → (yo'lakdagi kabel) → SW2 → Server0.", cmd: ['ping 192.168.10.10', 'tracert 192.168.10.10'], ck: n => pinged(n, 'PC1>192.168.10.10') },
       { t: 'PC1 → Fayl almashish → Server0 ga fayl yuboring', ex: 'Server ma\'lumotlarni markazlashgan holda saqlaydi.', ck: n => sent(n, 'file:PC1>Server0') }
@@ -154,10 +162,10 @@ export const LESSONS = [
     steps: [
       { t: `Do'kondan router, kommutator va server sotib oling`, ex: "Server xonasida stol yonidagi <b>Do'kon</b> ga qarab <kbd>E</kbd>. Bir nechta narxdagi modellar bor: bu mashg'ulot uchun eng arzonini olsangiz ham bo'ladi.", ck: n => ownedPre(n, 'RTR') && ownedPre(n, 'SW') && ownedPre(n, 'SRV') },
       { t: `Uchalasini ham yangi shkafga o'rnating va vint bilan mahkamlang`, ex: "Stoldagi qutini ombur bilan oching, qurilmani shkafga olib boring (<kbd>E</kbd>) va bo'sh U ni tanlang. So'ng gaykalar, qisqich va 4 ta vint: ekrandagi yo'riqnoma har bir qadamni ko'rsatadi. Mahkamlangach qurilma yonadi.", ck: n => ['RTR', 'SW', 'SRV'].every(p => built(n, p).some(x => x.secured)) },
-      { t: `Kabel: router ↔ kommutator`, ex: "Kabel stendidan (server xonasi) kabel oling → shkafga qarab <kbd>E</kbd> → routerning portini, so'ng kommutatorning portini tanlang.", ck: n => bLinked(n, 'RTR', 'SW') },
-      { t: `Kabel: kommutator ↔ server`, ex: "Yana bitta kabel oling; ikkinchi uchi serverning tarmoq kartasiga ulanadi.", ck: n => bLinked(n, 'SW', 'SRV') },
-      { t: `Router sozlash: ${C('interface')} ga ${C('ip address 192.168.50.1 255.255.255.0')} va ${C('no shutdown')}`, ex: "Shkafga qarab <kbd>C</kbd> → router konsoli. Cisco ISR 4321 va 4331 da port <code>GigabitEthernet0/0/0</code>, 2951 da <code>GigabitEthernet0/0</code> (switchga ulangan port).", cmd: ['no', '', 'enable', 'configure terminal', 'interface GigabitEthernet0/0/0', 'ip address 192.168.50.1 255.255.255.0', 'no shutdown', 'end'], ck: n => bdev(n, 'RTR').some(d => [...d.ifaces.values()].some(i => i.ip === '192.168.50.1')) },
-      { t: `Server IP: ${C('192.168.50.10')} / 255.255.255.0, shlyuz ${C('192.168.50.1')}`, ex: "Shkafga qarab <kbd>C</kbd> → serverning KVM konsoli.", cmd: ['netsh interface ip set address "Ethernet" static 192.168.50.10 255.255.255.0 192.168.50.1'], ck: n => bdev(n, 'SRV').some(d => nic(d).ip === '192.168.50.10') },
+      { t: `Kabel: router ↔ kommutator`, ex: "Router va kommutator har xil turdagi qurilma, shuning uchun to'g'ri (ko'k) kabel. Uni server xonasidagi stenddan oling, shkafga qarab <kbd>E</kbd> bosing va yuqorida yozilgan portlarga ulang.", ck: n => bLinked(n, 'RTR', 'SW') },
+      { t: `Kabel: kommutator ↔ server`, ex: "Yana bitta to'g'ri kabel oling: bir uchi kommutatorning bo'sh portiga, ikkinchisi serverning tarmoq kartasiga ulanadi.", ck: n => bLinked(n, 'SW', 'SRV') },
+      { t: `Router sozlash: ${C('ip address 192.168.50.1 255.255.255.0')} va ${C('no shutdown')}`, ex: "Shkafga qarab <kbd>C</kbd> → router konsoli. IP kommutatorga ulangan portga yoziladi. Port nomi har bir routerda har xil bo'ladi, sizniki yuqorida ko'rsatilgan.", cmd: n => ['no', '', 'enable', 'configure terminal', 'interface ' + rtrIf(n), 'ip address 192.168.50.1 255.255.255.0', 'no shutdown', 'end'], ck: n => bdev(n, 'RTR').some(d => [...d.ifaces.values()].some(i => i.ip === '192.168.50.1' && i.mask === '255.255.255.0' && i.adminUp && i.link)) },
+      { t: `Server IP: ${C('192.168.50.10')} / 255.255.255.0, shlyuz ${C('192.168.50.1')}`, ex: "Shkafga qarab <kbd>C</kbd> → serverning KVM konsoli.", cmd: ['netsh interface ip set address "Ethernet" static 192.168.50.10 255.255.255.0 192.168.50.1'], ck: n => bdev(n, 'SRV').some(d => nic(d).ip === '192.168.50.10' && nic(d).mask === '255.255.255.0') },
       { t: `Serverdan routerga ${C('ping 192.168.50.1')}`, ex: "Javob kelsa — jihozlaringiz to'g'ri o'rnatilgan, kabellar ulangan va sozlangan.", cmd: ['ping 192.168.50.1'], ck: n => Object.keys(n.extra.pings || {}).some(k => built(n, 'SRV').some(x => k === x.name + '>192.168.50.1')) }
     ]
   }
@@ -169,8 +177,8 @@ export const LESSONS = [
     steps: [
       { t: `215-xonadagi do'kondan kommutator (switch) sotib oling`, ex: "Server xonasidagi <b>Do'kon</b> ga qarab <kbd>E</kbd> → <b>Kommutatorlar</b>. Cisco Catalyst 2960 yetarli.", ck: n => ownedPre(n, 'SW') },
       { t: `Kommutatorni 1-qavatdagi <b>114-xona devor shkafi</b>ga o'rnating va mahkamlang`, ex: "Stoldagi qutini oching (ombur o'zi tanlanadi). Qurilma qo'lingizda: xonaning orqa eshigidan yo'lakka chiqing, yo'lak oxiridagi yashil <b>ZINAPOYA</b> belgisidan pastga — <b>1-qavat</b>ga tushing. 114-xonada eshik yonidagi devor shkafiga qarang: yashil joy ko'rinadi → <kbd>E</kbd>, so'ng gaykalar, qisqich va vintlar.", ck: n => built(n, 'SW').some(x => x.r === 'cab114' && x.secured) },
-      { t: `${C('PC11')} va ${C('PC12')} ni shu kommutatorga ulang (to'g'ri kabel)`, ex: "Kabel stendidan kabel oling (215-xona yoki 214-xona), kompyuter tizim blokining orqasidagi portga va shkafdagi kommutatorning bo'sh FastEthernet portiga ulang.", ck: n => ['PC11', 'PC12'].every(pc => { const l = nic(D(n, pc)).link; if (!l || !n.cableOk(l)) return false; const q = l.a.dev.name === pc ? l.b.dev.name : l.a.dev.name; return cab(n, 'cab114').includes(q); }) },
-      { t: `Uplink: 114-xona kommutatori ↔ server xonasidagi ${C('SW2')}`, ex: "Kesishgan (yoki «Avto») kabelni kommutatorning <code>GigabitEthernet0/1</code> portiga ulang, kabelni qo'lda ushlagancha zinapoyadan 2-qavatga chiqing va 215-xonadagi server shkafiga (SW2) qarab <kbd>E</kbd> → bo'sh port. Kabel qavatlar orasida tik lotokdan, xonalarda devor bo'ylab kabel-kanalda yotadi.", ck: n => n.links.some(l => n.cableOk(l) && ((cab(n, 'cab114').includes(l.a.dev.name) && l.b.dev.name === 'SW2') || (cab(n, 'cab114').includes(l.b.dev.name) && l.a.dev.name === 'SW2'))) },
+      { t: `${C('PC11')} va ${C('PC12')} ni shu kommutatorga ulang (to'g'ri kabel)`, ex: "Kabel stendidan kabel oling (215-xona yoki 214-xona), kompyuter tizim blokining orqasidagi portga va shkafdagi kommutatorning istalgan bo'sh portiga ulang.", ck: n => ['PC11', 'PC12'].every(pc => { const l = nic(D(n, pc)).link; if (!l || !n.cableOk(l)) return false; const q = l.a.dev.name === pc ? l.b.dev.name : l.a.dev.name; return cab(n, 'cab114').includes(q); }) },
+      { t: `Uplink: 114-xona kommutatori ↔ server xonasidagi ${C('SW2')}`, ex: "Ikki kommutator bir xil turdagi qurilma, shuning uchun kesishgan (to'q sariq) kabel. Uning bir uchini 114-xona kommutatorining bo'sh portiga ulang, kabelni qo'lda ushlagancha zinapoyadan 2-qavatga chiqing va 215-xonadagi server shkafiga (SW2) qarab <kbd>E</kbd> → bo'sh port. Kabel qavatlar orasida tik lotokdan, xonalarda devor bo'ylab kabel-kanalda yotadi.", ck: n => n.links.some(l => n.cableOk(l) && ((cab(n, 'cab114').includes(l.a.dev.name) && l.b.dev.name === 'SW2') || (cab(n, 'cab114').includes(l.b.dev.name) && l.a.dev.name === 'SW2'))) },
       { t: `IP: PC11 — ${C('192.168.10.111')}, PC12 — ${C('192.168.10.112')} (maska 255.255.255.0)`, ex: "Kompyuterga o'tiring → IP Configuration (yoki Command Prompt'da <code>netsh</code>).", cmd: ['netsh interface ip set address "Ethernet" static 192.168.10.111 255.255.255.0'], ck: n => ipIs(n, 'PC11', '192.168.10.111') && ipIs(n, 'PC12', '192.168.10.112') },
       { t: `PC11 dan server xonasidagi Server0 ga ${C('ping 192.168.10.10')}`, ex: "Paket yo'li: PC11 → 114-xona kommutatori → kabel lotogi → SW2 (215-xona) → Server0. Javob kelsa, qavatlararo tarmoq ishlayapti. Xohlasangiz xuddi shunday 3-qavatdagi 314-xonani ham ulang.", cmd: ['ping 192.168.10.10'], ck: n => pinged(n, 'PC11>192.168.10.10') }
     ]
@@ -196,7 +204,7 @@ export const LESSONS = [
     steps: [
       { t: `215-xonadagi do'kondan IP kamera sotib oling`, ex: "<b>Do'kon</b> → <b>Videokuzatuv</b>. Yo'lakka silindr kamera, xonaga gumbazli kamera mos. Aylanadigan (PTZ) kamerani kuzatuv oynasidan burish mumkin.", ck: n => ((n.extra.build || {}).inv || []).some(i => /^cam/.test(i.pid || '')) || cams(n).length > 0 },
       { t: `Narvonni kamera joyiga qo'ying, chiqib kamerani mahkamlang`, ex: "Narvon har qavatda zinapoya yonidagi yo'lakda turadi: <kbd>E</kbd> bilan oling. Yo'lak, xona va zinapoyalarda kamera joylari bor, ular narvon qo'lingizda bo'lganda ko'rinadi. Narvonni qo'yib, stoldan kamerani oling, qaytib <kbd>E</kbd> bilan yuqoriga chiqing: teshik, dyubel, montaj qutisi, keyin kamera.", ck: n => cams(n).length > 0 },
-      { t: `Shkafga PoE kommutator (yoki injektor) o'rnatib, uni ${C('SW2')} ga ulang`, ex: "SW2 oddiy kommutator: u kabelga quvvat bermaydi. Do'kondan <b>TL-SG105PP</b> yoki boshqa PoE kommutatorni oling, 42U shkafga o'rnating va to'g'ri yoki «Avto» kabel bilan SW2 ga ulang.", ck: n => poeDev(n).some(d => n.links.some(l => n.linkUp(l) && [l.a, l.b].some(p => p.dev === d) && [l.a, l.b].some(p => p.dev.name === 'SW2'))) },
+      { t: `Shkafga PoE kommutator (yoki injektor) o'rnatib, uni ${C('SW2')} ga ulang`, ex: "SW2 oddiy kommutator: u kabelga quvvat bermaydi. <b>PoE</b> kommutator esa kameraga tarmoq kabelining o'zidan tok beradi. Uni 42U shkafga o'rnatib, SW2 ga ulang. Kabel turi olgan modelingizga bog'liq: TP-Link uchun to'g'ri, Cisco uchun kesishgan. Aynan qaysi biri kerakligi yuqoridagi ro'yxatda yozilgan.", ck: n => poeDev(n).some(d => n.links.some(l => n.linkUp(l) && [l.a, l.b].some(p => p.dev === d && (d.sku !== 'PoE Injector' || p.name === 'LAN IN')) && [l.a, l.b].some(p => p.dev.name === 'SW2'))) },
       { t: `Kamera kabelini PoE portga ulang`, ex: "Kabelning bir uchini PoE portga, ikkinchisini narvonda turib kameraga ulang. Kabel polda yotmaydi: devor bo'ylab plastik kabel-kanalda o'tadi. Yo'l 100 m dan uzun bo'lsa, o'rtasiga PoE uzaytirgich qo'yiladi (<b>Kabellar</b> oynasi).", ck: n => onCam(n, d => isOn(d) && !!nic(d).link && !!poeFeed(nic(d)) && n.linkUp(nic(d).link)) },
       { t: `Kameraga ${C('192.168.10.x')} tarmog'idan IP bering va ko'rish burchagini sozlang`, ex: "Kameraga qarab <kbd>E</kbd>. «Bo'sh manzilni taklif qilish» band bo'lmagan IP ni topadi, maska 255.255.255.0.", ck: n => onCam(n, d => /^192\.168\.10\.\d+$/.test(nic(d).ip || '') && nic(d).mask === '255.255.255.0') },
       { t: `Yozuv qurilmasini tanlang va birinchi kadr yozilishini kuting`, ex: "Shu oynada <b>Server0</b> ni tanlang. Kamera serverga yetib borsa, bir necha soniyada yozuv boshlanadi. Harakat sezilganda kadrlar alohida belgilanadi.", ck: n => onCam(n, (d, w) => !!w.rec && !!w.rn) },

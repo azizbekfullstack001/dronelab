@@ -1,14 +1,23 @@
 // Mashg'ulot qadamining ichidagi mayda ishlar: «hozir aynan nima qilaman». Holat har safar xonaning haqiqiy ahvolidan olinadi,
 // shuning uchun belgi o'zi qo'yiladi. Tangalar va qadamlar soniga ta'sir qilmaydi (ular lessons.js da).
 import { nic, isOn } from '../net/engine.js';
-import { ROUTE, slots, inv, wl, hasIp, wired, myCamW, poeSw, cabSw, POE, ladAt, ladHand, needTools, outOwned } from './waypoint.js';
+import { ROUTE, slots, inv, wl, hasIp, wired, myCamW, poeSw, cabSw, POE, SWS, RTRS, SRVS, mine, rtrPort, poePorts, outPort, outJack, ladAt, ladHand, needTools, outOwned } from './waypoint.js';
+import { wireState, clearNow, T } from './cabling.js';
+import { best } from './devinfo.js';
 
 const KB = k => ` <kbd>${k}</kbd>`, TAKE = { straight: "To'g'ri (ko'k) kabelni oling", cross: "Kesishgan (to'q sariq) kabelni oling", console: 'Konsol (havorang) kabelni oling' };
-const joined = (n, a, b) => n.links.some(l => n.cableOk(l) && ((l.a.dev.name === a && l.b.dev.name === b) || (l.a.dev.name === b && l.b.dev.name === a)));
+// Kabel qadamlari: turi qurilmalarning o'zidan aniqlanadi; noto'g'ri kabel yoki port bo'lsa, avval uni uzish aytiladi. n — «nega shunday» izohi
+const cableRows = (n, H, o) => {
+  const w = wireState(n, H, o), { a, b, pa, pb } = o, at = (d, p) => p ? T(`${d} ning ${p} portiga`, `to ${d}, port ${p}`, `к ${d}, порт ${p}`) : T(`${d} ga`, `to ${d}`, `к ${d}`), flip = w.end === b, [x, px, y, py] = flip ? [b, pb, a, pa] : [a, pa, b, pb];
+  return [...(w.fix && !w.hold ? [{ t: w.fix, ok: false, bad: 1 }] : []), { t: TAKE[w.type], n: w.why, ok: w.ok || (w.hold && !w.endBad) },
+    { t: T(`Bir uchini ${at(x, px)} ulang`, `Plug one end in${at(x, px)}`, `Подключите один конец ${at(x, px)}`), ok: w.ok || !!w.end }, { t: T(`Ikkinchi uchini ${at(y, py)} ulang`, `Plug the other end in${at(y, py)}`, `Подключите другой конец ${at(y, py)}`), ok: w.ok }];
+};
 const GEN = {
-  cable(n, H, { type, a, b }) { const has = joined(n, a, b), hold = !!H && H.type === type, one = hold && H.A && H.A.dev.name, [p, q] = one === b ? [b, a] : [a, b];
-    return [{ t: TAKE[type], ok: has || hold }, { t: `Bir uchini ${p} ga ulang`, ok: has || one === p }, { t: `Ikkinchi uchini ${q} ga ulang`, ok: has }]; },
-  both: (n, H, { pcs, sw }) => pcs.map(p => ({ t: `${p} ↔ ${sw}`, ok: wired(n, p) })),
+  cable: cableRows,
+  both(n, H, { pcs, sw }) {
+    const rest = pcs.filter(p => !wired(n, p)), w = wireState(n, H, { a: rest[0] || pcs[0], b: sw });
+    return [...(rest.length && w.fix && !w.hold ? [{ t: w.fix, ok: false, bad: 1 }] : []), { t: TAKE[w.type], n: w.why, ok: !rest.length || w.hold }, ...pcs.map(p => { const on = w.hold && H.A && !wired(n, p) ? H.A.dev.name : ''; return { t: `${p} ↔ ${sw}`, ok: wired(n, p), n: on === p ? T(`Bir uchi ${p} da. Endi ikkinchi uchini ${sw} ga ulang`, `One end is in ${p}. Now plug the other end into ${sw}`, `Один конец в ${p}. Теперь подключите другой к ${sw}`) : on === sw && p === rest[0] ? T(`Bir uchi ${sw} da. Endi ikkinchi uchini ${p} ga ulang`, `One end is in ${sw}. Now plug the other end into ${p}`, `Один конец в ${sw}. Теперь подключите другой к ${p}`) : '' }; })];
+  },
   ip: (n, H, { list, ip }) => list.map(p => ({ t: `${p}: ${ip(p)}`, ok: hasIp(n, p, ip(p)) }))
 };
 const has = (n, re) => inv(n).some(i => re.test(i.pid || '')), carries = (c, re) => !!c.carrying && re.test(c.carrying.id);
@@ -22,23 +31,40 @@ const mount = (n, c, re, where, slot) => [
   { t: where, ok: !!slot },
   { t: "Gayka, qisqich va 4 ta vint bilan mahkamlang", ok: !!(slot && slot.secured) }];
 
-const CAM = /^cam/, SWS = /^(s\d|sg|sie)/;
+const CAM = /^cam/;
 const lineNo = w => w ? w.id : '214-3';
+// «... ni oling: masalan Falon model» — talaba qaysi modelni olishni bilsin
+const pickRow = (id, cat, what) => { const p = best(id, cat); return T(`${what[0].toUpperCase() + what.slice(1)} sotib oling, masalan ${p}`, `Buy ${what}, for example ${p}`, `Купите ${what}, например ${p}`); };
+// 7-mashg'ulot: router, kommutator va server — har biri alohida qator
+const TRIO = [['RTR', RTRS, 'router', 'router', ['Router', 'Router', 'Маршрутизатор']], ['SW', SWS, 'switch', 'switch', ['Kommutator', 'Switch', 'Коммутатор']], ['SRV', SRVS, 'server', 'server', ['Server', 'Server', 'Сервер']]];
+const srvName = n => (mine(n, 'SRV') || { name: 'SRV1' }).name, rtName = n => (mine(n, 'RTR') || { name: 'RTR1' }).name, swName = n => (mine(n, 'SW') || { name: 'SW3' }).name;
 const MAP = {
+  L1: { 1: (n, H) => GEN.cable(n, H, { a: 'PC1', b: 'PC2' }).slice(0, -1), 2: (n, H) => GEN.cable(n, H, { a: 'PC1', b: 'PC2' }) },
+  L7: {
+    0: (n, H, c) => TRIO.map(([pre, re, cat, , nm]) => ({ t: T(`${nm[0]} sotib oling, masalan ${best('L7', cat)}`, `Buy a ${nm[1].toLowerCase()}, for example ${best('L7', cat)}`, `Купите: ${nm[2].toLowerCase()}, например ${best('L7', cat)}`), ok: has(n, re) || carries(c, re) || slots(n, pre).length > 0 })),
+    1: (n, H, c) => [{ t: T('Asboblar qutisidan asboblarni oling', 'Take the tools from the toolbox', 'Возьмите инструменты из ящика') + KB('E'), ok: ((n.extra.build || {}).belt || []).length >= 3 || TRIO.every(([pre]) => (mine(n, pre) || {}).secured) }, ...TRIO.map(([pre, , , , nm]) => { const m = mine(n, pre); return { t: T(`${nm[0]}ni stoldagi qutidan oling, 42U shkafga qo'yib mahkamlang`, `Take the ${nm[1].toLowerCase()} from its box, put it in the 42U rack and secure it`, `${nm[2]}: достаньте из коробки, поставьте в шкаф 42U и закрепите`), ok: !!(m && m.secured) }; })],
+    2: (n, H) => { const r = rtName(n), s = swName(n), p = rtrPort(n, r, s); return GEN.cable(n, H, { a: r, b: s, pa: p ? p.name : undefined }); },
+    3: (n, H) => GEN.cable(n, H, { a: swName(n), b: srvName(n) }),
+    4: n => { const r = rtName(n), d = n.byName(r), p = rtrPort(n, r, swName(n)), wrong = d && [...d.ifaces.values()].find(i => i !== p && i.ip === '192.168.50.1'), ip = !!p && p.ip === '192.168.50.1' && p.mask === '255.255.255.0', f = p ? p.name : '';
+      return [{ t: T(`Shkafga qarab <kbd>C</kbd> ni bosing va ${r} konsolini oching`, `Look at the rack, press <kbd>C</kbd> and open the ${r} console`, `Посмотрите на шкаф, нажмите <kbd>C</kbd> и откройте консоль ${r}`), ok: ip || !!(n.extra.lap || {})[r] || !!wrong },
+        ...(wrong ? [{ t: T(`IP ${wrong.name} ga yozilgan, kabel esa ${f} da: ${wrong.name} da <code>no ip address</code> yozing`, `The IP is on ${wrong.name} but the cable is in ${f}: type <code>no ip address</code> on ${wrong.name}`, `IP задан на ${wrong.name}, а кабель в ${f}: введите <code>no ip address</code> на ${wrong.name}`), ok: false, bad: 1 }] : []),
+        { t: `<code>interface ${f}</code> → <code>ip address 192.168.50.1 255.255.255.0</code>`, ok: ip }, { t: '<code>no shutdown</code>', n: T("Router portlari zavoddan o'chiq keladi: shu buyruq portni yoqadi", 'Router ports are off by default: this command turns the port on', 'Порты маршрутизатора по умолчанию выключены: эта команда включает порт'), ok: ip && p.adminUp }]; },
+    5: n => { const v = srvName(n), d = n.byName(v), i = d && nic(d); return [{ t: T(`Shkafga qarab <kbd>C</kbd> ni bosing va ${v} KVM konsolini oching`, `Look at the rack, press <kbd>C</kbd> and open the ${v} KVM console`, `Посмотрите на шкаф, нажмите <kbd>C</kbd> и откройте KVM-консоль ${v}`), ok: !!(i && i.ip) }, { t: `${v}: 192.168.50.10 / 255.255.255.0`, ok: !!i && i.ip === '192.168.50.10' && i.mask === '255.255.255.0' }, { t: T('Shlyuz: 192.168.50.1', 'Gateway: 192.168.50.1', 'Шлюз: 192.168.50.1'), ok: !!d && d.gateway === '192.168.50.1' }]; }
+  },
   L11: {
     0: (n, H, c) => buy(c, 'cable', 'Kabel va rozetka', 'Devor rozetkasini sotib oling', has(n, /^roz2$/) || carries(c, /^roz2$/) || !!outOwned(n)),
     1: (n, H, c) => { const w = outOwned(n), held = carries(c, /^roz2$/); return [{ t: 'Asboblar qutisidan ombur va otvertkani oling' + KB('E'), ok: !!w || held || !needTools(n, ['pliers', 'screwdriver']) }, { t: "Do'kon stolidan rozetkani oling" + KB('E'), ok: !!w || held }, { t: "214-xonadagi sariq halqali qutiga qarab bosing" + KB('E'), ok: !!w }, { t: 'Qobiq, simlar, mexanizm, ramka va sinovni bajaring', ok: !!w }]; },
-    2: (n, H) => { const w = outOwned(n), r = GEN.cable(n, H, { type: 'straight', a: 'PP215', b: 'SW2' }); r[1].t = `Bir uchini PP215 ning ${lineNo(w)} portiga ulang`; r[2].t = "Ikkinchi uchini SW2 ning bo'sh portiga ulang"; return r; },
-    3: (n, H) => { const w = outOwned(n); return GEN.cable(n, H, { type: 'straight', a: 'PC1', b: w ? w.name : 'ROZ-214' }); }
+    2: (n, H) => GEN.cable(n, H, { a: 'PP215', b: 'SW2', pa: outPort(n) || lineNo(outOwned(n)) }),
+    3: (n, H) => { const w = outOwned(n); return GEN.cable(n, H, { a: 'PC1', b: w ? w.name : 'ROZ-214', pb: outJack(n) }); }
   },
   L9: {
-    0: (n, H, c) => buy(c, 'switch', 'Kommutatorlar', "Kommutatorni tanlab, «Sotib olish» ni bosing", has(n, SWS) || carries(c, SWS) || slots(n).some(s => s.r === 'cab114')),
+    0: (n, H, c) => buy(c, 'switch', 'Kommutatorlar', pickRow('L9', 'switch', T('kommutator', 'a switch', 'коммутатор')), has(n, SWS) || carries(c, SWS) || slots(n).some(s => s.r === 'cab114')),
     1: (n, H, c) => mount(n, c, SWS, "1-qavatga tushing, 114-xona shkafidagi yashil joyga qarab bosing" + KB('E'), slots(n, 'SW').find(s => s.r === 'cab114')),
     2: (n, H) => GEN.both(n, H, { pcs: ['PC11', 'PC12'], sw: cabSw(n) || 'SW1' }),
-    3: (n, H) => GEN.cable(n, H, { type: 'cross', a: cabSw(n) || 'SW1', b: 'SW2' })
+    3: (n, H) => GEN.cable(n, H, { a: cabSw(n) || 'SW1', b: 'SW2' })
   },
   L10: {
-    0: (n, H, c) => buy(c, 'cam', 'Videokuzatuv', "Kamerani tanlab, «Sotib olish» ni bosing", has(n, CAM) || carries(c, CAM) || !!myCamW(n)),
+    0: (n, H, c) => buy(c, 'cam', 'Videokuzatuv', pickRow('L10', 'cam', T('IP kamera', 'an IP camera', 'IP-камеру')), has(n, CAM) || carries(c, CAM) || !!myCamW(n)),
     1: (n, H, c) => {
       const done = !!myCamW(n), at = ladAt(n), p = c.perch, k = p && p.m ? p.m.k || 0 : 0, up = !!p && !p.w, held = carries(c, CAM);
       return [
@@ -54,19 +80,20 @@ const MAP = {
     },
     2: (n, H, c) => {
       const s = slots(n).find(x => POE.test(x.pid || '')), ready = !!poeSw(n), name = poeSw(n) || (s && s.name) || 'SW3', got = !!s || has(n, POE) || carries(c, POE);
-      return [...(got ? [{ t: 'PoE kommutator sotib olindi', ok: true }] : buy(c, 'switch', 'Kommutatorlar', 'TP-Link TL-SG105PP-M2 ni sotib oling', false)),
+      return [...(got ? [{ t: 'PoE kommutator sotib olindi', ok: true }] : buy(c, 'switch', 'Kommutatorlar', pickRow('L10', 'switch', T('PoE kommutator', 'a PoE switch', 'коммутатор PoE')), false)),
         ...(ready ? [{ t: "PoE kommutator shkafda mahkam", ok: true }] : mount(n, c, POE, '42U shkafga boring, yashil joyga qarab bosing' + KB('E'), s)),
-        ...GEN.cable(n, H, { type: 'straight', a: name, b: 'SW2' })];
+        ...GEN.cable(n, H, { a: name, b: 'SW2', pa: poePorts(n, name).up })];
     },
     3: (n, H, c) => {
-      const w = myCamW(n), cam = w ? w.name : 'CAM1', src = poeSw(n) || 'SW3', l = w && nic(n.byName(cam)).link, has = !!l, hold = !!H && H.type === 'straight', one = hold && H.A && H.A.dev.name === src;
+      const w = myCamW(n), cam = w ? w.name : 'CAM1', src = poeSw(n) || 'SW3', l = w && nic(n.byName(cam)).link, out = poePorts(n, src).out, q = wireState(n, H, { a: src, b: cam, pa: out }), one = q.end === src;
       return [
-        { t: 'Narvon kamera ostida tursin', ok: has || (!!w && (wl(n).lad || []).includes(w.id)) },
-        { t: TAKE.straight, ok: has || hold },
-        { t: `Bir uchini ${src} ning PoE portiga ulang`, ok: has || one },
-        { t: 'Kabel bilan narvonga chiqing' + KB('E'), ok: has || (one && !!c.perch) },
-        { t: `Ikkinchi uchini ${cam} ga ulang` + KB('E'), ok: has },
-        { t: 'Kamera yondi: quvvat va aloqa bor', ok: has && isOn(n.byName(cam)) && n.linkUp(l) }];
+        { t: 'Narvon kamera ostida tursin', ok: q.ok || (!!w && (wl(n).lad || []).includes(w.id)) },
+        ...(q.fix && !q.hold ? [{ t: q.fix, ok: false, bad: 1 }] : []),
+        { t: TAKE[q.type], n: q.why, ok: q.ok || (q.hold && !q.endBad) },
+        { t: out ? T(`Bir uchini ${src} ning ${out} portiga ulang`, `Plug one end into port ${out} of ${src}`, `Подключите один конец к порту ${out} на ${src}`) : `Bir uchini ${src} ning PoE portiga ulang`, ok: q.ok || one },
+        { t: 'Kabel bilan narvonga chiqing' + KB('E'), ok: q.ok || (one && !!c.perch) },
+        { t: `Ikkinchi uchini ${cam} ga ulang` + KB('E'), ok: q.ok },
+        { t: 'Kamera yondi: quvvat va aloqa bor', ok: q.ok && !!l && isOn(n.byName(cam)) && n.linkUp(l) }];
     },
     4: (n, H, c) => { const w = myCamW(n), ip = w && nic(n.byName(w.name)).ip, lad = !!w && (wl(n).lad || []).includes(w.id); return [
       ...(lad ? [{ t: 'Narvonga chiqing' + KB('E'), ok: !!ip || c.setup || !!c.perch }] : []),
@@ -85,10 +112,11 @@ const MAP = {
 };
 // c: { carrying, page, perch: kamera joyi yoki null, setup, ipTyped, rec, center, dlg }
 export function micro(id, k, n, H, c) {
-  const f = (MAP[id] || {})[k]; if (f) return f(n, H, c); if (id === 'L1') return []; const m = ((ROUTE[id] || [])[k] || {}).m; return m ? GEN[m.kind](n, H, m) : [];
+  clearNow();
+  const f = (MAP[id] || {})[k]; if (f) return f(n, H, c); if (id === 'L1' && k < 3) return []; const m = ((ROUTE[id] || [])[k] || {}).m; return m ? GEN[m.kind](n, H, m) : [];
 }
 // do'kon oynasi ochilganda kerakli bo'lim o'zi tanlanadi
-export const wantCat = (id, k, n) => id === 'L9' && k === 0 ? 'switch' : id === 'L11' && k === 0 ? 'cable' : id === 'L10' && k === 0 ? 'cam' : id === 'L10' && k === 2 && !poeSw(n) ? 'switch' : null;
+export const wantCat = (id, k, n) => id === 'L7' && k === 0 && (inv(n).length || slots(n).length) ? (TRIO.find(([pre, re]) => !has(n, re) && !slots(n, pre).length) || [])[2] || null : id === 'L9' && k === 0 ? 'switch' : id === 'L11' && k === 0 ? 'cable' : id === 'L10' && k === 0 ? 'cam' : id === 'L10' && k === 2 && !poeSw(n) ? 'switch' : null;
 // internet zanjiri: kompyuterdan saytgacha
 export function netChain(n) {
   const w = outOwned(n), d = w && n.byName(w.name), ps = d ? [...d.ifaces.values()] : [], pc = n.byName('PC1'), i = nic(pc), here = !!i.link && ps.some(p => p.link === i.link), pp = n.byName('PP215'), sw = !!d && [...pp.ifaces.values()].some(p => p.link && p.name.startsWith('214-') && [p.link.a, p.link.b].some(q => q.dev.name === 'SW2')), up = here && n.linkUp(i.link), ip = !!i.ip, web = !!(n.extra.web || {})['PC1>oxu.uz'] || !!(n.extra.pings || {})['PC1>8.8.8.8'];

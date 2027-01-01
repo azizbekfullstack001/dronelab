@@ -1,5 +1,7 @@
 // Parvoz muhiti: mashg'ulot maydoni
 import * as THREE from 'three';
+import { snow, onWinter } from '../common/season.js';
+import { placeArcha, snowfall, WEAK } from '../common/archa.js';
 
 function grassTexture() {
   const cv = document.createElement('canvas'); cv.width = cv.height = 512;
@@ -12,6 +14,14 @@ function grassTexture() {
   }
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
+}
+
+// qishki maydon: bosilgan izlari bor qor
+function snowTexture() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d'); g.fillStyle = '#e9f0f7'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 260; i++) { const x = Math.random() * 512, y = Math.random() * 512, r = 14 + Math.random() * 60, c = Math.random() < .5 ? '255,255,255' : '196,212,230', q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${c},.34)`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) { g.setTransform(1, 0, 0, 1, dx, dy); g.fillRect(x - r, y - r, r * 2, r * 2); } g.setTransform(1, 0, 0, 1, 0, 0); }
+  g.fillStyle = 'rgba(96,120,74,.5)'; for (let i = 0; i < 150; i++) g.fillRect(Math.random() * 512, Math.random() * 512, 1.5, 3 + Math.random() * 4);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
 function padTexture() {
@@ -48,9 +58,9 @@ function addSkyAndLights(scene, fogFar) {
   scene.fog = new THREE.Fog(0xb9d6ef, fogFar * 0.25, fogFar);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(fogFar * 0.95, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: {},
+    uniforms: { w: { value: 0 } },
     vertexShader: 'varying vec3 vp; void main(){ vp = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: 'varying vec3 vp; void main(){ float h = max(vp.y,0.); vec3 c = mix(vec3(0.78,0.87,0.95), vec3(0.32,0.58,0.9), pow(h,0.6)); gl_FragColor = vec4(c,1.); }'
+    fragmentShader: 'varying vec3 vp; uniform float w; void main(){ float h = max(vp.y,0.); vec3 c = mix(vec3(0.78,0.87,0.95), vec3(0.32,0.58,0.9), pow(h,0.6)); c = mix(c, mix(vec3(0.86,0.9,0.95), vec3(0.62,0.71,0.82), pow(h,0.7)), w); gl_FragColor = vec4(c,1.); }'
   }));
   sky.name = 'sky';
   scene.add(sky);
@@ -86,6 +96,13 @@ export function buildField() {
     trees.push({ x, z, r: 1.6 * s, h: 4.2 * s });
   }
   scene.add(trunk, crown);
+  // qorli toj: har bir daraxt tepasidagi oq qalpoq
+  const hat = new THREE.InstancedMesh(new THREE.SphereGeometry(1.42, 9, 4, 0, Math.PI * 2, 0, 1.15), new THREE.MeshStandardMaterial({ color: 0xf4f8fd, roughness: 1, flatShading: true }), 160);
+  trees.forEach((t, i) => { const s = t.r / 1.6; d.position.set(t.x, 2.6 * s + .36 * s, t.z); d.scale.setScalar(s); d.updateMatrix(); hat.setMatrixAt(i, d.matrix); }); scene.add(hat);
+  let snowTex = null; const falling = snowfall({ n: WEAK ? 500 : 1100, box: [46, 26, 46], size: .085 }); scene.add(falling);
+  const dress = () => { const w = snow(); if (w && !snowTex) { snowTex = snowTexture(); snowTex.repeat.set(120, 120); } ground.material.map = w ? snowTex : tex; ground.material.emissive.set(w ? 0x5d6b7a : 0); ground.material.needsUpdate = true; hat.visible = falling.visible = w; sky.material.uniforms.w.value = w ? 1 : 0; scene.fog.color.set(w ? 0xd9e3ee : 0xb9d6ef); track.material.color.set(w ? 0xdbe2ea : 0x8a7d6a); };
+  dress(); onWinter(dress); const archa = placeArcha(scene, { h: 5.5, x: -6.5, z: -17, ry: .4 }); let wt = 0;
+  const winter = dt => { wt += dt; if (falling.visible) falling.userData.tick(wt, innerHeight); archa(dt); };
   // to'siqlar (qutilar)
   const boxes = [];
   const boxMat = new THREE.MeshStandardMaterial({ color: 0xc69c6d, roughness: 0.9 });
@@ -113,5 +130,5 @@ export function buildField() {
     for (const t of trees) if ((x - t.x) ** 2 + (z - t.z) ** 2 < t.r * t.r) return t.h;
     return 0;
   };
-  return { scene, sun, sky, gates, pad: pad.position.clone(), start: new THREE.Vector3(0, 0, 0), startYaw: 0, heightAt, name: "Mashg'ulot maydoni" };
+  return { scene, sun, sky, gates, pad: pad.position.clone(), start: new THREE.Vector3(0, 0, 0), startYaw: 0, heightAt, winter, name: "Mashg'ulot maydoni" };
 }
